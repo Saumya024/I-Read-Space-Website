@@ -1,12 +1,13 @@
 /**
  * Cookie consent + marketing tags (granular preferences)
- * - Google Tag Manager (analytics): GTM-WPK6KBSG
+ * - Google Tag Manager (analytics): GTM-WPK6KBSG, GTM-T5CTLZS6
  * - Meta Pixel (advertising): 1478746156887728
  */
 (function () {
   'use strict';
 
-  var GTM_ID = 'GTM-WPK6KBSG';
+  // Google Tag Manager containers, loaded only after analytics consent.
+  var GTM_IDS = ['GTM-WPK6KBSG', 'GTM-T5CTLZS6'];
   var META_PIXEL_ID = '1478746156887728';
   var CONSENT_KEY = 'irs_cookie_consent';
   var CONSENT_VERSION = '2';
@@ -96,20 +97,25 @@
     if (window.__irsGtmLoaded) return;
     window.__irsGtmLoaded = true;
     window.dataLayer = window.dataLayer || [];
+    // One gtm.js start event shared by every container (pushing it once per
+    // container would make "All Pages" triggers fire twice in each).
     window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
 
-    var script = document.createElement('script');
-    script.async = true;
-    script.src = 'https://www.googletagmanager.com/gtm.js?id=' + GTM_ID;
-    document.head.appendChild(script);
+    GTM_IDS.forEach(function (id) {
+      var script = document.createElement('script');
+      script.async = true;
+      script.src = 'https://www.googletagmanager.com/gtm.js?id=' + id;
+      document.head.appendChild(script);
 
-    if (document.body && !document.getElementById('irs-gtm-noscript')) {
-      var noscript = document.createElement('noscript');
-      noscript.id = 'irs-gtm-noscript';
-      noscript.innerHTML = '<iframe src="https://www.googletagmanager.com/ns.html?id=' + GTM_ID +
-        '" height="0" width="0" style="display:none;visibility:hidden"></iframe>';
-      document.body.insertBefore(noscript, document.body.firstChild);
-    }
+      var nsId = 'irs-gtm-noscript-' + id;
+      if (document.body && !document.getElementById(nsId)) {
+        var noscript = document.createElement('noscript');
+        noscript.id = nsId;
+        noscript.innerHTML = '<iframe src="https://www.googletagmanager.com/ns.html?id=' + id +
+          '" height="0" width="0" style="display:none;visibility:hidden"></iframe>';
+        document.body.insertBefore(noscript, document.body.firstChild);
+      }
+    });
   }
 
   function pushPageEvents() {

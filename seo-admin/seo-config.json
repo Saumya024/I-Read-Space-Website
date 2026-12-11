@@ -1,0 +1,923 @@
+{
+  "siteUrl": "https://ireadspace.com",
+  "siteName": "I Read Space",
+  "globalCode": {
+    "head": "",
+    "bodyOpen": "",
+    "footer": ""
+  },
+  "schema": {
+    "enabled": true,
+    "breadcrumbs": true,
+    "organization": {
+      "id": "https://ireadspace.com/#organization",
+      "name": "I Read Space",
+      "url": "https://ireadspace.com",
+      "logo": "https://ireadspace.com/assets/images/23.png"
+    },
+    "websiteId": "https://ireadspace.com/#website",
+    "author": {
+      "name": "Saumyaa S Singh",
+      "url": "https://ireadspace.com/about.html"
+    },
+    "articleFolders": [
+      "insights"
+    ],
+    "sections": {
+      "insights": {
+        "name": "Insights",
+        "url": "/insights.html"
+      },
+      "modalities": {
+        "name": "Healing Practices",
+        "url": "/alternative-healing-practices.html"
+      },
+      "services": {
+        "name": "Services",
+        "url": "/services/"
+      },
+      "practice": {
+        "name": "Reset",
+        "url": "/reset-now.html"
+      }
+    },
+    "pageTypes": {
+      "about.html": "AboutPage",
+      "insights.html": "CollectionPage",
+      "alternative-healing-practices.html": "CollectionPage",
+      "services/index.html": "CollectionPage"
+    }
+  },
+  "sitemap": {
+    "exclude": [
+      "404.html",
+      "*-backup.html",
+      "test-*.html",
+      "google*.html"
+    ],
+    "respectRobots": true
+  },
+  "pages": {},
+  "lastmod": {
+    "index.html": {
+      "hash": "68a62c00b026269d",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "about.html": {
+      "hash": "3528296267439a64",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "alternative-healing-practices.html": {
+      "hash": "e637d336b8b8390e",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "conscious-living.html": {
+      "hash": "2235efbc596dca41",
+      "date": "2026-06-06",
+      "firstSeen": "2026-06-06"
+    },
+    "faq.html": {
+      "hash": "c7abb7b58d8a3fb3",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "healing-practices.html": {
+      "hash": "30de61ad0b224462",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "insights.html": {
+      "hash": "ec7be7b393f8d1af",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "insights/channel-your-mars.html": {
+      "hash": "478d0de81fa93ba0",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "insights/expand-your-jupiter.html": {
+      "hash": "d0a89c1675eef21f",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "insights/honour-your-saturn.html": {
+      "hash": "bd7e44b5353ab994",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "insights/mangal-dosha-complete-guide.html": {
+      "hash": "e1e1e63faf07355f",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "insights/master-your-rahu.html": {
+      "hash": "bce4c0e22a44c4b8",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "insights/nurture-your-moon.html": {
+      "hash": "8eff19e6d40d3b02",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "insights/planetary-remedies.html": {
+      "hash": "5ee7d59a580b13fc",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "insights/power-up-your-sun.html": {
+      "hash": "ee3baeb8d2ad71db",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "insights/refine-your-venus.html": {
+      "hash": "97baefb4e728013c",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "insights/sharpen-your-mercury.html": {
+      "hash": "5c5c3a135e7bf520",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "insights/surrender-to-your-ketu.html": {
+      "hash": "37192e3f826d846c",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "insights/why-is-my-marriage-delayed.html": {
+      "hash": "c12d8bc7d56364f3",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "intake.html": {
+      "hash": "aea9dcef01f3df38",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/acupressure.html": {
+      "hash": "264587125935a8ae",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/advaita-vedanta-self-inquiry.html": {
+      "hash": "9d137e3f892d3e84",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/akashic-records.html": {
+      "hash": "e5b512543d890529",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/alexander-technique.html": {
+      "hash": "2678f7e1cd5f5a3e",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/ancestral-healing-rituals.html": {
+      "hash": "79c166109b6d92fc",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/aromatherapy.html": {
+      "hash": "28583d8d2b41ce62",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/art-therapy.html": {
+      "hash": "a821b7f0b269ba06",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/ashtanga-yoga.html": {
+      "hash": "e0c2d6952c174e4e",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/astrocartography.html": {
+      "hash": "fe2e9efc5e05e00d",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/ayurveda.html": {
+      "hash": "9422a9cd6c455b88",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/ayurvedic-herbal-therapy.html": {
+      "hash": "1d4aedbe0e43761b",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/balneotherapy.html": {
+      "hash": "aed96dde6df43440",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/biofeedback.html": {
+      "hash": "9aab5fd9bcd52d76",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/bowen-technique.html": {
+      "hash": "0e9151f0fb622385",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/cacao-ceremonies.html": {
+      "hash": "b61a79b877555809",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/chinese-astrology.html": {
+      "hash": "1583f43b5ce5107a",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/chiropractic.html": {
+      "hash": "7c8205015a2866fd",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/classical-yoga.html": {
+      "hash": "2ba1aab4e1442d7e",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/clinical-hypnotherapy.html": {
+      "hash": "5051f3f7aa646b21",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/clinical-nutrition.html": {
+      "hash": "92d62ba2185175c2",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/craniosacral-therapy.html": {
+      "hash": "0545dc263ac2c3ec",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/cryotherapy.html": {
+      "hash": "4aa5928a14e4ecb3",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/cupping-therapy.html": {
+      "hash": "4fa6a93bbe5506e0",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/dance-and-movement-therapy.html": {
+      "hash": "cd025ee2b5032b02",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/detox-therapies.html": {
+      "hash": "cad2581a1fd28aae",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/dreamwork.html": {
+      "hash": "190f55cb3061e785",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/ecotherapy.html": {
+      "hash": "bee4775542b5090a",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/electromagnetic-field-therapy.html": {
+      "hash": "bae6fc76648f11b0",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/emotional-freedom-technique.html": {
+      "hash": "f32c0e00d54f97f7",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/environmental-detoxification.html": {
+      "hash": "2c8a29257229ee40",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/esoteric-astrology.html": {
+      "hash": "5f40cae63605f7bc",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/expressive-writing-therapy.html": {
+      "hash": "bdee18db0c104232",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/eye-movement-desensitization-therapy.html": {
+      "hash": "84f569557efaae9e",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/feldenkrais-method.html": {
+      "hash": "3ebcefd49de8f777",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/feng-shui.html": {
+      "hash": "c3bc226525cfaeda",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/floatation-therapy.html": {
+      "hash": "6774ad380c25b304",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/flower-essence-therapy.html": {
+      "hash": "8b0334c34948a4b4",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/geomancy.html": {
+      "hash": "8abb7c06eace6389",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/habit-and-behavioral-coaching.html": {
+      "hash": "f5b4996f80df138f",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/hakomi-therapy.html": {
+      "hash": "7d399ce39e500249",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/hatha-yoga.html": {
+      "hash": "65d85e1cb4c23c5d",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/healing-touch.html": {
+      "hash": "10e0ca213cb745d3",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/herbalism.html": {
+      "hash": "e5e81fded0bb42a1",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/homeopathy.html": {
+      "hash": "d6470dc1e1d6d781",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/hydrotherapy.html": {
+      "hash": "8d2f08f58aace918",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/i-ching.html": {
+      "hash": "be63a002e77f978c",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/indigenous-and-folk-medical-systems.html": {
+      "hash": "dec9bd10750d878a",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/internal-family-systems.html": {
+      "hash": "abdb289445738958",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/iyengar-yoga.html": {
+      "hash": "703e828efc021eff",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/jin-shin-jyutsu.html": {
+      "hash": "cfc8fa004dda27ee",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/kampo-medicine.html": {
+      "hash": "6920d69c9bb83577",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/kundalini-yoga.html": {
+      "hash": "c91c9e488f60248f",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/lifestyle-medicine.html": {
+      "hash": "537006e55742a042",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/light-based-therapies.html": {
+      "hash": "149d0b6feaa7040b",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/mantra-practices.html": {
+      "hash": "42043fd89e4da2a5",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/massage-therapy.html": {
+      "hash": "839606decaf4ed8f",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/mindfulness-meditation.html": {
+      "hash": "b81b05e5abcfb1fb",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/modern-breathwork-practices.html": {
+      "hash": "154b2b1d8e1314f2",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/mud-therapy.html": {
+      "hash": "3f82606aba62c542",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/music-therapy.html": {
+      "hash": "674b6d0ca32b15d3",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/myofascial-release.html": {
+      "hash": "fa5c1d975d70149a",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/nada-yoga.html": {
+      "hash": "b1877a5b4c8efa4d",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/nadi-healing.html": {
+      "hash": "4c4f393f9494342d",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/narm.html": {
+      "hash": "4166cf5bdd606adb",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/naturopathy.html": {
+      "hash": "eaa7f2fef351b5e4",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/neurofeedback.html": {
+      "hash": "82c1da47a69655a1",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/non-dual-awareness-traditions.html": {
+      "hash": "18ae2e8e80cf8671",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/numerology.html": {
+      "hash": "e2cc675b0f170861",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/oracle-systems.html": {
+      "hash": "05d3201deeec6ed9",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/osteopathy.html": {
+      "hash": "1f2d981a5ff9acd8",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/pendulum-practices.html": {
+      "hash": "b892ef18f5c3ea4e",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/plant-medicine-ceremonies.html": {
+      "hash": "02e6214ea87bd826",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/polyvagal-informed-practices.html": {
+      "hash": "3807eebd1856fc2a",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/pranayama.html": {
+      "hash": "888702031a9ff8ee",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/pranic-healing.html": {
+      "hash": "1f7ed1984d4cf9a8",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/psychodrama.html": {
+      "hash": "38fc1c14eee7f308",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/qi-gong.html": {
+      "hash": "7b1055ed2794b768",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/reflexology.html": {
+      "hash": "40d380a67e5d7772",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/reiki.html": {
+      "hash": "57f4b7d9f81f45d1",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/restorative-yoga.html": {
+      "hash": "7f7f90fb3042609b",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/rune-traditions.html": {
+      "hash": "1e7e2e9bddfd38a4",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/samudrika-shastra.html": {
+      "hash": "798e2d66c4d92a1f",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/sauna-therapy.html": {
+      "hash": "f751aa2f9bf11df2",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/sensorimotor-psychotherapy.html": {
+      "hash": "67898038f8103c7c",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/shaktipat-traditions.html": {
+      "hash": "069ba9785ce2301c",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/shamanic-journeying.html": {
+      "hash": "120e9a05e5051d24",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/shiatsu.html": {
+      "hash": "c05b16e6e11e50d5",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/siddha-medicine.html": {
+      "hash": "5405e0166b27bf1f",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/sleep-and-circadian-health-practices.html": {
+      "hash": "e4b5d0913e0f1a41",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/somatic-experiencing.html": {
+      "hash": "49a15dcf8e49bd51",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/sound-baths.html": {
+      "hash": "131eaa00318bfc45",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/sowa-rigpa.html": {
+      "hash": "6d6f56413c4492cd",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/steam-therapy.html": {
+      "hash": "07adbd16391b8b3b",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/structural-integration.html": {
+      "hash": "9a4b6ff70a65cdca",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/sun-therapy.html": {
+      "hash": "f8d6e8c78c510cfd",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/sweat-lodge-practices.html": {
+      "hash": "4717fb140b8d66b5",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/tai-chi.html": {
+      "hash": "3c88e649e363b43c",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/tarot.html": {
+      "hash": "89391dedaefbb502",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/thai-massage.html": {
+      "hash": "88c7fea43e8bc6d6",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/therapeutic-fasting.html": {
+      "hash": "4bfdd28ae1882f58",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/therapeutic-touch.html": {
+      "hash": "60b1cd45c6394d84",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/thought-field-therapy.html": {
+      "hash": "4852abaf3740a391",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/tibetan-astrology.html": {
+      "hash": "53968f848c0ef289",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/tibetan-herbal-medicine.html": {
+      "hash": "89a36ec149d6480c",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/tibetan-singing-bowls.html": {
+      "hash": "df5ab8dfd4ff55fc",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/traditional-chinese-medicine.html": {
+      "hash": "53efe1f3b3974908",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/trauma-releasing-exercises.html": {
+      "hash": "93cb42efe5190db9",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/tuina.html": {
+      "hash": "74e48a85ea3b9042",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/tuning-fork-therapy.html": {
+      "hash": "f7fd2925a47ab34f",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/unani-medicine.html": {
+      "hash": "b37ad4891c7d9e33",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/vastu-shastra.html": {
+      "hash": "ee69b583571ecdaf",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/vedic-astrology.html": {
+      "hash": "9fb79b3dc59d9046",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/vipassana-meditation.html": {
+      "hash": "23637559b07b9d6c",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/voice-based-healing.html": {
+      "hash": "f7d29a2b49173126",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/western-astrology.html": {
+      "hash": "2337bbadadcb8786",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/yin-yoga.html": {
+      "hash": "66d8ae30720255c7",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/yoga-nidra.html": {
+      "hash": "10e8cadc53781c67",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/yoga-therapy.html": {
+      "hash": "d622de9af36ebbed",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "modalities/zen-meditation.html": {
+      "hash": "b5b57221f82a079c",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "night-morning-rituals.html": {
+      "hash": "e305d98f8ebf1143",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "practice-overview.html": {
+      "hash": "db33ad22ac1f1c0b",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "practice/ascendant-reset/aquarius.html": {
+      "hash": "e6ef09f3d9dfdaef",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "practice/ascendant-reset/aries.html": {
+      "hash": "b1f6ee4026741385",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "practice/ascendant-reset/cancer.html": {
+      "hash": "4f3fa14d38c957e6",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "practice/ascendant-reset/capricorn.html": {
+      "hash": "1aa96c109ad5df66",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "practice/ascendant-reset/gemini.html": {
+      "hash": "e14238765700475f",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "practice/ascendant-reset/leo.html": {
+      "hash": "83863f13af801eb5",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "practice/ascendant-reset/libra.html": {
+      "hash": "0b0adcc0a80e999e",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "practice/ascendant-reset/pisces.html": {
+      "hash": "e2a669d9c2ead529",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "practice/ascendant-reset/sagittarius.html": {
+      "hash": "b5d02cb63f42361b",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "practice/ascendant-reset/scorpio.html": {
+      "hash": "ec53d63b80b41777",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "practice/ascendant-reset/taurus.html": {
+      "hash": "1d8aa4a9eb3442bc",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "practice/ascendant-reset/virgo.html": {
+      "hash": "d20e1a1109b62e47",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "privacy.html": {
+      "hash": "23323cd24a3d5cd1",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "reading-viewing.html": {
+      "hash": "7e142065de42b98e",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "refund.html": {
+      "hash": "506789f65c3a3e81",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "reschedule.html": {
+      "hash": "92fc28adf589fb26",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "reset-now-start.html": {
+      "hash": "e188f16b85c33440",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "reset-now.html": {
+      "hash": "1f93772a7004dfde",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "schedule.html": {
+      "hash": "b77a50536c38bb46",
+      "date": "2026-12-09",
+      "firstSeen": "2026-12-09"
+    },
+    "services/career-professional-direction.html": {
+      "hash": "e2d3bb684587ce3e",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "services/family-children.html": {
+      "hash": "e10c2a49048f9e2b",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "services/finances-stability.html": {
+      "hash": "345f3caa55cba45a",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "services/health-wellbeing.html": {
+      "hash": "a71aa1aa2df28f83",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "services/high-stakes-decisions.html": {
+      "hash": "1055edaa27bf0aea",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "services/index.html": {
+      "hash": "177b4593050d55d5",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "services/karmic-patterns-cycles.html": {
+      "hash": "6d4e697c6969247f",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "services/leadership-responsibility.html": {
+      "hash": "25e99de463e4af55",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "services/life-transitions-timing.html": {
+      "hash": "ca944e395d7341eb",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "services/personal-spiritual-growth.html": {
+      "hash": "83152c2fb13ade09",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "services/relationships-marriage.html": {
+      "hash": "16feed8e7e708ab0",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    },
+    "terms.html": {
+      "hash": "b93bfa9a08ee1c41",
+      "date": "2026-06-05",
+      "firstSeen": "2026-06-05"
+    }
+  }
+}

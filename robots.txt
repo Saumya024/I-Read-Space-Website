@@ -13,3 +13,5 @@ Disallow: /my-pathways.html
 Disallow: /confirm.html
 Disallow: /schedule.html
 Disallow: /reserved.html
+Disallow: /admin/
+Disallow: /api/

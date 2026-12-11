@@ -1,0 +1,4 @@
+backups/
+auth.json
+vercel-env.txt
+*.bak

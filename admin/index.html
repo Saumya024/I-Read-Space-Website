@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>SEO Admin · I Read Space</title>
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <aside class="side">
+    <div class="brand">SEO Admin<small>I Read Space</small></div>
+    <nav>
+      <button data-tab="dashboard" class="active">Pages &amp; audit</button>
+      <button data-tab="editor">Page editor</button>
+      <button data-tab="code">Header / footer code</button>
+      <button data-tab="schema">Schema settings</button>
+      <button data-tab="sitemap">Sitemap &amp; robots</button>
+    </nav>
+    <div class="side-foot">
+      <button id="applyAll" class="btn primary block">Apply to all pages</button>
+      <p class="hint">Re-writes code boxes and auto schema into every page.</p>
+      <p class="hint" id="modeNote"></p>
+      <div class="side-user"><span id="whoami"></span><span><button id="changePw">Change password</button> · <button id="logout">Log out</button></span></div>
+    </div>
+  </aside>
+
+  <main>
+    <!-- Dashboard -->
+    <section id="tab-dashboard" class="tab active">
+      <header class="bar">
+        <h1>Pages &amp; SEO audit</h1>
+        <div class="stats" id="stats"></div>
+      </header>
+      <div class="filters">
+        <input id="search" type="search" placeholder="Search pages, titles…" />
+        <select id="filter">
+          <option value="all">All pages</option>
+          <option value="error">Has errors</option>
+          <option value="warn">Has warnings</option>
+          <option value="noindex">Noindex</option>
+          <option value="noschema">No schema yet</option>
+        </select>
+      </div>
+      <table class="grid">
+        <thead><tr><th>Score</th><th>Page</th><th>Title</th><th>Issues</th><th>Schema</th></tr></thead>
+        <tbody id="pageRows"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody>
+      </table>
+    </section>
+
+    <!-- Page editor -->
+    <section id="tab-editor" class="tab">
+      <header class="bar">
+        <h1 id="edTitle">Page editor</h1>
+        <div class="row gap">
+          <select id="edPick"></select>
+          <a id="edPreview" class="btn" target="_blank" rel="noopener">View page</a>
+          <a id="edRich" class="btn" target="_blank" rel="noopener">Rich Results Test</a>
+          <button id="edSave" class="btn primary">Save page</button>
+        </div>
+      </header>
+      <div id="edBody" class="cols">
+        <div class="col">
+          <div class="card">
+            <h2>Search appearance</h2>
+            <div class="serp"><div class="serp-url" id="serpUrl"></div><div class="serp-title" id="serpTitle"></div><div class="serp-desc" id="serpDesc"></div></div>
+            <label>SEO title <span class="count" data-for="m_title" data-min="30" data-max="60"></span><input id="m_title" data-meta="title" /></label>
+            <label>Meta description <span class="count" data-for="m_description" data-min="70" data-max="160"></span><textarea id="m_description" data-meta="description" rows="3"></textarea></label>
+            <label>Canonical URL <input id="m_canonical" data-meta="canonical" /></label>
+            <div class="row gap">
+              <label class="grow">Robots
+                <select id="m_robots" data-meta="robots">
+                  <option value="">index, follow (default, no tag)</option>
+                  <option value="index, follow, max-image-preview:large">index, follow, large image previews</option>
+                  <option value="noindex, follow">noindex, follow</option>
+                  <option value="noindex, nofollow">noindex, nofollow</option>
+                </select>
+              </label>
+              <label class="grow">Focus keywords <input id="m_keywords" data-meta="keywords" placeholder="optional" /></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="row between"><h2>Social sharing</h2><button id="copySocial" class="btn small">Fill empty from SEO fields</button></div>
+            <label>og:title <input data-meta="og:title" /></label>
+            <label>og:description <textarea data-meta="og:description" rows="2"></textarea></label>
+            <div class="row gap">
+              <label class="grow">og:image URL <input data-meta="og:image" id="m_ogimage" /></label>
+              <label>og:type
+                <select data-meta="og:type"><option value="">(none)</option><option>website</option><option>article</option><option>profile</option></select>
+              </label>
+            </div>
+            <img id="ogPreview" class="ogimg" alt="" hidden />
+            <label>og:url <input data-meta="og:url" /></label>
+            <div class="row gap">
+              <label>twitter:card
+                <select data-meta="twitter:card"><option value="">(none)</option><option>summary_large_image</option><option>summary</option></select>
+              </label>
+              <label class="grow">twitter:image <input data-meta="twitter:image" /></label>
+            </div>
+            <label>twitter:title <input data-meta="twitter:title" /></label>
+            <label>twitter:description <textarea data-meta="twitter:description" rows="2"></textarea></label>
+          </div>
+        </div>
+
+        <div class="col">
+          <div class="card">
+            <h2>Audit</h2>
+            <ul id="edIssues" class="issues"></ul>
+            <p class="muted small" id="edFacts"></p>
+          </div>
+
+          <div class="card">
+            <h2>Schema (structured data)</h2>
+            <div class="row gap">
+              <label class="grow">Page type
+                <select id="c_schemaType">
+                  <option value="">Auto</option>
+                  <option>WebPage</option><option>Article</option><option>BlogPosting</option>
+                  <option>AboutPage</option><option>ContactPage</option><option>CollectionPage</option><option>FAQPage</option>
+                  <option value="none">None (no auto schema)</option>
+                </select>
+              </label>
+              <label class="grow">Date published <input id="c_datePublished" type="date" /></label>
+            </div>
+            <p class="muted small">Existing schema in the page: <span id="edTypes"></span></p>
+            <details><summary>Auto-generated schema (preview)</summary><pre id="edAuto"></pre></details>
+            <label>Extra custom JSON-LD for this page <span id="jsonState" class="count"></span>
+              <textarea id="c_customSchema" rows="7" class="mono" placeholder='{ "@context": "https://schema.org", "@type": "Service", ... }'></textarea></label>
+          </div>
+
+          <div class="card">
+            <h2>Code for this page only</h2>
+            <label>Inside &lt;head&gt; <textarea id="c_headCode" rows="3" class="mono"></textarea></label>
+            <label>After &lt;body&gt; opens <textarea id="c_bodyCode" rows="3" class="mono"></textarea></label>
+            <label>Before &lt;/body&gt; (footer) <textarea id="c_footerCode" rows="3" class="mono"></textarea></label>
+          </div>
+
+          <div class="card">
+            <h2>Sitemap</h2>
+            <div class="row gap">
+              <label class="check"><input type="checkbox" id="c_sitemapExclude" /> Leave out of sitemap</label>
+              <label>Priority <select id="c_priority"><option value="">Auto</option><option>1.0</option><option>0.9</option><option>0.8</option><option>0.7</option><option>0.6</option><option>0.5</option><option>0.3</option></select></label>
+              <label>Change freq <select id="c_changefreq"><option value="">Auto</option><option>daily</option><option>weekly</option><option>monthly</option><option>yearly</option></select></label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Global code -->
+    <section id="tab-code" class="tab">
+      <header class="bar"><h1>Header &amp; footer code (all pages)</h1><button class="btn primary" data-save-settings>Save &amp; apply to all pages</button></header>
+      <p class="muted">Paste Google Analytics, Tag Manager, Meta Pixel, Search Console verification, chat widgets, etc. It is added to every page between <code>&lt;!-- seo-admin --&gt;</code> markers, so it can be changed or removed later.</p>
+      <div class="card"><label>Inside &lt;head&gt; (e.g. GA4 / GTM head snippet, verification meta tags)<textarea id="g_head" rows="9" class="mono"></textarea></label></div>
+      <div class="card"><label>Right after &lt;body&gt; opens (e.g. GTM noscript)<textarea id="g_bodyOpen" rows="6" class="mono"></textarea></label></div>
+      <div class="card"><label>Before &lt;/body&gt; (footer scripts)<textarea id="g_footer" rows="9" class="mono"></textarea></label></div>
+    </section>
+
+    <!-- Schema settings -->
+    <section id="tab-schema" class="tab">
+      <header class="bar"><h1>Schema settings</h1><button class="btn primary" data-save-settings>Save &amp; apply to all pages</button></header>
+      <p class="muted">Every indexable page automatically gets <b>WebPage</b> + <b>BreadcrumbList</b> schema, linked to your Organization and WebSite. Pages in article folders get <b>Article</b> schema with author and dates. Schema already written in a page (like FAQPage) is kept.</p>
+      <div class="cols">
+        <div class="col">
+          <div class="card">
+            <h2>Site</h2>
+            <label class="check"><input type="checkbox" id="s_enabled" /> Auto schema on</label>
+            <label class="check"><input type="checkbox" id="s_breadcrumbs" /> Breadcrumbs</label>
+            <label>Site URL <input id="s_siteUrl" /></label>
+            <label>Site name <input id="s_siteName" /></label>
+          </div>
+          <div class="card">
+            <h2>Organization</h2>
+            <label>Name <input id="s_orgName" /></label>
+            <label>URL <input id="s_orgUrl" /></label>
+            <label>Logo URL <input id="s_orgLogo" /></label>
+          </div>
+          <div class="card">
+            <h2>Article author</h2>
+            <label>Author name <input id="s_authorName" /></label>
+            <label>Author page URL <input id="s_authorUrl" /></label>
+            <label>Article folders (comma separated) <input id="s_articleFolders" /></label>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card">
+            <h2>Breadcrumb sections</h2>
+            <p class="muted small">Folder → middle crumb. Example: <code>insights/master-your-rahu.html</code> becomes Home › Insights › page.</p>
+            <textarea id="s_sections" rows="8" class="mono"></textarea>
+          </div>
+          <div class="card">
+            <h2>Page types</h2>
+            <p class="muted small">Page path → schema.org page type (AboutPage, ContactPage, CollectionPage…).</p>
+            <textarea id="s_pageTypes" rows="7" class="mono"></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sitemap & robots -->
+    <section id="tab-sitemap" class="tab">
+      <header class="bar"><h1>Sitemap &amp; robots.txt</h1>
+        <div class="row gap"><button id="smRefresh" class="btn">Refresh preview</button><button id="smWrite" class="btn primary">Write sitemap.xml</button></div>
+      </header>
+      <div class="cols">
+        <div class="col">
+          <div class="card">
+            <h2>sitemap.xml preview</h2>
+            <p id="smStats" class="muted"></p>
+            <details id="smDiffBox"><summary>Changes vs current sitemap</summary><div id="smDiff" class="small"></div></details>
+            <details><summary>Pages left out and why</summary><div id="smSkipped" class="small"></div></details>
+            <pre id="smXml" class="xml"></pre>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card">
+            <h2>Sitemap rules</h2>
+            <label class="check"><input type="checkbox" id="s_respectRobots" /> Leave out pages blocked in robots.txt</label>
+            <label>Exclude patterns (one per line, * wildcard) <textarea id="s_exclude" rows="5" class="mono"></textarea></label>
+            <button class="btn" data-save-settings-only>Save rules</button>
+            <p class="muted small">Noindex pages are always left out. Lastmod changes only when a page's content really changes.</p>
+          </div>
+          <div class="card">
+            <h2>robots.txt</h2>
+            <textarea id="robotsTxt" rows="16" class="mono"></textarea>
+            <button id="robotsSave" class="btn primary">Save robots.txt</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
