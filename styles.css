@@ -14066,3 +14066,6 @@ body.home .founder-heading {
 .founder-method div{border-top:2px solid #ba9751;padding-top:10px;display:flex;flex-direction:column;gap:4px}
 .founder-method span{font-size:13px;opacity:.8}
 @media(max-width:640px){.founder-method{grid-template-columns:1fr}}
+
+.founder-stat{background:transparent;color:inherit;border:1px solid #ba975166;border-radius:12px;padding:14px 10px}
+.founder-stat strong{font-size:15px}
