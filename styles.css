@@ -14102,3 +14102,7 @@ body.home .founder-heading {
 .paths,.paths p,.path-card p{font-family:'Inter',sans-serif}
 .paths h2{font-size:var(--text-h2)}
 .paths-sub{font-size:var(--text-body)}
+
+.hero-ctas{position:absolute;top:calc(10px + 3 * (100vh - 20px) / 4 + 15px + 4.5vh - 5vh);left:50%;transform:translateX(-50%);z-index:5;display:flex;gap:12px;justify-content:center;flex-wrap:wrap;width:max-content;max-width:calc(100vw - 24px)}
+.hero-ctas .hero-cta{position:static;transform:none;left:auto;top:auto}
+.hero-cta-ghost{background:transparent !important;background-image:none !important;color:#F8F6F2 !important;border:1.5px solid #F8F6F2 !important;box-shadow:none !important}
