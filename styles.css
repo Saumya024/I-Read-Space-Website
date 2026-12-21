@@ -14364,3 +14364,4 @@ main{padding-bottom:140px !important}
 .mansion-mean{display:none !important}
 .mansion-name{color:#431039 !important;top:14px !important;bottom:auto !important}
 .mansion-stage:nth-child(2) .mansion-name{top:14px !important}
+.mansion-name{color:#ba9751 !important;background:#431039cc;padding:4px 14px;border-radius:999px;z-index:5}
