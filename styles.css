@@ -14349,3 +14349,7 @@ section h3{font-family:'Spectral',serif}
 .area-card-bullets{margin-bottom:8px !important}
 
 .hero-accent{color:#ba9751 !important}
+
+.session{height:auto !important;min-height:0 !important;overflow:visible !important}
+.mentor-questions{border-top:1px solid #ba975155 !important;margin-top:56px !important;padding-top:56px !important}
+main{padding-bottom:140px !important}
