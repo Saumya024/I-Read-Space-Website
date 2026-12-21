@@ -14333,3 +14333,6 @@ section h3{font-family:'Spectral',serif}
 .mansion-blend{height:320px !important}
 .mansion-stage svg{width:min(94vw,560px) !important}
 .hero,.hero.hero-overhaul,.mansion-blend{border:0 !important;box-shadow:none !important;outline:0 !important}
+.mansion-line{stroke:#ba9751 !important;stroke-width:1.6 !important}
+.mansion-star{fill:#f3ddae !important}
+.mansion-stage{opacity:0}
