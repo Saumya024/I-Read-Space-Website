@@ -14420,3 +14420,6 @@ section{border-top:1px solid #ba975133}
 .proof-stat strong{line-height:1.1}
 .hero-content{padding-left:24px;padding-right:24px;box-sizing:border-box}
 .hero-content h1{overflow-wrap:break-word}
+.reviews h3{font-size:17px !important;font-family:Inter,sans-serif !important}
+@media(max-width:768px){.hero-photo{margin-top:36px}}
+@media(max-width:768px){.hero-photo{margin-top:64px}.hero-photo img{margin-top:-10px !important}}
