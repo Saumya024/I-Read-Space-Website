@@ -23,6 +23,12 @@ h1,.sec h2,label{font-family:Spectral,serif}
 .wrap,.sec,.sec p,.sub,.intro,label{text-align:center}
 .opt{text-align:center;justify-content:center}
 input,textarea{text-align:center}
+input:not([type=radio]):not([type=checkbox]),textarea,select{width:100%;min-height:44px;box-sizing:border-box;padding:12px 36px;border:1px solid rgba(67,16,57,.2);border-radius:8px;background:#fff;text-align:center;font-family:Spectral,serif}
+.sec{border:1px solid rgba(67,16,57,.12);border-radius:20px;padding:32px;margin-bottom:28px;gap:20px}
+.yn{display:flex;gap:12px;justify-content:center;margin:12px 0}
+.yn-btn{display:inline-flex;align-items:center;justify-content:center;min-width:88px;padding:10px 24px;font-family:Spectral,serif;color:#431039;background:#fff;border:1px solid rgba(67,16,57,.2);border-radius:8px;cursor:pointer}
+.yn-btn:has(input:checked){background:#431039;color:#f8f6f2;border-color:#431039}
+.yn-btn input{position:absolute;opacity:0;width:0;height:0}
 </style></head><body><main class="apply">
 <h1>Apply for Mentorship</h1>
 <p class="sub">A few questions help me understand where you are and whether this is right for you. Takes about three minutes.</p>
@@ -31,8 +37,8 @@ input,textarea{text-align:center}
 <label>Your email</label><input type="email" name="email" placeholder="Your email address" required>
 <label>Please share your WhatsApp number</label><input type="text" name="whatsapp" placeholder="+91..." required>
 </div><div class="sec"><h2>Birth Details</h2><label>Date of Birth</label><input type="date" name="dob" required>
-<div id="tob-wrap"><label>Time of Birth</label><input type="time" name="tob"></div>
-<label class="opt"><input type="checkbox" id="tob-unknown" name="tob_unknown" value="1">I do not know my exact time of birth</label>
+<label>Do you know your exact birth time? *</label><div class="yn"><label class="yn-btn"><input type="radio" name="knows_tob" value="yes" checked>Yes</label><label class="yn-btn"><input type="radio" name="knows_tob" value="no">No</label></div><div id="tob-wrap"><label>Time of Birth</label><input type="time" name="tob"></div>
+
 <div id="pob-wrap"><label>Place of Birth</label><input type="text" name="pob" placeholder="City, Country"></div>
 </div><div class="sec"><h2>What Would You Like Help Working Through?</h2>
 <p class="invest">Choose the situation that best describes where you are right now.</p>
@@ -50,9 +56,9 @@ input,textarea{text-align:center}
 </div><button class="submit" type="submit">Submit Application →</button>
 </form>
 <script>
-document.getElementById("tob-unknown").addEventListener("change",e=>{const hide=e.target.checked;document.getElementById("tob-wrap").style.display=hide?"none":"block";document.getElementById("pob-wrap").style.display=hide?"none":"block"});
+document.querySelectorAll("input[name=knows_tob]").forEach(r=>r.addEventListener("change",()=>{const yes=document.querySelector("input[name=knows_tob]:checked").value==="yes";document.getElementById("tob-wrap").style.display=yes?"block":"none";document.getElementById("pob-wrap").style.display=yes?"block":"none"}));
 document.querySelector("form.card").addEventListener("submit",function(e){e.preventDefault();const d=new FormData(this);const topic=d.get("topic")||"";const other=d.get("other")||"";
-const lines=["Hello, I have signed up for Mentorship at I Read Space.","", "Name: "+(d.get("name")||""),"Email: "+(d.get("email")||""),"WhatsApp: "+(d.get("whatsapp")||""),"Date of Birth: "+(d.get("dob")||""), d.get("tob_unknown") ? "Time of Birth: I do not know my exact time of birth" : "Time of Birth: "+(d.get("tob")||""),"Place of Birth: "+(d.get("pob")||""),"","What brings me to Mentorship: "+(other||topic),"","Where I keep getting stuck: "+(d.get("story")||""),"Questions: "+(d.get("questions")||""),"","I understand Mentorship is five one-to-one sessions over five weeks, ₹12,000, and that you will reach out to me separately with priority slots."];
+const lines=["Hello, I have signed up for Mentorship at I Read Space.","", "Name: "+(d.get("name")||""),"Email: "+(d.get("email")||""),"WhatsApp: "+(d.get("whatsapp")||""),"Date of Birth: "+(d.get("dob")||""), d.get("knows_tob")==="yes" ? "Time of Birth: "+(d.get("tob")||"") : "Time of Birth: I do not know my exact time of birth","Place of Birth: "+(d.get("pob")||""),"","What brings me to Mentorship: "+(other||topic),"","Where I keep getting stuck: "+(d.get("story")||""),"Questions: "+(d.get("questions")||""),"","I understand Mentorship is five one-to-one sessions over five weeks, ₹12,000, and that you will reach out to me separately with priority slots."];
 window.open("https://wa.me/919217679635?text="+encodeURIComponent(lines.join("\n")),"_blank");});
 </script>
 <p class="note">I read every application myself and reply within 48 hours. If Mentorship is not the right fit, I will tell you plainly and point you to what is.</p>
