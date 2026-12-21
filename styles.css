@@ -2559,7 +2559,13 @@ a.area-item:hover,
 
 .pricing h2 {
   color: var(--primary);
-  margin-bottom: 48px;
+  margin-bottom: 16px;
+}
+
+.pricing-intro {
+  max-width: 720px;
+  margin: 0 auto 48px;
+  text-align: center;
 }
 
 .pricing-grid {
@@ -14017,3 +14023,7 @@ body.home .founder-heading {
     margin-bottom: 28px;
   }
 }
+
+.proof-bar{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center;margin-top:20px;font-size:14px;opacity:.92}
+.proof-stars{color:#ba9751;letter-spacing:2px}
+.founder-credentials{list-style:none;padding:0;margin:14px 0 0;font-size:14px;line-height:1.7;opacity:.9}
