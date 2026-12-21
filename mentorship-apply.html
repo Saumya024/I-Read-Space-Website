@@ -29,13 +29,14 @@ input:not([type=radio]):not([type=checkbox]),textarea,select{width:100%;min-heig
 .yn-btn{display:inline-flex;align-items:center;justify-content:center;min-width:88px;padding:10px 24px;font-family:Spectral,serif;color:#431039;background:#fff;border:1px solid rgba(67,16,57,.2);border-radius:8px;cursor:pointer}
 .yn-btn:has(input:checked){background:#431039;color:#f8f6f2;border-color:#431039}
 .yn-btn input{position:absolute;opacity:0;width:0;height:0}
+.intro,.sub,p{text-align:center !important;margin-left:auto;margin-right:auto}
 </style></head><body><main class="apply">
 <h1>Apply for Mentorship</h1>
 <p class="sub">A few questions help me understand where you are and whether this is right for you. Takes about three minutes.</p>
 <form class="card" method="post" action="#"><div class="sec"><h2>Personal Details</h2>
-<label>Name *</label><input type="text" name="name" required>
-<label>Email *</label><input type="email" name="email" placeholder="Email * address" required>
-<label>Phone Number *</label><input type="text" name="whatsapp" placeholder="+91..." required>
+<label>What is your full name? *</label><input type="text" name="name" required>
+<label>Your email *</label><input type="email" name="email" placeholder="Your email * address" required>
+<label>Please share your WhatsApp number *</label><input type="text" name="whatsapp" placeholder="+91..." required>
 </div><div class="sec"><h2>Birth Details</h2><label>Date of Birth *</label><input type="date" name="dob" required>
 <label>Do you know your exact birth time? *</label><div class="yn"><label class="yn-btn"><input type="radio" name="knows_tob" value="yes" checked>Yes</label><label class="yn-btn"><input type="radio" name="knows_tob" value="no">No</label></div><div id="tob-wrap"><label>Time of Birth *</label><input type="time" name="tob"></div>
 
