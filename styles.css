@@ -14251,3 +14251,7 @@ section h3{font-family:'Spectral',serif}
 .about-saumya-image{border:3px solid #ba9751;box-shadow:0 0 0 8px #ba975122,0 0 0 10px #ba975166}
 .review-video iframe{aspect-ratio:9/16;width:100%;height:auto;display:block;border:0}
 @media (max-width:640px){.hero{padding-bottom:300px}.hero-waves{bottom:0}}
+
+.hero-waves{height:180px !important}
+.hero{padding-bottom:230px !important}
+.about-saumya-image{border-radius:50% !important;outline:2px solid #ba9751;outline-offset:10px}
