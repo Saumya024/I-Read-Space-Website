@@ -617,32 +617,40 @@
  </section>
 
  <!-- TESTIMONIAL CAROUSEL 1 -->
- <section class="testimonial" id="testimonial">
- <div class="testimonial-carousel" id="testimonial-carousel-1">
- <button class="testimonial-arrow testimonial-arrow-left" aria-label="Previous testimonial">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
- <polyline points="15 18 9 12 15 6"/>
- </svg>
- </button>
- <div class="testimonial-slides-wrapper">
- <div class="testimonial-slide active">
- <div class="testimonial-quote">"</div>
- <p class="testimonial-text">I didn't come in with a specific problem. It was partly curiosity and partly wanting to be prepared. What surprised me was how accurately things were described that I hadn't spoken about, things only close family would know. That caught me off guard in a good way.</p>
- <div class="testimonial-attribution">K., 30s, Chennai<br>Exploratory consultation</div>
- </div>
- <div class="testimonial-slide">
- <div class="testimonial-quote">"</div>
- <p class="testimonial-text">I came in with work-related questions, expecting a certain direction. The answers weren't what I had in mind. I was hesitant at first, but looking back, acting on it saved me from a decision that would have created more instability.</p>
- <div class="testimonial-attribution">R., 30s, Bangalore<br>Founder, mid-stage business</div>
- </div>
- </div>
- <button class="testimonial-arrow testimonial-arrow-right" aria-label="Next testimonial">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
- <polyline points="9 18 15 12 9 6"/>
- </svg>
- </button>
- </div>
- </section>
+ <section class="reviews" id="reviews">
+<div class="reviews-inner">
+<p class="reviews-eyebrow">★★★★★ 5.0 · 60 Google reviews</p>
+<h2>Clients, in their own words</h2>
+<div class="review-filters" role="tablist">
+<button class="review-filter is-active" data-filter="All">All</button>
+<button class="review-filter" data-filter="Career">Career</button>
+<button class="review-filter" data-filter="Business">Business</button>
+<button class="review-filter" data-filter="Relationships">Relationships</button>
+<button class="review-filter" data-filter="Health">Health</button>
+<button class="review-filter" data-filter="Decisions">Decisions</button>
+</div>
+<div class="review-track">
+<article class="review-card review-video"><video controls preload="metadata" playsinline src="assets/videos/review-1.mp4"></video><footer><strong>Video review</strong><span>Client, in her own words</span></footer></article>
+<article class="review-card review-video"><video controls preload="metadata" playsinline src="assets/videos/review-2.mp4"></video><footer><strong>Video review</strong><span>Client, in her own words</span></footer></article>
+<article class="review-card" data-theme="Career"><div class="review-stars" aria-hidden="true">★★★★★</div><p>“She predicted that I would get an opportunity in the next 2 to 3 months. I actually got a call and grabbed it. Everything she said was accurate.”</p><footer><strong>Sheetal Singh</strong><span>Google review · Career</span></footer></article>
+<article class="review-card" data-theme="Career"><div class="review-stars" aria-hidden="true">★★★★★</div><p>“She predicted two periods of career change. One of them unfolded exactly as she said. I was honestly shocked at how accurately she read my chart.”</p><footer><strong>Utkarsh</strong><span>Google review · Career</span></footer></article>
+<article class="review-card" data-theme="Business"><div class="review-stars" aria-hidden="true">★★★★★</div><p>“For a business decision, she laid out the astrological logic and helped me choose the most profitable action. Very clear and grounded.”</p><footer><strong>Hari</strong><span>Google review · Business</span></footer></article>
+<article class="review-card" data-theme="Business"><div class="review-stars" aria-hidden="true">★★★★★</div><p>“I consulted her about job versus business. I have now taken three consultations, and every time the guidance has been accurate and practical.”</p><footer><strong>Pooja</strong><span>Google review · Business</span></footer></article>
+<article class="review-card" data-theme="Relationships"><div class="review-stars" aria-hidden="true">★★★★★</div><p>“She read my career, my parents' health and my marriage timing correctly, where another astrologer's prediction had not matched.”</p><footer><strong>Saket</strong><span>Google review · Relationships</span></footer></article>
+<article class="review-card" data-theme="Decisions"><div class="review-stars" aria-hidden="true">★★★★★</div><p>“No pressure to buy remedies, no unrealistic promises. It felt like a meaningful conversation, not dramatic predictions.”</p><footer><strong>Kshitiz</strong><span>Google review · Decisions</span></footer></article>
+<article class="review-card" data-theme="Decisions"><div class="review-stars" aria-hidden="true">★★★★★</div><p>“I was a sceptic. Now I consult her every month. She keeps me accountable for the corrective actions, which is rare.”</p><footer><strong>Itika</strong><span>Google review · Decisions</span></footer></article>
+<article class="review-card" data-theme="Decisions"><div class="review-stars" aria-hidden="true">★★★★★</div><p>“The accuracy of her insights and timelines has been surprisingly on point, across career, relationships and finances.”</p><footer><strong>Kashish Patil</strong><span>Google review · Decisions</span></footer></article>
+<article class="review-card" data-theme="Health"><div class="review-stars" aria-hidden="true">★★★★★</div><p>“She described my personality without me saying a word. The remedies were specific and meaningful, nothing generic.”</p><footer><strong>Sakshi</strong><span>Google review · Health</span></footer></article>
+</div>
+<p class="reviews-more"><a href="https://share.google/LsTwm3B9qyCDXVnpN" target="_blank" rel="noopener">Read all 60 reviews on Google →</a></p>
+</div>
+</section>
+<script>
+document.querySelectorAll('.review-filter').forEach(function(b){b.addEventListener('click',function(){
+document.querySelectorAll('.review-filter').forEach(function(x){x.classList.remove('is-active')});b.classList.add('is-active');
+var f=b.dataset.filter;document.querySelectorAll('.review-card[data-theme]').forEach(function(c){c.style.display=(f==='All'||c.dataset.theme===f)?'':'none'});});});
+</script>
+
 
  <!-- A SAFE SPACE FOR EVERYONE -->
  <section class="safe-space" id="safe-space">
@@ -658,32 +666,7 @@
 
 
  <!-- TESTIMONIAL CAROUSEL 2 -->
- <section class="testimonial" id="testimonial-2">
- <div class="testimonial-carousel" id="testimonial-carousel-2">
- <button class="testimonial-arrow testimonial-arrow-left" aria-label="Previous testimonial">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
- <polyline points="15 18 9 12 15 6"/>
- </svg>
- </button>
- <div class="testimonial-slides-wrapper">
- <div class="testimonial-slide active">
- <div class="testimonial-quote">"</div>
- <p class="testimonial-text">Marriage pressure was coming from all sides, and I was exhausted from reacting to it. The session helped me understand the phase I was in and why delays were showing up. Having that context made it easier to stay steady and respond more calmly to family conversations.</p>
- <div class="testimonial-attribution">P., 30s, Delhi<br>Navigating marriage pressure</div>
- </div>
- <div class="testimonial-slide">
- <div class="testimonial-quote">"</div>
- <p class="testimonial-text">Everything felt mixed up at that point, career decisions, family responsibilities, and constant mental fatigue. Saumyaa separated the issues one by one and helped me see what actually needed attention first. That brought immense relief.</p>
- <div class="testimonial-attribution">M., 40s, San Jose<br>During a major transition</div>
- </div>
- </div>
- <button class="testimonial-arrow testimonial-arrow-right" aria-label="Next testimonial">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
- <polyline points="9 18 15 12 9 6"/>
- </svg>
- </button>
- </div>
- </section>
+ 
 
  <!-- PROCESS -->
  <section class="process" id="process">
@@ -719,32 +702,7 @@
  </section>
 
  <!-- TESTIMONIAL CAROUSEL 3 -->
- <section class="testimonial" id="testimonial-3">
- <div class="testimonial-carousel" id="testimonial-carousel-3">
- <button class="testimonial-arrow testimonial-arrow-left" aria-label="Previous testimonial">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
- <polyline points="15 18 9 12 15 6"/>
- </svg>
- </button>
- <div class="testimonial-slides-wrapper">
- <div class="testimonial-slide active">
- <div class="testimonial-quote">"</div>
- <p class="testimonial-text">Honestly, the session felt a bit discomforting at first. It reflected my relationship patterns back to me, but in a kind and steady way. Some things were difficult to hear. At the same time, it explained why the same situations kept repeating. That realisation stayed with me long after the session.</p>
- <div class="testimonial-attribution">S., 30s, London<br>In a long-term relationship</div>
- </div>
- <div class="testimonial-slide">
- <div class="testimonial-quote">"</div>
- <p class="testimonial-text">I had already made up my mind about a career move, but wasn't feeling confident about my decision. The session helped me confirm what I already sensed but hadn't trusted. Having that validation, explained logically, helped me step back without second-guessing myself.</p>
- <div class="testimonial-attribution">A., 40s, Mumbai<br>Senior professional</div>
- </div>
- </div>
- <button class="testimonial-arrow testimonial-arrow-right" aria-label="Next testimonial">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
- <polyline points="9 18 15 12 9 6"/>
- </svg>
- </button>
- </div>
- </section>
+ 
 
  <!-- FOUNDER'S NOTE -->
  <section class="founder-note" id="founder-note">
