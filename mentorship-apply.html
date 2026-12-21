@@ -43,7 +43,37 @@ input[type=checkbox]:checked::after{content:"✓";color:#fff;font-size:14px;posi
 .opt{display:flex;align-items:flex-start;gap:12px;text-align:left}
 .opt{display:flex !important;align-items:flex-start !important;gap:14px !important;text-align:left !important;justify-content:flex-start !important;padding:18px 20px !important}.opt input[type=checkbox]{margin-top:3px !important}
 .sub{font-family:Inter,sans-serif !important}
-</style></head><body><main class="apply">
+</style></head><body><!-- HEADER -->
+ <header class="header">
+ <div class="logo">
+ <a href="index.html"><img src="assets/images/23.png" alt="I Read Space" width="220" height="150" fetchpriority="high" decoding="async" /></a>
+ </div>
+ <div class="header-mobile-actions">
+ <button class="hamburger" id="hamburger" aria-label="Toggle menu">
+ <span></span>
+ <span></span>
+ <span></span>
+ </button>
+ </div>
+ <nav class="nav" id="nav">
+ <a href="#areas">Services</a>
+ <a href="#pricing">Pricing</a>
+ <a href="about.html">About</a>
+ <div class="nav-dropdown">
+ <button class="nav-dropdown-toggle" aria-expanded="false">Resources</button>
+ <div class="nav-dropdown-menu">
+ <a href="insights.html">Insights</a>
+ 
+ <a href="reset-now.html">Reset</a>
+ </div>
+ </div>
+ <!-- <a href="my-pathways.html">Pathways</a> Hidden for now -->
+ <a href="login.html" id="nav-login" style="display: none;">Login</a>
+ <a href="my-pathways.html" id="nav-my-pathways" style="display: none;">My Pathways</a>
+ <a href="#" id="nav-logout" style="display: none;">Logout</a>
+ <a href="#pricing" class="header-cta">Book a Session →</a>
+ </nav>
+ </header><main class="apply">
 <h1>What do you want to change?</h1>
 <p class="sub">A few questions help me understand where you are and whether this is right for you. Takes about three minutes. Start wherever you are. It doesn't need to be neatly put.</p>
 <form class="card" method="post" action="#"><div class="sec"><h2>Personal Details</h2>
