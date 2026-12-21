@@ -87,4 +87,56 @@ function render(){const p=PRICES[region]||PRICES.intl;p.c.forEach((pair,i)=>{doc
 function setMode(a){audio=a;document.getElementById('in').classList.toggle('on',a);document.getElementById('out').classList.toggle('on',!a);render()}
 const forced=new URLSearchParams(location.search).get('region');
 if(forced&&PRICES[forced]){region=forced;render()}else{fetch('https://ipapi.co/json/').then(r=>r.json()).then(d=>{region=COUNTRY[d.country_code]||'intl';render()}).catch(()=>render())}
-</script></body></html>
+</script><footer class="footer" id="contact">
+ <div class="footer-content">
+ <div class="footer-logo">
+ <a href="index.html"><img src="assets/images/23.png" alt="I Read Space" loading="lazy" /></a>
+ </div>
+ <nav class="footer-nav">
+ <a href="index.html">Home</a>
+ <a href="index.html#areas">Services</a>
+ <a href="index.html#pricing">Pricing</a>
+ <a href="about.html">About</a>
+ <a href="insights.html">Insights</a>
+ 
+ <a href="reset-now.html">Reset</a>
+
+ </nav>
+ <div class="footer-newsletter">
+ <h2 class="footer-newsletter-heading">Want practical Vedic knowledge in your inbox?</h2>
+ <p class="footer-newsletter-text">No spam. Unsubscribe anytime.</p>
+ <form class="footer-newsletter-form" id="footer-email-form" data-email-capture data-source="Footer Newsletter - Home" data-success-text="Subscribed!">
+ <input type="email" name="email" placeholder="Your email" required aria-label="Email address for newsletter" />
+ <button type="submit">Subscribe</button>
+ </form>
+ </div>
+ <div class="footer-reach-row">
+<div class="footer-reach-section footer-reach-section--connect">
+<span class="footer-reach-label">Connect</span>
+<div class="footer-reach-icons">
+<a href="https://wa.me/919217679635" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" class="footer-reach-icon"><img src="assets/images/icons8-whatsapp-logo-100.png" alt="" loading="lazy"></a>
+<a href="mailto:consult@ireadspace.com" aria-label="Email" class="footer-reach-icon"><img src="assets/images/icons8-email-100.png" alt="" loading="lazy"></a>
+</div>
+</div>
+<div class="footer-reach-section footer-reach-section--follow">
+<span class="footer-reach-label">Follow Us</span>
+<div class="footer-reach-icons">
+<a href="https://www.instagram.com/ireadspace?igsh=MmVlbWhzcjFwYmN5&utm_source=qr" target="_blank" rel="noopener noreferrer" aria-label="Instagram" class="footer-reach-icon"><img src="assets/images/icons8-instagram-logo-100.png" alt="" loading="lazy"></a>
+<a href="https://www.linkedin.com/in/theonesaumya/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" class="footer-reach-icon"><img src="assets/images/icons8-linkedin-logo-100.png" alt="" loading="lazy"></a>
+<a href="https://www.threads.com/@ireadspace" target="_blank" rel="noopener noreferrer" aria-label="Threads" class="footer-reach-icon"><img src="assets/images/icons8-threads-50.png" alt="" loading="lazy"></a>
+<a href="https://www.facebook.com/profile.php?id=61590787133182" target="_blank" rel="noopener noreferrer" aria-label="Facebook" class="footer-reach-icon"><img src="assets/images/icons8-facebook-50.png" alt="" loading="lazy"></a>
+</div>
+</div>
+</div>
+ <nav class="footer-nav-policies">
+ <a href="privacy.html">Privacy Policy</a>
+ <a href="refund.html">Refund Policy</a>
+ <a href="reschedule.html">Rescheduling Policy</a>
+ <a href="terms.html">Terms & Conditions</a>
+ </nav>
+      <div class="footer-legal">
+        <p>&copy; 2026 I Read Space. All rights reserved.</p>
+        <p class="footer-initiative"><b><i>An initiative by Akshaana Aeros</i></b></p>
+      </div>
+ </div>
+</footer></body></html>
