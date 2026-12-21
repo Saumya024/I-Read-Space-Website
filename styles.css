@@ -14356,3 +14356,9 @@ main{padding-bottom:140px !important}
 
 .mansion-line{animation-duration:2.2s !important}
 .mansion-star{animation-duration:1s !important}
+.mansion-name{display:block !important;position:absolute;font-size:20px}
+.mansion-stage{position:absolute}
+.mansion-stage:nth-child(1) .mansion-name{top:18px;left:8%}
+.mansion-stage:nth-child(2) .mansion-name{bottom:16px;right:8%}
+.mansion-stage:nth-child(3) .mansion-name{top:18px;right:10%}
+.mansion-mean{display:none !important}
