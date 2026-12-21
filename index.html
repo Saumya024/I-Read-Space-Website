@@ -537,8 +537,8 @@
 <h2>What Clarity Feels Like</h2>
 <h3 class="reviews-sub">Video Reviews</h3>
 <div class="review-track review-track-video">
-<article class="review-card review-video"><iframe src="https://www.youtube.com/embed/5kQ774oM-EQ" title="Client review video" loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe><footer><strong>Video review</strong><span>Client, in her own words</span></footer></article>
-<article class="review-card review-video"><iframe src="https://www.youtube.com/embed/Zy4Gec_nnmE" title="Client review video" loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe><footer><strong>Video review</strong><span>Client, in her own words</span></footer></article>
+<article class="review-card review-video"><iframe src="https://www.youtube.com/embed/5kQ774oM-EQ" title="Client review video" loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></article>
+<article class="review-card review-video"><iframe src="https://www.youtube.com/embed/Zy4Gec_nnmE" title="Client review video" loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></article>
 </div>
 <h3 class="reviews-sub">Written Reviews</h3>
 <div class="review-track">
@@ -798,7 +798,6 @@
 <h3>Your Chart Shows the Pattern. Your Actions Change the Story.</h3>
 <p class="path-quote">Five weeks. One step at a time.</p>
 <p class="path-kicker">THE FIVE-WEEK JOURNEY</p>
-<h3>See. Decide. Act. Shift. Sustain.</h3>
 <div class="path-step"><span>See</span><p>Understand your situation. Recognise the pattern.</p></div>
 <div class="path-step"><span>Decide</span><p>Weigh your options and choose a direction.</p></div>
 <div class="path-step"><span>Act</span><p>Turn your decisions into practical, achievable steps.</p></div>
@@ -1451,5 +1450,9 @@
 
  <!-- FAQ Chat Script -->
  <script src="js/faq-chat.js?v=14"></script>
+<script id="mentorship-geo">
+(function(){var M={IN:'₹12,000',CA:'C$335',AU:'A$390',AE:'AED 845',GB:'£200',SG:'S$350',NZ:'NZ$475',JP:'¥30,500',KR:'₩310,000',IL:'₪810',PL:'610 zł',AT:'€235',BE:'€235',CY:'€235',EE:'€235',FI:'€235',FR:'€235',DE:'€235',GR:'€235',IE:'€235',IT:'€235',LV:'€235',LT:'€235',LU:'€235',MT:'€235',NL:'€235',PT:'€235',SK:'€235',SI:'€235',ES:'€235',HR:'€235'};
+fetch('https://ipapi.co/json/').then(function(r){return r.json()}).then(function(d){var price=M[d.country_code]||'$270';if(price==='₹12,000')return;document.querySelectorAll('body *').forEach(function(el){if(el.children.length===0&&el.textContent.indexOf('₹12,000')>-1){el.textContent=el.textContent.replace('₹12,000',price)}})}).catch(function(){})})();
+</script>
 </body>
 </html>

@@ -14247,3 +14247,7 @@ section h3{font-family:'Spectral',serif}
 .area-item{display:flex;flex-direction:column}.area-actions{order:3;margin-top:auto;padding-top:18px}.area-topics-content{order:2}
 
 @media (min-width:900px){.areas-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;align-items:stretch}}
+
+.about-saumya-image{border:3px solid #ba9751;box-shadow:0 0 0 8px #ba975122,0 0 0 10px #ba975166}
+.review-video iframe{aspect-ratio:9/16;width:100%;height:auto;display:block;border:0}
+@media (max-width:640px){.hero{padding-bottom:300px}.hero-waves{bottom:0}}

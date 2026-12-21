@@ -18,22 +18,38 @@ a.card.dark{background:#431039;color:#F8F6F2}
 .foot{text-align:center;color:#43103999;font-size:14px;line-height:1.7;margin-top:34px}
 .popular{border:2px solid #ba9751;box-shadow:0 0 0 4px #ba975133,0 14px 34px #ba975133;position:relative}.popular::before{content:"MOST POPULAR";position:absolute;top:-11px;left:22px;background:#ba9751;color:#431039;font-size:11px;font-weight:700;letter-spacing:.12em;padding:4px 12px;border-radius:999px}
 </style></head><body><main class="wrap">
-<img class="face" src="assets/images/saumya-about.png" alt="Saumyaa S Singh">
+<img class="face" src="https://ireadspace.com/assets/images/saumya-about.png" alt="Saumyaa S Singh">
 <h1>Saumyaa S Singh</h1>
 <p class="sub">Vedic Astrology, Tarot and Numerology.<br>Online sessions in English and Hindi, wherever you are.</p>
 <div class="toggle"><button id="in" class="on" onclick="setMode(true)">Audio</button><button id="out" onclick="setMode(false)">Video</button></div>
 <h2>CONSULTATIONS</h2>
-<a class="card" href="index.html#pricing"><div><b>90 Minutes, Holistic Guidance</b><span>Multiple life areas in one sitting, up to 3 charts.</span></div><div class="price" data-audio-in="₹3,600" data-audio-out="$81" data-video-in="₹4,500" data-video-out="$114">₹3,600</div><div class="arrow">→</div></a>
-<a class="card popular" href="index.html#pricing"><div><b>60 Minutes, Deep Insight</b><span>Up to 3 related topics, up to 2 charts.</span></div><div class="price" data-audio-in="₹2,400" data-audio-out="$54" data-video-in="₹3,000" data-video-out="$73">₹2,400</div><div class="arrow">→</div></a>
-<a class="card" href="index.html#pricing"><div><b>30 Minutes, Quick Clarity</b><span>1 focused question or decision, 1 chart.</span></div><div class="price" data-audio-in="₹1,200" data-audio-out="$27" data-video-in="₹1,500" data-video-out="$33">₹1,200</div><div class="arrow">→</div></a>
+<a class="card" href="index.html#pricing"><div><b>90 Minutes, Holistic Guidance</b><span>Multiple life areas in one sitting, up to 3 charts.</span></div><div class="price" id="price-0" data-audio-in="₹3,600" data-audio-out="$81" data-video-in="₹4,500" data-video-out="$114">₹3,600</div><div class="arrow">→</div></a>
+<a class="card popular" href="index.html#pricing"><div><b>60 Minutes, Deep Insight</b><span>Up to 3 related topics, up to 2 charts.</span></div><div class="price" id="price-1" data-audio-in="₹2,400" data-audio-out="$54" data-video-in="₹3,000" data-video-out="$73">₹2,400</div><div class="arrow">→</div></a>
+<a class="card" href="index.html#pricing"><div><b>30 Minutes, Quick Clarity</b><span>1 focused question or decision, 1 chart.</span></div><div class="price" id="price-2" data-audio-in="₹1,200" data-audio-out="$27" data-video-in="₹1,500" data-video-out="$33">₹1,200</div><div class="arrow">→</div></a>
 <h2>MENTORSHIP</h2>
 <a class="card dark" href="mentorship.html"><div><b>Mentorship, One to One</b><span>Bring the one thing you want to change. Work through it with me over five weeks. Turn understanding into tangible results.<br><br>A business idea. A career crossroads. A personal struggle. A goal you're struggling to pursue. A fear that's holding you back. A difficult life decision.</span></div><div class="price" id="mentorship-price">₹12,000</div><div class="arrow">→</div></a>
 <a class="card" href="index.html"><div><b>Explore I Read Space</b><span>The full website. Method, reviews and everything I offer.</span></div><div class="arrow">→</div></a>
 <p class="foot">★★★★★ 5-star Google reviews · 11 countries and counting<br>Nothing sold after. Your session stands complete.</p>
 </main><script>
-let india=true,audio=true;
-function render(){document.querySelectorAll('.price[data-audio-in]').forEach(p=>p.textContent=p.dataset[(audio?'audio':'video')+(india?'In':'Out')])}
+let audio=true, region='in';
+const PRICES={
+in:{c:[['₹3,600','₹4,500'],['₹2,400','₹3,000'],['₹1,200','₹1,500']],m:'₹12,000'},
+intl:{c:[['$81','$114'],['$54','$73'],['$27','$33']],m:'$270'},
+ca:{c:[['C$101','C$142'],['C$67','C$91'],['C$34','C$41']],m:'C$335'},
+au:{c:[['A$117','A$164'],['A$78','A$105'],['A$39','A$48']],m:'A$390'},
+ae:{c:[['AED 253','AED 356'],['AED 169','AED 228'],['AED 84','AED 103']],m:'AED 845'},
+eu:{c:[['€71','€100'],['€47','€64'],['€24','€29']],m:'€235'},
+gb:{c:[['£61','£86'],['£40','£55'],['£20','£25']],m:'£200'},
+sg:{c:[['S$104','S$147'],['S$70','S$94'],['S$35','S$43']],m:'S$350'},
+nz:{c:[['NZ$143','NZ$201'],['NZ$95','NZ$128'],['NZ$48','NZ$58']],m:'NZ$475'},
+jp:{c:[['¥9,200','¥12,900'],['¥6,100','¥8,300'],['¥3,100','¥3,700']],m:'¥30,500'},
+kr:{c:[['₩93,000','₩130,000'],['₩62,000','₩83,000'],['₩31,000','₩38,000']],m:'₩310,000'},
+il:{c:[['₪243','₪342'],['₪162','₪219'],['₪81','₪99']],m:'₪810'},
+pl:{c:[['182 zł','256 zł'],['122 zł','164 zł'],['61 zł','74 zł']],m:'610 zł'}
+};
+const COUNTRY={IN:'in',CA:'ca',AU:'au',AE:'ae',GB:'gb',SG:'sg',NZ:'nz',JP:'jp',KR:'kr',IL:'il',PL:'pl',AT:'eu',BE:'eu',CY:'eu',EE:'eu',FI:'eu',FR:'eu',DE:'eu',GR:'eu',IE:'eu',IT:'eu',LV:'eu',LT:'eu',LU:'eu',MT:'eu',NL:'eu',PT:'eu',SK:'eu',SI:'eu',ES:'eu',HR:'eu'};
+function render(){const p=PRICES[region]||PRICES.intl;p.c.forEach((pair,i)=>{document.getElementById('price-'+i).textContent=pair[audio?0:1]});document.getElementById('mentorship-price').textContent=p.m}
 function setMode(a){audio=a;document.getElementById('in').classList.toggle('on',a);document.getElementById('out').classList.toggle('on',!a);render()}
-const MENTOR={IN:'₹12,000',CA:'C$335',AU:'A$390',AE:'AED 845',GB:'£200',SG:'S$350',NZ:'NZ$475',JP:'¥30,500',KR:'₩310,000',IL:'₪810',PL:'610 zł',AT:'€235',BE:'€235',CY:'€235',EE:'€235',FI:'€235',FR:'€235',DE:'€235',GR:'€235',IE:'€235',IT:'€235',LV:'€235',LT:'€235',LU:'€235',MT:'€235',NL:'€235',PT:'€235',SK:'€235',SI:'€235',ES:'€235',HR:'€235'};
-fetch('https://ipapi.co/json/').then(r=>r.json()).then(d=>{india=(d.country_code==='IN');document.getElementById('mentorship-price').textContent=MENTOR[d.country_code]||'$270';render()}).catch(()=>{});
+const forced=new URLSearchParams(location.search).get('region');
+if(forced&&PRICES[forced]){region=forced;render()}else{fetch('https://ipapi.co/json/').then(r=>r.json()).then(d=>{region=COUNTRY[d.country_code]||'intl';render()}).catch(()=>render())}
 </script></body></html>

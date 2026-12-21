@@ -25,10 +25,8 @@ body{background:#F8F6F2;margin:0;font-family:Inter,sans-serif}
 <label>Your email</label><input type="email" name="email" placeholder="Your email address" required>
 <label>Please share your WhatsApp number</label><input type="text" name="whatsapp" placeholder="+91..." required>
 <label>Date of Birth</label><input type="date" name="dob" required>
-<label>Do you know your exact time of birth?</label>
-<label class="opt"><input type="radio" name="knows_tob" value="yes" checked>Yes</label>
-<label class="opt"><input type="radio" name="knows_tob" value="no">I do not have my accurate time of birth</label>
 <div id="tob-wrap"><label>Time of Birth</label><input type="time" name="tob"></div>
+<label class="opt"><input type="checkbox" id="tob-unknown" name="tob_unknown" value="1">I do not know my exact time of birth</label>
 <div id="pob-wrap"><label>Place of Birth</label><input type="text" name="pob" placeholder="City, Country"></div>
 <label>What would you like help working through?</label>
 <p class="invest">Choose the situation that best describes where you are right now.</p>
@@ -46,9 +44,9 @@ body{background:#F8F6F2;margin:0;font-family:Inter,sans-serif}
 <button class="submit" type="submit">Submit Application →</button>
 </form>
 <script>
-document.querySelectorAll("input[name=knows_tob]").forEach(r=>r.addEventListener("change",()=>{const yes=document.querySelector("input[name=knows_tob]:checked").value==="yes";document.getElementById("tob-wrap").style.display=yes?"block":"none";document.getElementById("pob-wrap").style.display=yes?"block":"none"}));
+document.getElementById("tob-unknown").addEventListener("change",e=>{const hide=e.target.checked;document.getElementById("tob-wrap").style.display=hide?"none":"block";document.getElementById("pob-wrap").style.display=hide?"none":"block"});
 document.querySelector("form.card").addEventListener("submit",function(e){e.preventDefault();const d=new FormData(this);const topic=d.get("topic")||"";const other=d.get("other")||"";
-const lines=["Hello, I have signed up for Mentorship at I Read Space.","", "Name: "+(d.get("name")||""),"Email: "+(d.get("email")||""),"WhatsApp: "+(d.get("whatsapp")||""),"Date of Birth: "+(d.get("dob")||""), d.get("knows_tob")==="yes" ? "Time of Birth: "+(d.get("tob")||"") : "Time of Birth: I do not have my accurate time of birth","Place of Birth: "+(d.get("pob")||""),"","What brings me to Mentorship: "+(other||topic),"","Where I keep getting stuck: "+(d.get("story")||""),"Questions: "+(d.get("questions")||""),"","I understand Mentorship is five one-to-one sessions over five weeks, ₹12,000, and that you will reach out to me separately with priority slots."];
+const lines=["Hello, I have signed up for Mentorship at I Read Space.","", "Name: "+(d.get("name")||""),"Email: "+(d.get("email")||""),"WhatsApp: "+(d.get("whatsapp")||""),"Date of Birth: "+(d.get("dob")||""), d.get("tob_unknown") ? "Time of Birth: I do not know my exact time of birth" : "Time of Birth: "+(d.get("tob")||""),"Place of Birth: "+(d.get("pob")||""),"","What brings me to Mentorship: "+(other||topic),"","Where I keep getting stuck: "+(d.get("story")||""),"Questions: "+(d.get("questions")||""),"","I understand Mentorship is five one-to-one sessions over five weeks, ₹12,000, and that you will reach out to me separately with priority slots."];
 window.open("https://wa.me/919217679635?text="+encodeURIComponent(lines.join("\n")),"_blank");});
 </script>
 <p class="note">I read every application myself and reply within 48 hours. If Mentorship is not the right fit, I will tell you plainly and point you to what is.</p>
