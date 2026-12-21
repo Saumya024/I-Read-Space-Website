@@ -14328,3 +14328,7 @@ section h3{font-family:'Spectral',serif}
 .hero.hero-overhaul{padding-top:130px !important}
 .header{position:absolute !important}
 .hero.hero-overhaul{padding-top:150px !important}
+.moon-blend{display:none !important}
+#mansion-blend-1{display:block !important}
+.mansion-blend{height:320px !important}
+.mansion-stage svg{width:min(94vw,560px) !important}
