@@ -14275,3 +14275,8 @@ section h3{font-family:'Spectral',serif}
 .founder-stat strong{font-family:var(--font-heading) !important}
 
 .hero-cta{font-size:21px !important}
+.hero-moon{width:clamp(170px,22vw,260px) !important;background:#e8cf9a !important;border:0 !important;overflow:hidden}
+.hero-moon::before{content:"";position:absolute;inset:0;border-radius:50%;background:#2c0a26;animation:shadowmove 60s ease-in-out infinite alternate}
+@keyframes shadowmove{0%{transform:translateX(0) scaleX(1)}25%{transform:translateX(-38%) scaleX(.82)}50%{transform:translateX(-72%) scaleX(.55)}75%{transform:translateX(-96%) scaleX(.28)}100%{transform:translateX(-112%) scaleX(.1)}}
+.hero-wave{animation:waterdrift 9s ease-in-out infinite alternate}
+@keyframes waterdrift{from{transform:translateX(-6px)}to{transform:translateX(6px)}}
