@@ -14256,3 +14256,9 @@ section h3{font-family:'Spectral',serif}
 .hero{padding-bottom:230px !important}
 .about-saumya-image{border-radius:50% !important;outline:2px solid #ba9751;outline-offset:10px}
 .founder-quote{transform:none !important}
+
+.hero-waves{height:108px !important}
+.hero{padding-bottom:160px !important}
+.hero-wave-4{height:33.333% !important;bottom:66.666% !important}
+.hero-wave-5{height:33.333% !important;bottom:33.333% !important}
+.hero-wave-6{height:33.333% !important;bottom:0 !important}
