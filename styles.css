@@ -14408,3 +14408,5 @@ section{border-top:1px solid #ba975133}
 .pricing-grid{margin-top:44px !important}
 .area-cta{display:inline-block;border:1px solid #ba9751;border-radius:999px;padding:12px 26px;text-decoration:none}
 .area-cta{border-color:#40c0c5 !important;color:#2a8f94 !important}
+.proof-stat strong{font-size:36px !important}
+@media(min-width:769px){.about-saumya-inner{max-width:760px !important}}
