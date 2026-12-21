@@ -14414,3 +14414,7 @@ section{border-top:1px solid #ba975133}
 
 .proof-band{align-items:start !important}.proof-stars{display:block;height:22px}
 .about-saumya-inner{display:block !important;width:min(760px,92vw) !important;margin:0 auto !important}
+.proof-band-inner{align-items:start !important}
+.proof-stat{display:flex;flex-direction:column;align-items:center}
+.proof-stars{height:24px;line-height:24px}
+.proof-stat strong{line-height:1.1}
