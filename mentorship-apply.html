@@ -37,6 +37,10 @@ input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;width:
 .yn-btn{flex:0 0 120px;height:52px !important;padding:0 !important;margin:0 !important;line-height:52px}
 label{margin-top:18px}
 .yn-btn{margin-top:0 !important}
+input[type=checkbox]{-webkit-appearance:none;appearance:none;width:20px;height:20px;flex:0 0 20px;border:1.5px solid #43103966;border-radius:5px;background:#fff;margin:0;position:relative;cursor:pointer}
+input[type=checkbox]:checked{background:#431039;border-color:#431039}
+input[type=checkbox]:checked::after{content:"✓";color:#fff;font-size:14px;position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.opt{display:flex;align-items:flex-start;gap:12px;text-align:left}
 </style></head><body><main class="apply">
 <h1>Apply for Mentorship</h1>
 <p class="sub">A few questions help me understand where you are and whether this is right for you. Takes about three minutes.</p>
