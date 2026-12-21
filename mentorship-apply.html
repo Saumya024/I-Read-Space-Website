@@ -17,18 +17,19 @@ body{background:#F8F6F2;margin:0;font-family:Inter,sans-serif}
 .submit{width:100%;background:#ba9751;color:#431039;border:0;border-radius:999px;padding:18px;font-size:17px;font-weight:700;margin-top:32px;cursor:pointer}
 .note{text-align:center;font-size:14px;line-height:1.7;color:#431039aa;margin-top:24px}
 .opt input[type=radio]{appearance:none;-webkit-appearance:none;width:20px;height:20px;border:2px solid #43103955;border-radius:50%;background:#fff;vertical-align:middle;cursor:pointer}.opt input[type=radio]:checked{background:radial-gradient(circle,#431039 0 45%,#fff 50%) ;border-color:#431039}
+.sec{background:#fff;border:1px solid #43103914;border-radius:28px;padding:36px 28px;margin:24px 0}.sec h2{font-family:Spectral,serif;font-size:34px;text-align:center;margin:0 0 8px;font-weight:600}.card{background:transparent;border:0;padding:0}.card label{text-align:center}.opt{text-align:left}
 </style></head><body><main class="apply">
 <h1>Apply for Mentorship</h1>
 <p class="sub">A few questions help me understand where you are and whether this is right for you. Takes about three minutes.</p>
-<form class="card" method="post" action="#">
+<form class="card" method="post" action="#"><div class="sec"><h2>Personal Details</h2>
 <label>What is your full name?</label><input type="text" name="name" required>
 <label>Your email</label><input type="email" name="email" placeholder="Your email address" required>
 <label>Please share your WhatsApp number</label><input type="text" name="whatsapp" placeholder="+91..." required>
-<label>Date of Birth</label><input type="date" name="dob" required>
+</div><div class="sec"><h2>Birth Details</h2><label>Date of Birth</label><input type="date" name="dob" required>
 <div id="tob-wrap"><label>Time of Birth</label><input type="time" name="tob"></div>
 <label class="opt"><input type="checkbox" id="tob-unknown" name="tob_unknown" value="1">I do not know my exact time of birth</label>
 <div id="pob-wrap"><label>Place of Birth</label><input type="text" name="pob" placeholder="City, Country"></div>
-<label>What would you like help working through?</label>
+</div><div class="sec"><h2>What Would You Like Help Working Through?</h2>
 <p class="invest">Choose the situation that best describes where you are right now.</p>
 <label class="opt"><input type="radio" name="topic" value="I keep finding myself in the same patterns, even when the people or circumstances change.">I keep finding myself in the same patterns, even when the people or circumstances change.</label>
 <label class="opt"><input type="radio" name="topic" value="I want to leave my job, but I don't know what to move towards.">I want to leave my job, but I don't know what to move towards.</label>
@@ -39,9 +40,9 @@ body{background:#F8F6F2;margin:0;font-family:Inter,sans-serif}
 <label class="opt"><input type="radio" name="topic" id="other-topic" value="Something else">Something else. I'll explain in my own words.</label>
 <textarea id="other-box" name="other" style="display:none" placeholder="Tell me in your own words"></textarea>
 <script>document.querySelectorAll("input[name=topic]").forEach(r=>r.addEventListener("change",()=>{document.getElementById("other-box").style.display=document.getElementById("other-topic").checked?"block":"none"}))</script>
-<label>Where do you keep getting stuck? What have you already tried, and what would change if this moved? <span style="font-weight:400">(optional)</span></label><textarea name="story"></textarea>
+</div><div class="sec"><h2>What Feels Most Unclear Right Now?</h2><label>Where do you keep getting stuck? What have you already tried, and what would change if this moved? <span style="font-weight:400">(optional)</span></label><textarea name="story"></textarea>
 <label>Anything you want to ask before we begin? <span style="font-weight:400">(optional)</span></label><textarea name="questions"></textarea>
-<button class="submit" type="submit">Submit Application →</button>
+</div><button class="submit" type="submit">Submit Application →</button>
 </form>
 <script>
 document.getElementById("tob-unknown").addEventListener("change",e=>{const hide=e.target.checked;document.getElementById("tob-wrap").style.display=hide?"none":"block";document.getElementById("pob-wrap").style.display=hide?"none":"block"});
