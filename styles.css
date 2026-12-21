@@ -14050,3 +14050,5 @@ body.home .founder-heading {
 .proof-stat span{opacity:.8;font-size:14px}
 .review-shot{padding:10px}
 .review-shot img{width:100%;border-radius:10px;display:block}
+
+.review-video iframe{width:100%;border:0;border-radius:12px;background:#000;aspect-ratio:9/16}
