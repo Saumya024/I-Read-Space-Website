@@ -14263,3 +14263,6 @@ section h3{font-family:'Spectral',serif}
 .hero-wave-5{height:33.333% !important;bottom:33.333% !important}
 .hero-wave-6{height:33.333% !important;bottom:0 !important}
 .hero{padding-bottom:210px !important}
+
+.path-cta{font-family:var(--font-heading);font-weight:500;border-radius:999px;padding:18px 36px}
+@media(max-width:640px){.path-ctas{display:flex;flex-direction:column;gap:12px}.path-cta{width:100%;text-align:center;box-sizing:border-box}}
