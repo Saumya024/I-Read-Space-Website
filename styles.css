@@ -14125,3 +14125,8 @@ body.home .founder-heading {
 .hero-content .hero-ctas{flex-direction:column;flex-wrap:nowrap;align-items:center;gap:12px;margin-top:22px}
 .hero-content .hero-ctas .hero-cta{width:min(420px,92vw);text-align:center;border-radius:16px !important;font-size:16px !important;padding:16px 20px !important}
 }
+
+@media (max-width:640px){
+.hero-content .hero-ctas{gap:12px !important}
+.hero-content .hero-ctas .hero-cta{margin:0 !important}
+}
