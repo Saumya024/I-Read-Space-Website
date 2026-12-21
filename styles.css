@@ -14268,3 +14268,4 @@ section h3{font-family:'Spectral',serif}
 @media(max-width:640px){.path-ctas{display:flex;flex-direction:column;gap:12px}.path-cta{width:100%;text-align:center;box-sizing:border-box}}
 .hero{padding-top:150px !important}
 .hero-cta,.area-cta,.pricing-cta,.path-cta,.process-cta,.contact-cta,.header-cta{font-family:var(--font-heading) !important;font-weight:500 !important}
+.hero-cta,.area-cta,.pricing-cta,.path-cta,.process-cta{font-size:18px !important;letter-spacing:0 !important}
