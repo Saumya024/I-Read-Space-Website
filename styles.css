@@ -14401,3 +14401,5 @@ section{border-top:1px solid #ba975133}
 .proof-stat span{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
 .proof-stars{color:#ba9751;font-size:16px;letter-spacing:.3em}
 @media(max-width:768px){.proof-band-inner{grid-template-columns:repeat(2,1fr)}.proof-stat strong{font-size:40px !important}}
+.area-card{display:flex !important;flex-direction:column !important;height:100% !important}
+.area-actions{margin-top:auto !important;padding-top:28px !important}
