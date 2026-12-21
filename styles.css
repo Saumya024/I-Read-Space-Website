@@ -14317,3 +14317,5 @@ section h3{font-family:'Spectral',serif}
 
 .hero-waves{display:none !important}
 #mansion-blend-1{display:none !important}
+.hero.hero-overhaul{min-height:auto !important;padding-top:170px !important;padding-bottom:90px !important}
+.hero-content{margin-top:0 !important}
