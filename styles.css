@@ -14115,3 +14115,8 @@ body.home .founder-heading {
 .path-ctas{display:flex;gap:12px;flex-wrap:wrap}
 .path-ctas .path-cta{flex:1;text-align:center}
 .hero-content .hero-cta-ghost{color:#F8F6F2 !important;-webkit-text-fill-color:#F8F6F2}
+
+@media (max-width:640px){
+.hero-content .hero-ctas{flex-wrap:nowrap;gap:10px;margin-top:20px;padding:0 12px}
+.hero-content .hero-ctas .hero-cta{font-size:15px !important;padding:13px 18px !important;white-space:nowrap}
+}
