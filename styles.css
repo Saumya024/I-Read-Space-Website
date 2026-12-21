@@ -14323,3 +14323,5 @@ section h3{font-family:'Spectral',serif}
 .hero-top,.hero-bottom{display:none !important}
 .hero.hero-overhaul .hero-content{position:static !important;top:auto !important;bottom:auto !important;transform:none !important}
 .hero-ctas{position:static !important;transform:none !important;margin:26px auto 0 !important}
+.hero-content,.hero-content h1,.hero-content p{text-align:center !important}
+.hero-ctas{display:flex !important;flex-direction:column !important;align-items:center !important}
