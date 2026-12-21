@@ -14273,3 +14273,5 @@ section h3{font-family:'Spectral',serif}
 .about-saumya h2,.about-saumya h3,.about-saumya-name,.method-card h3{font-family:var(--font-heading) !important}
 .about-saumya p,.about-saumya-role,.founder-quote,.founder-stat span,.manifesto p,.method-card p{font-family:var(--font-body) !important}
 .founder-stat strong{font-family:var(--font-heading) !important}
+
+.hero-cta{font-size:21px !important}
