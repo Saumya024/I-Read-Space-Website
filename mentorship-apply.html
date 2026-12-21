@@ -65,8 +65,8 @@ input[type=checkbox]:checked::after{content:"✓";color:#fff;font-size:14px;posi
 <label class="opt"><input type="checkbox" name="topic" id="other-topic" value="Something else">Something else. I'll explain in my own words.</label>
 <textarea id="other-box" name="other" style="display:none" placeholder="Tell me in your own words"></textarea>
 <script>document.querySelectorAll("input[name=topic]").forEach(r=>r.addEventListener("change",()=>{document.getElementById("other-box").style.display=document.getElementById("other-topic").checked?"block":"none"}))</script>
-</div><div class="sec"><h2>What Feels Most Unclear Right Now?</h2><label>Where do you keep getting stuck? What have you already tried, and what would change if this moved? <span style="font-weight:400">(optional)</span></label><textarea name="story"></textarea>
-<label>Anything you want to ask before we begin? <span style="font-weight:400">(optional)</span></label><textarea name="questions"></textarea>
+</div><div class="sec"><h2>What Feels Most Unclear Right Now?</h2><label>Where do you keep getting stuck? What have you already tried, and what would change if this moved? <span style="font-weight:400"><span style="font-family:Inter,sans-serif">(optional)</span></span></label><textarea name="story"></textarea>
+<label>Anything you want to ask before we begin? <span style="font-weight:400"><span style="font-family:Inter,sans-serif">(optional)</span></span></label><textarea name="questions"></textarea>
 </div><button class="submit" type="submit">Submit Application →</button>
 </form>
 <script>
