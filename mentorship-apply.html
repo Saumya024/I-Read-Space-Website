@@ -1,0 +1,55 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Apply for Mentorship | I Read Space</title><link rel="stylesheet" href="styles.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Spectral:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet"><style>
+body{background:#F8F6F2;margin:0;font-family:Inter,sans-serif}
+.apply{max-width:760px;margin:0 auto;padding:56px 20px 90px;color:#431039}
+.apply h1{font-family:Spectral,serif;font-size:34px;text-align:center;margin:0 0 16px}
+.apply .sub{text-align:left;margin-left:0;font-size:16px;line-height:1.7;color:#431039cc;margin:0 auto 36px;max-width:560px}
+.card{background:#fff;border:1px solid #43103914;border-radius:24px;padding:34px 28px}
+.card label{display:block;font-weight:700;font-size:16px;margin:28px 0 12px}
+.card label:first-child{margin-top:0}
+.card input[type=text],.card input[type=email],.card input[type=date],.card input[type=time],.card textarea{width:100%;box-sizing:border-box;border:0;border-bottom:1px solid #43103933;padding:12px 2px;font-size:16px;font-family:Inter,sans-serif;background:transparent;color:#431039}
+.card textarea{border:1px solid #43103922;border-radius:14px;padding:14px;min-height:110px;background:#F8F6F2}
+.opt{display:block;border:1px solid #43103922;border-radius:14px;padding:16px 18px;margin:10px 0;font-weight:400;cursor:pointer}
+.opt input{margin-right:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid .opt{margin:0}
+.invest{font-size:16px;line-height:1.75;color:#431039cc}
+.submit{width:100%;background:#ba9751;color:#431039;border:0;border-radius:999px;padding:18px;font-size:17px;font-weight:700;margin-top:32px;cursor:pointer}
+.note{text-align:center;font-size:14px;line-height:1.7;color:#431039aa;margin-top:24px}
+.opt input[type=radio]{appearance:none;-webkit-appearance:none;width:20px;height:20px;border:2px solid #43103955;border-radius:50%;background:#fff;vertical-align:middle;cursor:pointer}.opt input[type=radio]:checked{background:radial-gradient(circle,#431039 0 45%,#fff 50%) ;border-color:#431039}
+</style></head><body><main class="apply">
+<h1>Apply for Mentorship</h1>
+<p class="sub">A few questions help me understand where you are and whether this is right for you. Takes about three minutes.</p>
+<form class="card" method="post" action="#">
+<label>What is your full name?</label><input type="text" name="name" required>
+<label>Your email</label><input type="email" name="email" placeholder="Your email address" required>
+<label>Please share your WhatsApp number</label><input type="text" name="whatsapp" placeholder="+91..." required>
+<label>Date of Birth</label><input type="date" name="dob" required>
+<label>Do you know your exact time of birth?</label>
+<label class="opt"><input type="radio" name="knows_tob" value="yes" checked>Yes</label>
+<label class="opt"><input type="radio" name="knows_tob" value="no">I do not have my accurate time of birth</label>
+<div id="tob-wrap"><label>Time of Birth</label><input type="time" name="tob"></div>
+<div id="pob-wrap"><label>Place of Birth</label><input type="text" name="pob" placeholder="City, Country"></div>
+<label>What would you like help working through?</label>
+<p class="invest">Choose the situation that best describes where you are right now.</p>
+<label class="opt"><input type="radio" name="topic" value="I keep finding myself in the same patterns, even when the people or circumstances change.">I keep finding myself in the same patterns, even when the people or circumstances change.</label>
+<label class="opt"><input type="radio" name="topic" value="I want to leave my job, but I don't know what to move towards.">I want to leave my job, but I don't know what to move towards.</label>
+<label class="opt"><input type="radio" name="topic" value="I'm unsure whether to stay in my relationship or leave.">I'm unsure whether to stay in my relationship or leave.</label>
+<label class="opt"><input type="radio" name="topic" value="I have a business idea, but haven't taken the first step.">I have a business idea, but haven't taken the first step.</label>
+<label class="opt"><input type="radio" name="topic" value="I'm concerned about my child's education or career, and unsure how to guide them.">I'm concerned about my child's education or career, and unsure how to guide them.</label>
+<label class="opt"><input type="radio" name="topic" value="I'm facing an important life decision and don't know which way to go.">I'm facing an important life decision and don't know which way to go.</label>
+<label class="opt"><input type="radio" name="topic" id="other-topic" value="Something else">Something else. I'll explain in my own words.</label>
+<textarea id="other-box" name="other" style="display:none" placeholder="Tell me in your own words"></textarea>
+<script>document.querySelectorAll("input[name=topic]").forEach(r=>r.addEventListener("change",()=>{document.getElementById("other-box").style.display=document.getElementById("other-topic").checked?"block":"none"}))</script>
+<label>Where do you keep getting stuck? What have you already tried, and what would change if this moved? <span style="font-weight:400">(optional)</span></label><textarea name="story"></textarea>
+<label>Anything you want to ask before we begin? <span style="font-weight:400">(optional)</span></label><textarea name="questions"></textarea>
+<button class="submit" type="submit">Submit Application →</button>
+</form>
+<script>
+document.querySelectorAll("input[name=knows_tob]").forEach(r=>r.addEventListener("change",()=>{const yes=document.querySelector("input[name=knows_tob]:checked").value==="yes";document.getElementById("tob-wrap").style.display=yes?"block":"none";document.getElementById("pob-wrap").style.display=yes?"block":"none"}));
+document.querySelector("form.card").addEventListener("submit",function(e){e.preventDefault();const d=new FormData(this);const topic=d.get("topic")||"";const other=d.get("other")||"";
+const lines=["Hello, I have signed up for Mentorship at I Read Space.","", "Name: "+(d.get("name")||""),"Email: "+(d.get("email")||""),"WhatsApp: "+(d.get("whatsapp")||""),"Date of Birth: "+(d.get("dob")||""), d.get("knows_tob")==="yes" ? "Time of Birth: "+(d.get("tob")||"") : "Time of Birth: I do not have my accurate time of birth","Place of Birth: "+(d.get("pob")||""),"","What brings me to Mentorship: "+(other||topic),"","Where I keep getting stuck: "+(d.get("story")||""),"Questions: "+(d.get("questions")||""),"","I understand Mentorship is five one-to-one sessions over five weeks, ₹12,000, and that you will reach out to me separately with priority slots."];
+window.open("https://wa.me/919217679635?text="+encodeURIComponent(lines.join("\n")),"_blank");});
+</script>
+<p class="note">I read every application myself and reply within 48 hours. If Mentorship is not the right fit, I will tell you plainly and point you to what is.</p>
+</main></body></html>
