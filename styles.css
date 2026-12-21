@@ -14403,3 +14403,8 @@ section{border-top:1px solid #ba975133}
 @media(max-width:768px){.proof-band-inner{grid-template-columns:repeat(2,1fr)}.proof-stat strong{font-size:40px !important}}
 .area-card{display:flex !important;flex-direction:column !important;height:100% !important}
 .area-actions{margin-top:auto !important;padding-top:28px !important}
+
+.proof-stat{gap:2px !important}
+.pricing-grid{margin-top:44px !important}
+.area-cta{display:inline-block;border:1px solid #ba9751;border-radius:999px;padding:12px 26px;text-decoration:none}
+.area-cta{border-color:#40c0c5 !important;color:#2a8f94 !important}
