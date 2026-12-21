@@ -14383,3 +14383,7 @@ main{padding-bottom:140px !important}
 .mansion-blend,.moon-blend{display:none !important}
 .hero-ctas{gap:14px !important}
 section{border-top:1px solid #ba975133}
+
+.path-price{font-size:42px !important;text-align:center;margin:26px 0 6px !important}
+.path-theme{text-align:center;opacity:.85;margin:0 0 22px;font-size:16px}
+@media(min-width:769px){.hero-ctas{flex-direction:row !important;justify-content:center;gap:16px !important}}
