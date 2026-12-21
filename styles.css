@@ -14302,3 +14302,8 @@ section h3{font-family:'Spectral',serif}
 .hero-moon{top:150px !important;right:4% !important}
 
 .hero-moon{background:#e8cf9a99 !important}
+.hero-moon{top:8% !important}
+.mansion-name,.mansion-mean{display:none !important}
+.about-saumya,.proof-band,.areas{border:0 !important;box-shadow:none !important}
+.mansion-line{stroke:#ba9751aa !important;stroke-width:1.3 !important}
+.mansion-star{fill:#e8cf9a !important}
