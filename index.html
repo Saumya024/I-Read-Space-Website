@@ -1452,6 +1452,6 @@
 (function(){var M={IN:'₹12,000',CA:'C$335',AU:'A$390',AE:'AED 845',GB:'£200',SG:'S$350',NZ:'NZ$475',JP:'¥30,500',KR:'₩310,000',IL:'₪810',PL:'610 zł',AT:'€235',BE:'€235',CY:'€235',EE:'€235',FI:'€235',FR:'€235',DE:'€235',GR:'€235',IE:'€235',IT:'€235',LV:'€235',LT:'€235',LU:'€235',MT:'€235',NL:'€235',PT:'€235',SK:'€235',SI:'€235',ES:'€235',HR:'€235'};
 fetch('https://ipapi.co/json/').then(function(r){return r.json()}).then(function(d){var price=M[d.country_code]||'$270';if(price==='₹12,000')return;document.querySelectorAll('body *').forEach(function(el){if(el.children.length===0&&el.textContent.indexOf('₹12,000')>-1){el.textContent=el.textContent.replace('₹12,000',price)}})}).catch(function(){})})();
 </script>
-<script id="format-param">(function(){var f=new URLSearchParams(location.search).get("format");if(f==="video"||f==="audio"){var b=document.querySelector(".toggle-btn[data-type='"+f+"']");if(b)b.click();}})();</script>
+<script id="format-param">(function(){var f=new URLSearchParams(location.search).get("format");if(f==="video"||f==="audio"){document.querySelectorAll(".toggle-btn[data-type='"+f+"']").forEach(function(b){b.click()});}})();</script>
 </body>
 </html>
