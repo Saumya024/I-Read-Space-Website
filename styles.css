@@ -14094,3 +14094,11 @@ body.home .founder-heading {
 .paths-note{margin-top:28px;font-size:16px;opacity:.85}
 
 .founder-quote{display:block;width:fit-content;max-width:92%;margin:0 auto 18px;background:#fff;border:1px solid #ba975166;border-radius:999px;padding:10px 20px;font-style:italic;font-size:15px;line-height:1.45;text-align:center;transform:rotate(-2deg);box-shadow:0 6px 18px #43103914;color:#431039;position:relative;z-index:2}
+
+.hero-ctas{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.hero-ctas .hero-cta{position:static}
+.hero-cta-ghost{background:transparent !important;color:#431039 !important;border:1.5px solid #431039 !important;box-shadow:none !important}
+.paths h2,.path-card h3{font-family:'Playfair Display',serif}
+.paths,.paths p,.path-card p{font-family:'Inter',sans-serif}
+.paths h2{font-size:var(--text-h2)}
+.paths-sub{font-size:var(--text-body)}
