@@ -14295,3 +14295,6 @@ section h3{font-family:'Spectral',serif}
 @keyframes mpop{to{opacity:.9}}@keyframes mdraw{to{stroke-dashoffset:0}}
 .mansion-name{font-family:Spectral,serif;font-style:italic;font-size:24px;color:#e8cf9a99}
 .mansion-mean{font-family:Inter,sans-serif;font-size:14px;color:#F8F6F2aa}
+
+.mansion-blend{height:250px}
+.mansion-stage svg{width:min(78vw,380px)}
