@@ -14106,3 +14106,8 @@ body.home .founder-heading {
 .hero-ctas{position:absolute;top:calc(10px + 3 * (100vh - 20px) / 4 + 15px + 4.5vh - 5vh);left:50%;transform:translateX(-50%);z-index:5;display:flex;gap:12px;justify-content:center;flex-wrap:wrap;width:max-content;max-width:calc(100vw - 24px)}
 .hero-ctas .hero-cta{position:static;transform:none;left:auto;top:auto}
 .hero-cta-ghost{background:transparent !important;background-image:none !important;color:#F8F6F2 !important;border:1.5px solid #F8F6F2 !important;box-shadow:none !important}
+
+.hero-content .hero-ctas{position:relative;top:auto;left:auto;transform:none;z-index:6;display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:26px auto 0;width:auto}
+.hero-content .hero-ctas .hero-cta{position:static;transform:none}
+.hero-content .hero-cta-ghost{background:transparent !important;background-image:none !important;color:#F8F6F2 !important;border:1px solid #ba9751 !important;box-shadow:none !important}
+.paths h2,.path-card h3{font-family:'Spectral',serif}
