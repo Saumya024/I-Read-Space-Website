@@ -14380,3 +14380,6 @@ main{padding-bottom:140px !important}
 #mansion-blend-1 .mansion-mean,#mansion-blend-3 .mansion-mean{color:#43103953 !important}
 .mansion-name{opacity:.38 !important}
 .mansion-mean{opacity:.32 !important}
+.mansion-blend,.moon-blend{display:none !important}
+.hero-ctas{gap:14px !important}
+section{border-top:1px solid #ba975133}
