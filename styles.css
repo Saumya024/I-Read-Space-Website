@@ -14393,3 +14393,11 @@ section{border-top:1px solid #ba975133}
 .about-saumya-inner{max-width:900px !important;margin:0 auto !important;text-align:center !important}
 .meet-reader{text-align:center !important}
 .about-saumya-photo-wrapper{margin:0 auto !important}
+
+.proof-band{padding:56px 24px !important}
+.proof-band-inner{display:grid !important;grid-template-columns:repeat(4,1fr);gap:24px;max-width:1100px;margin:0 auto}
+.proof-stat{text-align:center;display:flex;flex-direction:column;gap:6px}
+.proof-stat strong{font-family:Spectral,serif;font-size:52px !important;font-weight:500;line-height:1}
+.proof-stat span{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
+.proof-stars{color:#ba9751;font-size:16px;letter-spacing:.3em}
+@media(max-width:768px){.proof-band-inner{grid-template-columns:repeat(2,1fr)}.proof-stat strong{font-size:40px !important}}
