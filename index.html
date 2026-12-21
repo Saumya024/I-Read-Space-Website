@@ -1458,7 +1458,7 @@ function stage(m){const pts=m[2];let l='',s='';for(let i=0;i<pts.length-1;i++)l+
 pts.forEach(p=>s+='<circle class="mansion-star" cx="'+p[0]+'" cy="'+p[1]+'" r="4"/>');
 return '<div class="mansion-stage"><svg viewBox="0 0 400 200">'+l+s+'</svg><div class="mansion-name">'+m[0]+'</div><div class="mansion-mean">'+m[1]+'</div></div>'}
 function cycle(id,list){const el=document.getElementById(id);if(!el)return;el.innerHTML=list.map(stage).join('');const st=[...el.children];let i=0;
-function show(){st.forEach((s,j)=>{s.style.opacity=j===i?1:0;if(j===i)s.querySelectorAll('.mansion-line,.mansion-star').forEach((e,k)=>{e.style.animation='none';void e.offsetWidth;e.style.animation='';e.style.animationDelay=(k*.35)+'s'})});i=(i+1)%st.length}
+function show(){st.forEach((s,j)=>{s.style.opacity=j===i?.55:0;if(j===i)s.querySelectorAll('.mansion-line,.mansion-star').forEach((e,k)=>{e.style.animation='none';void e.offsetWidth;e.style.animation='';e.style.animationDelay=(k*.35)+'s'})});i=(i+1)%st.length}
 show();setInterval(show,3400)}
 cycle('mansion-blend-1',M.slice(0,9));cycle('mansion-blend-2',M.slice(9,18));cycle('mansion-blend-3',M.slice(18,27));})();
 </script></body>
