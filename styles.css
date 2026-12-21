@@ -14423,3 +14423,5 @@ section{border-top:1px solid #ba975133}
 .reviews h3{font-size:17px !important;font-family:Inter,sans-serif !important}
 @media(max-width:768px){.hero-photo{margin-top:36px}}
 @media(max-width:768px){.hero-photo{margin-top:64px}.hero-photo img{margin-top:-10px !important}}
+.hero-content{padding-left:48px !important}
+.hero-photo img{margin-top:-18px !important}
