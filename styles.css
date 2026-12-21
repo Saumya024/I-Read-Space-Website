@@ -14280,3 +14280,6 @@ section h3{font-family:'Spectral',serif}
 @keyframes shadowmove{0%{transform:translateX(0) scaleX(1)}25%{transform:translateX(-38%) scaleX(.82)}50%{transform:translateX(-72%) scaleX(.55)}75%{transform:translateX(-96%) scaleX(.28)}100%{transform:translateX(-112%) scaleX(.1)}}
 .hero-wave{animation:waterdrift 9s ease-in-out infinite alternate}
 @keyframes waterdrift{from{transform:translateX(-6px)}to{transform:translateX(6px)}}
+.hero-moon{width:clamp(130px,17vw,200px) !important}
+.hero{padding-top:190px !important}
+.hero-wave{animation:none !important}
