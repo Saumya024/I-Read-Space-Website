@@ -14270,3 +14270,6 @@ section h3{font-family:'Spectral',serif}
 .hero-cta,.area-cta,.pricing-cta,.path-cta,.process-cta,.contact-cta,.header-cta{font-family:var(--font-heading) !important;font-weight:500 !important}
 .hero-cta,.area-cta,.pricing-cta,.path-cta,.process-cta{font-size:18px !important;letter-spacing:0 !important}
 .hero-cta:not(.hero-cta-ghost),.pricing-cta,.area-cta,.path-cta-light{font-weight:700 !important}
+.about-saumya h2,.about-saumya h3,.about-saumya-name,.method-card h3{font-family:var(--font-heading) !important}
+.about-saumya p,.about-saumya-role,.founder-quote,.founder-stat span,.manifesto p,.method-card p{font-family:var(--font-body) !important}
+.founder-stat strong{font-family:var(--font-heading) !important}
