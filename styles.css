@@ -14283,3 +14283,15 @@ section h3{font-family:'Spectral',serif}
 .hero-moon{width:clamp(130px,17vw,200px) !important}
 .hero{padding-top:190px !important}
 .hero-wave{animation:none !important}
+
+.mansion-blend{height:380px;position:relative;overflow:hidden}
+.mb1{background:linear-gradient(#431039 0%,#5a3a52 25%,#8a6a80 50%,#d9c8cf 78%,#F8F6F2 100%)}
+.mb2{background:linear-gradient(#F8F6F2 0%,#d9c8cf 30%,#8a6a80 55%,#5a3a52 80%,#431039 100%)}
+.mb3{background:linear-gradient(#431039 0%,#5a3a52 25%,#8a6a80 50%,#cbb8ad 78%,#EDE8DF 100%)}
+.mansion-stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity .9s}
+.mansion-stage svg{width:min(90vw,480px)}
+.mansion-star{fill:#e8cf9acc;opacity:0;animation:mpop .7s forwards}
+.mansion-line{stroke:#ba975166;stroke-width:.9;stroke-dasharray:500;stroke-dashoffset:500;animation:mdraw 1.6s forwards}
+@keyframes mpop{to{opacity:.9}}@keyframes mdraw{to{stroke-dashoffset:0}}
+.mansion-name{font-family:Spectral,serif;font-style:italic;font-size:24px;color:#e8cf9a99}
+.mansion-mean{font-family:Inter,sans-serif;font-size:14px;color:#F8F6F2aa}

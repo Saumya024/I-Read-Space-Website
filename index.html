@@ -276,7 +276,7 @@
  </section>
 
  <!-- ABOUT – SAUMYA SINGH -->
- <section class="about-saumya" id="main-content" role="main">
+ <div class="mansion-blend mb1" id="mansion-blend-1"></div><section class="about-saumya" id="main-content" role="main">
  <div class="about-saumya-inner">
 <h2 class="meet-reader">Meet Your Reader</h2>
  <div class="about-saumya-photo-wrapper">
@@ -297,7 +297,7 @@
 </div>
 </section>
 
- <section class="proof-band" aria-label="Client proof">
+ <div class="mansion-blend mb2" id="mansion-blend-2"></div><section class="proof-band" aria-label="Client proof">
 <div class="proof-band-inner">
 <a class="proof-stat" href="https://share.google/LsTwm3B9qyCDXVnpN" target="_blank" rel="noopener"><span class="proof-stars" aria-hidden="true">★★★★★</span><strong>5-star Google reviews</strong></a>
 <div class="proof-stat"><strong>11 countries and counting</strong><span>Clients worldwide</span></div>
@@ -313,7 +313,7 @@
 
  <!-- AREAS OF GUIDANCE -->
  
-<section class="areas" id="areas">
+<div class="mansion-blend mb3" id="mansion-blend-3"></div><section class="areas" id="areas">
  <h2>Areas of Guidance</h2>
 
  <div class="areas-grid">
@@ -1453,5 +1453,24 @@
 fetch('https://ipapi.co/json/').then(function(r){return r.json()}).then(function(d){var price=M[d.country_code]||'$270';if(price==='₹12,000')return;document.querySelectorAll('body *').forEach(function(el){if(el.children.length===0&&el.textContent.indexOf('₹12,000')>-1){el.textContent=el.textContent.replace('₹12,000',price)}})}).catch(function(){})})();
 </script>
 <script id="format-param">(function(){var f=new URLSearchParams(location.search).get("format");if(f==="video"||f==="audio"){document.querySelectorAll(".toggle-btn[data-type='"+f+"']").forEach(function(b){b.click()});}})();</script>
-</body>
+
+<script>
+(function(){const M=[
+['Rohini','The Red One',[[60,40],[140,110],[200,150],[260,110],[340,40]]],
+['Krittika','The Flame',[[150,50],[185,35],[215,60],[200,95],[240,85],[260,120]]],
+['Mrigashira','The Searching Deer',[[120,120],[200,60],[280,120]]],
+['Hasta','The Hand',[[110,140],[160,80],[215,55],[265,80],[305,140]]],
+['Shravana','The Listener',[[90,90],[200,70],[310,90]]],
+['Pushya','The Nourisher',[[120,60],[200,110],[280,60],[200,160]]],
+['Anuradha','The Devoted One',[[90,60],[160,100],[230,90],[310,130]]],
+['Revati','The Wealthy One',[[80,100],[150,60],[220,80],[290,50],[340,100]]],
+['Ashwini','The Horse-Headed Healers',[[140,60],[200,110],[260,60]]]];
+function stage(m){const pts=m[2];let l='',s='';for(let i=0;i<pts.length-1;i++)l+='<line class="mansion-line" x1="'+pts[i][0]+'" y1="'+pts[i][1]+'" x2="'+pts[i+1][0]+'" y2="'+pts[i+1][1]+'"/>';
+pts.forEach(p=>s+='<circle class="mansion-star" cx="'+p[0]+'" cy="'+p[1]+'" r="4"/>');
+return '<div class="mansion-stage"><svg viewBox="0 0 400 200">'+l+s+'</svg><div class="mansion-name">'+m[0]+'</div><div class="mansion-mean">'+m[1]+'</div></div>'}
+function cycle(id,list){const el=document.getElementById(id);if(!el)return;el.innerHTML=list.map(stage).join('');const st=[...el.children];let i=0;
+function show(){st.forEach((s,j)=>{s.style.opacity=j===i?.85:0;if(j===i)s.querySelectorAll('.mansion-line,.mansion-star').forEach((e,k)=>{e.style.animation='none';void e.offsetWidth;e.style.animation='';e.style.animationDelay=(k*.35)+'s'})});i=(i+1)%st.length}
+show();setInterval(show,2400)}
+cycle('mansion-blend-1',M.slice(0,3));cycle('mansion-blend-2',M.slice(3,6));cycle('mansion-blend-3',M.slice(6,9));})();
+</script></body>
 </html>
