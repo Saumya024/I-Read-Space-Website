@@ -14418,3 +14418,5 @@ section{border-top:1px solid #ba975133}
 .proof-stat{display:flex;flex-direction:column;align-items:center}
 .proof-stars{height:24px;line-height:24px}
 .proof-stat strong{line-height:1.1}
+.hero-content{padding-left:24px;padding-right:24px;box-sizing:border-box}
+.hero-content h1{overflow-wrap:break-word}
