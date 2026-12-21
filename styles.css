@@ -14130,3 +14130,5 @@ body.home .founder-heading {
 .hero-content .hero-ctas{gap:12px !important}
 .hero-content .hero-ctas .hero-cta{margin:0 !important}
 }
+
+@media (max-width:640px){.hero-content .hero-ctas .hero-cta{border-radius:999px !important}}
