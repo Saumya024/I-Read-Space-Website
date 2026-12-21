@@ -14411,3 +14411,5 @@ section{border-top:1px solid #ba975133}
 .proof-stat strong{font-size:36px !important}
 @media(min-width:769px){.about-saumya-inner{max-width:760px !important}}
 .path-price{font-size:32px !important;font-weight:600 !important}
+
+.proof-band{align-items:start !important}.proof-stars{display:block;height:22px}
