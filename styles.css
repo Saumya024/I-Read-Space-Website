@@ -14310,3 +14310,7 @@ section h3{font-family:'Spectral',serif}
 
 .hero-moon{top:120px !important}
 .hero{padding-top:210px !important}
+.hero-moon{display:none !important}
+.moon-blend{height:260px;position:relative;background:linear-gradient(#431039 0%,#5a3a52 35%,#8a6a80 65%,#d9c8cf 88%,#F8F6F2 100%);display:flex;align-items:center;justify-content:center}
+.moon-blend .moon{width:150px;height:150px;border-radius:50%;background:#e8cf9a99;overflow:hidden;position:relative}
+.moon-blend .moon::before{content:"";position:absolute;inset:0;border-radius:50%;background:#2c0a26;animation:shadowmove 60s ease-in-out infinite alternate}
