@@ -14592,3 +14592,7 @@ section{border-top:1px solid #ba975133}
 
 .hero .hero-content{padding-top:24px !important;padding-bottom:24px !important;align-items:center !important}
 .hero.hero-overhaul{padding-top:92px !important}
+
+.hero .hero-content{grid-template-rows:auto !important;row-gap:0 !important}
+.hero-photo{grid-row:auto !important;grid-column:auto !important}
+.hero-ctas{margin-top:26px !important}
