@@ -14545,3 +14545,5 @@ section{border-top:1px solid #ba975133}
 .hero-text h1{align-items:flex-start !important;text-align:left !important}
 .hero-text .hero-line{white-space:normal !important;text-align:left !important}
 @media(min-width:901px){.hero-photo{transform:translateY(-48px) !important}}
+
+.hero-text p.hero-support{padding-left:0 !important;margin-left:0 !important}
