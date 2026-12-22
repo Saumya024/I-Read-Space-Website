@@ -14535,3 +14535,8 @@ section{border-top:1px solid #ba975133}
 .hero-text .hero-line{display:block}
 .hero-text h1{font-size:clamp(38px,4vw,56px) !important;line-height:1.18 !important}
 @media(min-width:901px){.hero-photo{transform:translateY(-24px) !important}}
+
+/* hero alignment fix 2 */
+.hero-content{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr) !important;gap:72px !important}
+.hero-text h1,.hero-text .hero-line{margin-left:0 !important;padding-left:0 !important;transform:none !important}
+.hero-text h1{font-size:clamp(36px,3.4vw,50px) !important}
