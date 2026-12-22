@@ -14495,3 +14495,7 @@ section{border-top:1px solid #ba975133}
 .hero-scroll{position:absolute !important;left:50% !important;transform:translateX(-50%);bottom:18px;width:auto !important;margin:0 !important}
 .reviews-hint{text-transform:uppercase !important}
 .hint-arrow{font-size:16px}
+
+/* refinement pass 3 */
+.hero-scroll-indicator{position:absolute !important;left:50% !important;transform:translateX(-50%) !important;bottom:16px;margin:0 !important}
+.hint-arrow{color:#ba9751 !important}
