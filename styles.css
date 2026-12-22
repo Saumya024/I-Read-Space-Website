@@ -14488,3 +14488,10 @@ section{border-top:1px solid #ba975133}
 .meet-role{padding-bottom:18px;border-bottom:1px solid #e5ddd2}
 .meet-cred:first-of-type{margin-top:20px}
 .safe-pill{background:#f3e8f0}
+
+/* refinement pass 2 */
+@media(min-width:769px){.hero-content{padding-left:20px !important}}
+.hero{position:relative}
+.hero-scroll{position:absolute !important;left:50% !important;transform:translateX(-50%);bottom:18px;width:auto !important;margin:0 !important}
+.reviews-hint{text-transform:uppercase !important}
+.hint-arrow{font-size:16px}
