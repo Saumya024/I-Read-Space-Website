@@ -14606,3 +14606,9 @@ section{border-top:1px solid #ba975133}
 .hero .proof-stat strong{font-size:26px !important}
 
 .hero .hero-content{padding-bottom:92px !important}
+
+@media(min-width:769px){
+.hero.hero-overhaul{display:flex !important;flex-direction:column;min-height:100svh !important;box-sizing:border-box}
+.hero .hero-content{flex:1;width:100%;box-sizing:border-box}
+.hero .proof-band{margin-top:auto !important}
+}
