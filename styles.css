@@ -14506,3 +14506,13 @@ section{border-top:1px solid #ba975133}
 
 /* refinement pass 5 */
 .hero-scroll-indicator{left:calc(50% - 9px) !important;transform:rotate(45deg) !important;animation:none !important}
+
+/* refinement pass 6 */
+@media(min-width:769px){.hero-content{padding-left:64px !important;padding-right:64px !important;align-items:center !important}}
+@media(max-width:768px){.hero-content{padding-left:28px !important;padding-right:28px !important}}
+.hero h1,.hero h1 span{white-space:normal !important}
+.hero-photo{align-self:center !important;justify-self:center !important}
+.hero-scroll-indicator{display:none !important}
+.reviews{padding-bottom:48px !important}
+.meet-grid{align-items:center !important}
+.safe-pill{background:#5b1a4d !important;color:#F8F6F2 !important}
