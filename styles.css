@@ -14529,3 +14529,9 @@ section{border-top:1px solid #ba975133}
 .hero-photo{transform:none !important;min-width:0}
 .hero-photo img{max-width:100%}
 @media(max-width:900px){.hero-content{grid-template-columns:minmax(0,1fr);padding:40px 28px 56px !important;gap:40px}.hero-text h1,.hero.hero-overhaul .hero-content p.hero-support{text-align:left !important}}
+
+/* hero alignment fix */
+.hero-text,.hero-text h1,.hero-text .hero-line,.hero-text p{text-align:left !important}
+.hero-text .hero-line{display:block}
+.hero-text h1{font-size:clamp(38px,4vw,56px) !important;line-height:1.18 !important}
+@media(min-width:901px){.hero-photo{transform:translateY(-24px) !important}}
