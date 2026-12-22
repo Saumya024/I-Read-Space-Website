@@ -14540,3 +14540,8 @@ section{border-top:1px solid #ba975133}
 .hero-content{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr) !important;gap:72px !important}
 .hero-text h1,.hero-text .hero-line{margin-left:0 !important;padding-left:0 !important;transform:none !important}
 .hero-text h1{font-size:clamp(36px,3.4vw,50px) !important}
+
+/* hero alignment fix 3 */
+.hero-text h1{align-items:flex-start !important;text-align:left !important}
+.hero-text .hero-line{white-space:normal !important;text-align:left !important}
+@media(min-width:901px){.hero-photo{transform:translateY(-48px) !important}}
