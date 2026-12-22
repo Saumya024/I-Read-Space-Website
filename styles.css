@@ -14626,3 +14626,8 @@ section{border-top:1px solid #ba975133}
 .hero-ctas a{border-radius:10px !important;padding:18px 34px !important;font-size:17px !important}
 .hero-photo{justify-self:end}
 }
+
+@media(min-width:769px){
+.hero-content h1{font-size:clamp(52px,4.6vw,76px) !important}
+.hero .hero-content{padding-top:96px !important;padding-bottom:28px !important}
+}
