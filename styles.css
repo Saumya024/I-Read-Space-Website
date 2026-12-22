@@ -14631,3 +14631,10 @@ section{border-top:1px solid #ba975133}
 .hero-content h1{font-size:clamp(52px,4.6vw,76px) !important}
 .hero .hero-content{padding-top:96px !important;padding-bottom:28px !important}
 }
+
+@media(min-width:769px){
+.hero-content h1{font-family:Fraunces,Spectral,serif !important}
+.hero-accent{background:none !important;padding:0}
+.hero-support,.hero-ctas a{font-family:"Instrument Sans",Inter,sans-serif !important}
+.hero-ctas a{border-radius:999px !important}
+}
