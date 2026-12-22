@@ -14596,3 +14596,7 @@ section{border-top:1px solid #ba975133}
 .hero .hero-content{grid-template-rows:auto !important;row-gap:0 !important}
 .hero-photo{grid-row:auto !important;grid-column:auto !important}
 .hero-ctas{margin-top:26px !important}
+
+.hero .proof-band{padding:22px 20px !important}
+.hero .proof-band-inner{padding-top:18px !important}
+.hero .hero-content{padding-bottom:40px !important}
