@@ -14657,3 +14657,7 @@ section{border-top:1px solid #ba975133}
 .hero-text .hero-support{margin-top:22px !important}
 .hero-text .hero-ctas{margin-top:28px !important}
 @media(min-width:769px){.hero.hero-overhaul{min-height:calc(100svh - 84px) !important}}
+
+.hero-text .hero-support{padding:0 !important;line-height:1.5 !important}
+.hero-text .hero-ctas{margin-top:24px !important;padding:0 !important}
+@media(min-width:769px){.hero.hero-overhaul{min-height:calc(100svh - 72px) !important}}
