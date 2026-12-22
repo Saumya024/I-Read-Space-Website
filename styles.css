@@ -14589,3 +14589,6 @@ section{border-top:1px solid #ba975133}
 .hero{position:relative;overflow:hidden}
 .hero-content{position:relative;z-index:2}
 .hero .proof-band{position:relative;z-index:2}
+
+.hero .hero-content{padding-top:24px !important;padding-bottom:24px !important;align-items:center !important}
+.hero.hero-overhaul{padding-top:92px !important}
