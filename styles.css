@@ -14519,3 +14519,13 @@ section{border-top:1px solid #ba975133}
 
 /* refinement pass 7 */
 @media(min-width:769px){.hero-photo{transform:translateY(-50px)}}
+
+/* hero two-column, Magnetic-level padding */
+.hero-content{display:grid !important;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:56px;align-items:center;max-width:1280px !important;margin:0 auto !important;padding:56px 72px 72px !important;text-align:left !important}
+.hero-text{text-align:left;min-width:0}
+.hero-text h1{text-align:left !important}
+.hero.hero-overhaul .hero-content p.hero-support{text-align:left !important;margin-left:0 !important}
+.hero-ctas{justify-content:flex-start !important}
+.hero-photo{transform:none !important;min-width:0}
+.hero-photo img{max-width:100%}
+@media(max-width:900px){.hero-content{grid-template-columns:minmax(0,1fr);padding:40px 28px 56px !important;gap:40px}.hero-text h1,.hero.hero-overhaul .hero-content p.hero-support{text-align:left !important}}
