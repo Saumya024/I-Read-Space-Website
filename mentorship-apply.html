@@ -17,7 +17,7 @@ body{background:#F8F6F2;margin:0;font-family:Inter,sans-serif}
 .submit{width:100%;background:#ba9751;color:#431039;border:0;border-radius:999px;padding:18px;font-size:17px;font-weight:700;margin-top:32px;cursor:pointer}
 .note{text-align:center;font-size:14px;line-height:1.7;color:#431039aa;margin-top:24px}
 .opt input[type=radio]{appearance:none;-webkit-appearance:none;width:20px;height:20px;border:2px solid #43103955;border-radius:50%;background:#fff;vertical-align:middle;cursor:pointer}.opt input[type=radio]:checked{background:radial-gradient(circle,#431039 0 45%,#fff 50%) ;border-color:#431039}
-.sec{background:#fff;border:1px solid #43103914;border-radius:28px;padding:36px 28px;margin:24px 0}.sec h2{font-family:Spectral,serif;font-size:34px;text-align:center;margin:0 0 8px;font-weight:600}.card{background:transparent;border:0;padding:0}.card label{text-align:center}.opt{text-align:left}
+.sec{background:#fff;border:1px solid #43103914;border-radius:28px;padding:36px 28px;margin:24px 0}.sec h2{font-family:Spectral,serif;font-size:34px;text-align:center;margin:0 0 8px;font-weight:400}.card{background:transparent;border:0;padding:0}.card label{text-align:center}.opt{text-align:left}
 body,input,textarea,select,button,.opt,.sub,.intro{font-family:Spectral,serif}
 h1,.sec h2,label{font-family:Spectral,serif}
 .wrap,.sec,.sec p,.sub,.intro,label{text-align:center}
@@ -43,6 +43,7 @@ input[type=checkbox]:checked::after{content:"✓";color:#fff;font-size:14px;posi
 .opt{display:flex;align-items:flex-start;gap:12px;text-align:left}
 .opt{display:flex !important;align-items:flex-start !important;gap:14px !important;text-align:left !important;justify-content:flex-start !important;padding:18px 20px !important}.opt input[type=checkbox]{margin-top:3px !important}
 .sub{font-family:Inter,sans-serif !important}
+.autocomplete-suggestions{position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid rgba(67,16,57,.2);border-radius:8px;z-index:20;text-align:left;overflow:hidden}.autocomplete-suggestion{padding:12px 16px;cursor:pointer;font-family:Spectral,serif}.autocomplete-suggestion:hover,.autocomplete-suggestion.selected{background:#F8F6F2}
 </style></head><body><!-- HEADER -->
  <header class="header">
  <div class="logo">
@@ -83,7 +84,7 @@ input[type=checkbox]:checked::after{content:"✓";color:#fff;font-size:14px;posi
 </div><div class="sec"><h2>Birth Details</h2><label>Date of Birth *</label><input type="date" name="dob" required>
 <label>Do you know your exact birth time? *</label><div class="yn"><label class="yn-btn"><input type="radio" name="knows_tob" value="yes" checked>Yes</label><label class="yn-btn"><input type="radio" name="knows_tob" value="no">No</label></div><div id="tob-wrap"><label>Time of Birth *</label><input type="time" name="tob"></div>
 
-<div id="pob-wrap"><label>Place of Birth *</label><input type="text" name="pob" placeholder="City, Country"></div>
+<div id="pob-wrap"><label>Place of Birth *</label><div class="autocomplete-wrapper" style="position:relative"><input type="text" name="pob" id="pob-input" autocomplete="off" placeholder="City, Country"><div class="autocomplete-suggestions" id="place-suggestions"></div></div></div>
 </div><div class="sec"><h2>What Would You Like Help Working Through?</h2>
 <p class="invest">Choose everything that describes where you are right now. You can select more than one.</p>
 <label class="opt"><input type="checkbox" name="topic" value="I keep finding myself in the same patterns, even when the people or circumstances change.">I keep finding myself in the same patterns, even when the people or circumstances change.</label>
@@ -158,4 +159,14 @@ window.open("https://wa.me/919217679635?text="+encodeURIComponent(lines.join("\n
         <p class="footer-initiative"><b><i>An initiative by Akshaana Aeros</i></b></p>
       </div>
  </div>
-</footer></body></html>
+</footer><script>
+(function(){var input=document.getElementById('pob-input'),box=document.getElementById('place-suggestions');if(!input)return;var timer;
+input.addEventListener('input',function(){clearTimeout(timer);var q=input.value.trim();if(q.length<3){box.innerHTML='';return;}
+timer=setTimeout(function(){fetch('https://nominatim.openstreetmap.org/search?format=json&q='+encodeURIComponent(q)+'&limit=5&addressdetails=1')
+.then(function(r){return r.json();}).then(function(data){box.innerHTML=data.map(function(place){
+var label=place.display_name.split(',')[0]+', '+((place.address&&(place.address.city||place.address.town||place.address.village||place.address.state||place.address.country))||'');
+return '<div class="autocomplete-suggestion" data-place="'+place.display_name.replace(/"/g,'&quot;')+'">'+label.replace(/</g,'&lt;')+'</div>';}).join('');}).catch(function(){box.innerHTML='';});},350);});
+box.addEventListener('click',function(e){var s=e.target.closest('.autocomplete-suggestion');if(s){input.value=s.getAttribute('data-place');box.innerHTML='';}});
+document.addEventListener('click',function(e){if(!e.target.closest('.autocomplete-wrapper'))box.innerHTML='';});})();
+</script>
+</body></html>

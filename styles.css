@@ -14430,3 +14430,39 @@ section{border-top:1px solid #ba975133}
 .hero-scroll-indicator{margin:28px auto 0 !important}
 .proof-band{border-top:1px solid #ba9751;border-bottom:1px solid #ba9751}
 .area-card li{font-size:16px !important}
+
+/* ===== 22 Dec 2026 final homepage pass ===== */
+.hero-content{padding-left:48px !important;padding-right:48px !important;box-sizing:border-box}
+.hero-support{margin:4px 0 !important;line-height:1.5}
+.hero-ctas{margin-top:22px !important;gap:16px !important}
+.hero-scroll{display:block;text-align:center;color:#ba9751;font-size:34px;line-height:1;text-decoration:none;margin:26px auto 6px;position:relative;z-index:2}
+@media(max-width:768px){.hero-content{padding-left:24px !important;padding-right:24px !important}.hero-photo{margin-top:64px !important}}
+.proof-band{border-top:1px solid #ba9751 !important;border-bottom:1px solid #ba9751 !important}
+.proof-band-inner{align-items:start !important;padding-top:34px}
+.proof-stat{display:flex;flex-direction:column;align-items:center;gap:2px !important}
+.proof-stat strong{line-height:1.1}
+.area-card li{font-size:16px !important}
+.reviews-inner{max-width:none !important;padding-left:0 !important;padding-right:0 !important}
+.reviews h2,.reviews-eyebrow,.reviews-sub,.reviews-more{text-align:center}
+.review-wrap{position:relative}
+.review-track{scrollbar-width:none;-ms-overflow-style:none}
+.review-track::-webkit-scrollbar{display:none}
+.review-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:40px;height:40px;border-radius:50%;border:1px solid #ba9751;background:rgba(67,16,57,.85);color:#F8F6F2;font-size:24px;line-height:1;cursor:pointer}
+.review-arrow[data-dir="-1"]{left:10px}.review-arrow[data-dir="1"]{right:10px}
+.reviews-hint{text-align:center;font-family:Inter,sans-serif;font-size:14px;letter-spacing:.08em;text-transform:lowercase;opacity:.75;margin:10px 0 26px}
+.meet-reader-section{background:#F8F6F2;padding:72px 24px}
+.meet-inner{max-width:1200px;margin:0 auto}
+.meet-reader{text-align:center}
+.meet-grid{display:grid;grid-template-columns:380px 1fr;gap:50px;margin-top:36px;align-items:start}
+.meet-card{border:1px solid #e5ddd2;border-radius:24px;padding:28px;background:#fff;text-align:center}
+.meet-photo-square{background:#EDE8DF;border-radius:20px;padding:22px}
+.meet-photo-square img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:50%;border:3px solid #ba9751;display:block}
+.meet-name{font-family:Spectral,serif;font-size:30px;margin:22px 0 0}
+.meet-founder{margin:14px 0 0;letter-spacing:.08em;font-size:14px}
+.meet-role{margin:14px 0 0}
+.meet-cred{background:#EDE8DF;border:1px solid #e5ddd2;border-radius:16px;padding:16px;margin-top:14px;text-align:center}
+.meet-cred strong{display:block}
+.meet-right .manifesto{border-left:3px solid #ba9751;padding-left:26px;font-family:Spectral,serif;font-size:22px;line-height:1.55}
+.meet-right .method-card{background:#fff;border:1px solid #ba9751;border-radius:24px;padding:26px 28px;margin-top:24px}
+.safe-pill{border:1px solid #ba9751;border-radius:999px;padding:18px 28px;text-align:center;margin-top:36px;font-family:Inter,sans-serif;line-height:1.6}
+@media(max-width:860px){.meet-grid{grid-template-columns:1fr}.safe-pill{border-radius:28px}}

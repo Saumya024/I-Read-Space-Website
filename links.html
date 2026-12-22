@@ -64,7 +64,7 @@ a.card{flex-wrap:wrap}.book{order:3;margin-left:auto}
 <h2>MENTORSHIP</h2>
 <a class="card dark" href="mentorship.html"><div><b>Mentorship, 5 Weeks, 1:1</b><span>Bring the one thing you want to change. Work through it with me over five weeks. Turn understanding into tangible results.<br><br>A business idea. A career crossroads. A personal struggle. A goal you're struggling to pursue. A fear that's holding you back. A difficult life decision.</span></div><div class="price" id="mentorship-price">₹12,000</div><div class="book" onclick="event.preventDefault();location.href='mentorship-apply.html'">Apply →</div><div class="arrow">→</div></a>
 <a class="card" href="index.html"><div><b>Explore I Read Space</b><span>The full website. Method, reviews and everything I offer.</span></div><div class="arrow">→</div></a>
-<p class="foot">★★★★★ 5-star Google reviews · 11 countries and counting<br>Nothing sold after. Your session stands complete.</p>
+<p class="foot">★★★★★ 5-star Google reviews · 11+ countries<br>Nothing sold after. Your session stands complete.</p>
 </main><script>
 let audio=true, region='in';
 const PRICES={
@@ -86,7 +86,7 @@ const COUNTRY={IN:'in',CA:'ca',AU:'au',AE:'ae',GB:'gb',SG:'sg',NZ:'nz',JP:'jp',K
 function render(){const p=PRICES[region]||PRICES.intl;p.c.forEach((pair,i)=>{document.getElementById('price-'+i).textContent=pair[audio?0:1]});document.getElementById('mentorship-price').textContent=p.m}
 function setMode(a){audio=a;document.getElementById('in').classList.toggle('on',a);document.getElementById('out').classList.toggle('on',!a);render()}
 const forced=new URLSearchParams(location.search).get('region');
-if(forced&&PRICES[forced]){region=forced;render()}else{fetch('https://ipapi.co/json/').then(r=>r.json()).then(d=>{region=COUNTRY[d.country_code]||'intl';render()}).catch(()=>render())}
+if(forced&&PRICES[forced]){region=forced;render()}else{(()=>{try{if(Intl.DateTimeFormat().resolvedOptions().timeZone==='Asia/Kolkata'){render();return;}}catch(e){}fetch('/api/geo').then(r=>r.json()).then(d=>{region=(d&&d.country&&COUNTRY[d.country])||'in';render()}).catch(()=>render())})()}
 </script><footer class="footer" id="contact">
  <div class="footer-content">
  <div class="footer-logo">
