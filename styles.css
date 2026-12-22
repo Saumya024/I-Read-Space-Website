@@ -14567,3 +14567,8 @@ section{border-top:1px solid #ba975133}
 .reviews{padding-bottom:48px !important}
 .hero .proof-band{margin-top:8px}
 .hero-content{padding-bottom:44px !important}
+
+/* hero height standard */
+.hero{min-height:0 !important;height:auto !important;padding-bottom:0 !important}
+.hero-content{padding-top:48px !important;padding-bottom:48px !important}
+.hero .proof-band{margin:0 !important}
