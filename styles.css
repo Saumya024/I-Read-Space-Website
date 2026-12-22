@@ -14559,4 +14559,4 @@ section{border-top:1px solid #ba975133}
 .hero-photo{transform:none !important;align-self:center !important}
 .hero-content{align-items:center !important}
 
-@media(min-width:901px){.hero-photo{transform:translateY(-72px) !important;margin-top:0 !important}}
+@media(min-width:901px){.hero-photo{transform:translateY(-100px) !important;margin-top:0 !important}}
