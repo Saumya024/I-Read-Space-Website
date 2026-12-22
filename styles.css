@@ -14644,3 +14644,5 @@ section{border-top:1px solid #ba975133}
 .hero .hero-content{padding-top:88px !important}
 .hero-support{margin-top:20px !important}
 }
+
+@media(min-width:769px){.hero.hero-overhaul{min-height:calc(100svh - 84px) !important}}
