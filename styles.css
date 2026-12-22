@@ -14503,3 +14503,6 @@ section{border-top:1px solid #ba975133}
 /* refinement pass 4 */
 .hero-scroll-indicator{left:calc(50% - 9px) !important;transform:none}
 .hint-arrow{display:inline-flex;align-items:center;justify-content:center;padding:0}
+
+/* refinement pass 5 */
+.hero-scroll-indicator{left:calc(50% - 9px) !important;transform:rotate(45deg) !important;animation:none !important}
