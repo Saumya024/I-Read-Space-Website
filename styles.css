@@ -14547,3 +14547,14 @@ section{border-top:1px solid #ba975133}
 @media(min-width:901px){.hero-photo{transform:translateY(-48px) !important}}
 
 .hero-text p.hero-support{padding-left:0 !important;margin-left:0 !important}
+
+/* 22 Dec pass 8 */
+.method-card{text-align:left !important;padding:18px 22px !important}
+.method-card h3,.method-card p{text-align:left !important}
+@media(min-width:769px){.method-card h3{white-space:nowrap;font-size:20px !important}}
+.meet-grid{align-items:center !important}
+.reviews-sub{margin-top:56px !important}
+.reviews-hint{margin-top:28px !important;margin-bottom:0 !important}
+.reviews{padding-bottom:56px !important}
+.hero-photo{transform:none !important;align-self:center !important}
+.hero-content{align-items:center !important}
