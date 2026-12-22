@@ -14560,3 +14560,10 @@ section{border-top:1px solid #ba975133}
 .hero-content{align-items:center !important}
 
 @media(min-width:901px){.hero-photo{transform:translateY(-100px) !important;margin-top:0 !important}}
+
+/* pass 9 */
+.reviews-sub{font-weight:400 !important;margin-bottom:36px !important}
+.reviews-hint{margin-top:48px !important}
+.reviews{padding-bottom:48px !important}
+.hero .proof-band{margin-top:8px}
+.hero-content{padding-bottom:44px !important}
