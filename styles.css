@@ -14574,3 +14574,7 @@ section{border-top:1px solid #ba975133}
 .hero .proof-band{margin:0 !important}
 
 .hero.hero-overhaul{padding-top:118px !important;padding-bottom:0 !important;min-height:0 !important}
+
+.hero-photo{transform:none !important}
+.hero-content{padding-top:36px !important;padding-bottom:36px !important}
+.hero.hero-overhaul{padding-top:104px !important}
