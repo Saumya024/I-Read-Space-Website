@@ -14617,3 +14617,12 @@ section{border-top:1px solid #ba975133}
 .hero.hero-overhaul{padding-top:0 !important;min-height:100svh !important}
 .hero .hero-content{padding-top:110px !important;padding-bottom:40px !important}
 }
+
+@media(min-width:769px){
+.hero .hero-content{max-width:none !important;padding-left:56px !important;padding-right:56px !important;grid-template-columns:1.15fr .85fr !important;gap:40px !important}
+.hero-content h1{font-size:clamp(56px,5.2vw,84px) !important;line-height:1.04 !important;letter-spacing:-.01em}
+.hero-accent{font-style:italic;background:linear-gradient(transparent 62%,rgba(186,151,81,.55) 62%,rgba(186,151,81,.55) 92%,transparent 92%);padding:0 4px}
+.hero-support{font-size:20px !important;line-height:1.55 !important;max-width:560px}
+.hero-ctas a{border-radius:10px !important;padding:18px 34px !important;font-size:17px !important}
+.hero-photo{justify-self:end}
+}
