@@ -14584,3 +14584,8 @@ section{border-top:1px solid #ba975133}
 .hero-ctas{margin-top:28px !important}
 .hero.hero-overhaul{padding-top:96px !important}
 .hero-content{padding-top:28px !important;padding-bottom:28px !important}
+
+.hero-top,.hero-bottom,.hero-moon,.hero-waves,.hero-stars,.hero-planets{position:absolute !important;inset:0;pointer-events:none}
+.hero{position:relative;overflow:hidden}
+.hero-content{position:relative;z-index:2}
+.hero .proof-band{position:relative;z-index:2}
