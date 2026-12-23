@@ -14904,3 +14904,11 @@ footer{padding:48px 0 32px !important}
 .mentor-path:before{left:12.5% !important;right:12.5% !important}
 @media(max-width:768px){.mentor-path{grid-template-columns:1fr 1fr !important}}
 body.about .about-cta-section{background-color:#EDE8DF !important}
+
+/* 23 Dec: footer Connect/Follow centred between nav and policies; homepage pre-footer bg matches About */
+.footer-content{gap:0 !important}
+.footer-nav{margin-bottom:0 !important}
+.footer-reach-row{margin:30px auto 0 !important}
+.footer-reach-section--follow{margin-bottom:0 !important}
+.footer-nav-policies{margin-top:30px !important}
+#trusted-approach{background:#EDE8DF !important}
