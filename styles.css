@@ -14896,3 +14896,5 @@ footer{padding:48px 0 32px !important}
 .proof-stat{gap:10px !important}
 .hero .proof-stat strong,.proof-stat strong{font-size:40px !important;line-height:1.1 !important}
 @media(max-width:768px){.proof-band{padding:56px 20px 60px !important}.proof-band-inner{padding-top:34px !important;row-gap:40px !important}.proof-stat strong{font-size:32px !important}}
+.proof-stars{font-size:18px !important;letter-spacing:4px}
+.wa-pill{background:linear-gradient(135deg,rgba(255,235,190,.55),rgba(186,151,81,.38) 55%,rgba(140,105,45,.45)) !important;backdrop-filter:blur(22px) saturate(1.8) !important;-webkit-backdrop-filter:blur(22px) saturate(1.8) !important;box-shadow:0 20px 48px rgba(43,10,36,.42),inset 0 1px 0 rgba(255,255,255,.65),inset 0 -1px 0 rgba(255,255,255,.18) !important;border:none !important}

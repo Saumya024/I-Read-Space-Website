@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Apply for Mentorship | I Read Space</title><link rel="stylesheet" href="styles.css?v=221223d">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Apply for Mentorship | I Read Space</title><link rel="stylesheet" href="styles.css?v=221223g">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Fraunces:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet"><style>
 body{background:#F8F6F2;margin:0;font-family:"Instrument Sans",Inter,sans-serif;margin:0 auto;padding:56px 20px 90px;color:#431039}
 .apply h1{font-family:Fraunces,Fraunces,serif;font-size:34px;text-align:center;margin:0 0 16px}
@@ -99,7 +99,7 @@ input[type=checkbox]:checked::after{content:"✓";color:#fff;font-size:14px;posi
 document.querySelectorAll("input[name=knows_tob]").forEach(r=>r.addEventListener("change",()=>{const yes=document.querySelector("input[name=knows_tob]:checked").value==="yes";document.getElementById("tob-wrap").style.display=yes?"block":"none";document.getElementById("pob-wrap").style.display=yes?"block":"none"}));
 document.querySelector("form.card").addEventListener("submit",function(e){e.preventDefault();const d=new FormData(this);const topic=d.getAll("topic").join("; ");const other=d.get("other")||"";
 const lines=["Hello, I have signed up for Mentorship at I Read Space.","", "Name: "+(d.get("name")||""),"Email: "+(d.get("email")||""),"WhatsApp: "+(d.get("whatsapp")||""),"Date of Birth: "+(d.get("dob")||""), d.get("knows_tob")==="yes" ? "Time of Birth: "+(d.get("tob")||"") : "Time of Birth: I do not know my exact time of birth","Place of Birth: "+(d.get("pob")||""),"","What brings me to Mentorship: "+([topic,other].filter(Boolean).join("; ")),"","Where I keep getting stuck: "+(d.get("story")||""),"Questions: "+(d.get("questions")||""),"","I understand Mentorship runs one to one over four weeks, ₹12,000, and that you will reach out to me separately with priority slots."];
-window.open("https://wa.me/919217679635?text="+encodeURIComponent(lines.join("\n")),"_blank");});
+window.open("https://wa.me/919217679635?text="+encodeURIComponent(lines.join("\n")),"_blank");document.querySelector("main").style.display="none";document.getElementById("submitted").style.display="block";window.scrollTo(0,0);});
 </script>
 <p class="note">I read every application myself and reply within 48 hours. If Mentorship is not the right fit, I will tell you plainly and point you to what is.</p>
 </main><footer class="footer" id="contact">
@@ -157,4 +157,4 @@ return '<div class="autocomplete-suggestion" data-place="'+place.display_name.re
 box.addEventListener('click',function(e){var s=e.target.closest('.autocomplete-suggestion');if(s){input.value=s.getAttribute('data-place');box.innerHTML='';}});
 document.addEventListener('click',function(e){if(!e.target.closest('.autocomplete-wrapper'))box.innerHTML='';});})();
 </script>
-</body></html>
+<div id="submitted" style="display:none;max-width:640px;margin:80px auto;padding:48px 32px;background:#431039;color:#F8F6F2;border-radius:28px;text-align:center"><h2 style="font-family:Fraunces,serif;font-size:36px">Application received.</h2><p style="line-height:1.75">Thank you for trusting me with this. Saumyaa will get in touch with you over WhatsApp.</p><a href="https://wa.me/919217679635" style="display:inline-block;background:#40c0c5;color:#431039;font-weight:700;padding:16px 34px;border-radius:999px;text-decoration:none;margin-top:20px">Continue on WhatsApp →</a></div></body></html>
