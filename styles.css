@@ -14849,3 +14849,6 @@ footer{padding:48px 0 32px !important}
 .wa-pill{width:auto !important;height:auto !important;padding:14px 24px !important;border-radius:999px !important;font-size:15px !important;display:flex !important;align-items:center !important;gap:8px !important}
 .wa-pill img{margin:0 !important;width:20px !important;height:20px !important}
 @media(max-width:640px){.wa-pill{padding:12px 20px !important;font-size:14px !important;right:16px !important;bottom:16px !important}}
+.whatsapp-floating-button{bottom:22px !important;right:22px !important}
+.whatsapp-floating-button.wa-hidden{visibility:hidden !important}
+.wa-pill.wa-hidden{visibility:hidden !important}
