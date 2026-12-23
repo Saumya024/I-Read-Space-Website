@@ -14921,3 +14921,8 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 
 /* 23 Dec: pre-footer heading Fraunces (p override was forcing Instrument Sans) */
 .closing-cta-card .about-cta-text,.contact-heading{font-family:'Fraunces',serif !important}
+
+/* 23 Dec: proof band +10% top/bottom; WhatsApp visible from start */
+.proof-band{padding:79px 24px 84px !important}
+@media(max-width:768px){.proof-band{padding:62px 20px 66px !important}}
+.wa-pill,.whatsapp-floating-button,.wa-pill.wa-hidden,.whatsapp-floating-button.wa-hidden{opacity:1 !important;visibility:visible !important;pointer-events:auto !important}
