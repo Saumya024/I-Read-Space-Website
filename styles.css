@@ -14875,3 +14875,11 @@ footer{padding:48px 0 32px !important}
 .review-shot img{width:100% !important;height:100% !important;object-fit:contain !important}
 @media(max-width:768px){.review-shot{height:520px !important}}
 .wa-pill,.whatsapp-floating-button{background:rgba(186,151,81,.55) !important;backdrop-filter:blur(14px) saturate(1.4) !important;-webkit-backdrop-filter:blur(14px) saturate(1.4) !important;border:1px solid rgba(248,246,242,.55) !important;box-shadow:0 12px 32px rgba(43,10,36,.30),inset 0 1px 0 rgba(255,255,255,.45) !important}
+@media(max-width:900px){.hero-content h1{font-size:38px !important;overflow-wrap:break-word}.hero-text{max-width:100%}}
+/* 2026-12-23 fix round */
+#trusted-approach{background:#F8F6F2 !important}
+#trusted-approach .contact-container{background:#431039 !important;color:#F8F6F2 !important}
+#trusted-approach .contact-heading,#trusted-approach .contact-description,#trusted-approach .contact-description span{color:#F8F6F2 !important}
+.wa-pill,.whatsapp-floating-button{border:none !important;outline:none !important;background:rgba(186,151,81,.42) !important;backdrop-filter:blur(18px) saturate(1.6) !important;-webkit-backdrop-filter:blur(18px) saturate(1.6) !important;box-shadow:0 18px 44px rgba(43,10,36,.38),0 4px 14px rgba(43,10,36,.22),inset 0 1px 0 rgba(255,255,255,.35) !important}
+.mentor-foot .path-cta-light{background:#40c0c5 !important;border-color:#40c0c5 !important;color:#431039 !important}
+.review-arrow{background:transparent !important;border:none !important;border-radius:0 !important;box-shadow:none !important;width:auto !important;height:auto !important;font-size:44px !important;color:#ba9751 !important;padding:8px !important}
