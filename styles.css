@@ -14951,3 +14951,19 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 .native-review video{width:100%;border-radius:12px;background:#000;aspect-ratio:9/16;object-fit:cover;display:block}
 .native-review-play{position:absolute;inset:0;margin:auto;width:72px;height:72px;border-radius:50%;border:1px solid rgba(186,151,81,.8);background:rgba(67,16,57,.72);color:#F8F6F2;font-size:26px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding-left:5px;backdrop-filter:blur(4px)}
 .native-review-play.is-loading{opacity:.55;pointer-events:none}
+
+/* 23 Dec late: proof band = standard section spacing (72 desktop / 60 tablet+mobile).
+   .hero .proof-band specificity beats the old 22px hero rule that pinned it. */
+.hero .proof-band,.proof-band{padding:72px 24px !important}
+.proof-band-inner{padding-top:26px !important}
+@media(max-width:1024px){.hero .proof-band,.proof-band{padding:60px 24px !important}}
+@media(max-width:768px){.hero .proof-band,.proof-band{padding:60px 20px !important}}
+
+/* 23 Dec late: uniform video review cards, poster + SVG play, YouTube on tap */
+.review-track-video{grid-auto-columns:min(300px,80vw) !important;align-items:stretch !important}
+.review-video{padding:12px !important;box-sizing:border-box !important}
+.video-review-poster{position:relative;display:block;width:100%;aspect-ratio:9/16;padding:0;border:0;border-radius:12px;overflow:hidden;background:#000;cursor:pointer}
+.video-review-poster img{width:100%;height:100%;object-fit:cover;display:block}
+.video-review-play{position:absolute;inset:0;margin:auto;width:72px;height:72px;border-radius:50%;border:1px solid rgba(186,151,81,.85);background:rgba(67,16,57,.72);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.video-review-play svg{margin-left:4px}
+.review-video .video-review-frame{width:100%;aspect-ratio:9/16;border:0;border-radius:12px;background:#000;display:block}
