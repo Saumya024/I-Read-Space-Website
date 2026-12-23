@@ -343,9 +343,6 @@ function initWhatsAppFloatingButton() {
   faqButton.remove();
   var faqPanel = document.getElementById('faq-chat-panel');
   if (faqPanel) faqPanel.remove();
-  var waCheck = function() { whatsappButton.classList.toggle('wa-hidden', window.scrollY < 50); };
-  window.addEventListener('scroll', waCheck, { passive: true });
-  waCheck();
 }
 
 // Initialize FAQ Chat Widget
@@ -491,7 +488,7 @@ function initFAQButtonVisibility() {
     const btnRect = btn.getBoundingClientRect();
     const overlaps = ctaRect.bottom > btnRect.top && ctaRect.top < btnRect.bottom &&
                      ctaRect.right > btnRect.left && ctaRect.left < btnRect.right;
-    [btn, whatsappBtn].forEach(button => {
+    [btn].forEach(button => {
       if (!button) return;
       button.style.opacity = overlaps ? '0' : '';
       button.style.pointerEvents = overlaps ? 'none' : '';
