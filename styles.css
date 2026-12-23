@@ -14852,3 +14852,26 @@ footer{padding:48px 0 32px !important}
 .whatsapp-floating-button{bottom:22px !important;right:22px !important}
 .whatsapp-floating-button.wa-hidden{visibility:hidden !important}
 .wa-pill.wa-hidden{visibility:hidden !important}
+
+/* 23 Dec 2026: Dhanushri 11-point fix round */
+@media(min-width:769px){.footer-reach-section--follow{margin-bottom:28px !important}.footer-nav-policies{margin-top:28px !important}}
+.mentor-step:nth-child(even){margin-top:0 !important}
+.mentor-path{align-items:start !important}
+.mentor-icon{border-color:#ba9751 !important;background:rgba(186,151,81,.16) !important}
+.mentor-step span{color:#ba9751 !important}
+.mentor-foot .path-cta-light{background:#2a9d8f !important;border-color:#2a9d8f !important;color:#F8F6F2 !important}
+.review-arrow{display:flex !important;align-items:center !important;justify-content:center !important;padding:0 !important;line-height:1 !important}
+.hero .proof-stat strong,.proof-stat strong{font-size:40px !important}
+@media(max-width:768px){.proof-stat strong{font-size:32px !important}
+.hero .hero-content{padding:28px 24px 36px !important}
+.hero-content h1{font-size:38px !important;line-height:1.14 !important}
+.hero-support{font-size:16px !important}
+.hero-ctas{display:flex !important;flex-direction:column !important;gap:12px !important}
+.hero-cta{padding:14px 24px !important;font-size:16px !important;text-align:center !important}}
+#trusted-approach{background:#F8F6F2 !important;color:#431039 !important}
+#trusted-approach h2,#trusted-approach p,#trusted-approach span{color:#431039 !important}
+.review-track{align-items:stretch !important}
+.review-shot{height:560px !important}
+.review-shot img{width:100% !important;height:100% !important;object-fit:contain !important}
+@media(max-width:768px){.review-shot{height:520px !important}}
+.wa-pill,.whatsapp-floating-button{background:rgba(186,151,81,.55) !important;backdrop-filter:blur(14px) saturate(1.4) !important;-webkit-backdrop-filter:blur(14px) saturate(1.4) !important;border:1px solid rgba(248,246,242,.55) !important;box-shadow:0 12px 32px rgba(43,10,36,.30),inset 0 1px 0 rgba(255,255,255,.45) !important}
