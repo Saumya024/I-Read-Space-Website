@@ -156,13 +156,23 @@
       const panel = document.createElement('div');
       panel.className = 'mobile-menu-panel';
 
-      const servicesLink = cloneLink('Services');
-      const pricingLink = cloneLink('Pricing');
-
       const workLinks = document.createElement('div');
       workLinks.className = 'mobile-menu-work-links';
-      if (servicesLink) workLinks.appendChild(servicesLink);
-      if (pricingLink) workLinks.appendChild(pricingLink);
+      const servicesHeading = document.createElement('div');
+      servicesHeading.className = 'mobile-menu-subheading';
+      servicesHeading.textContent = 'Services';
+      workLinks.appendChild(servicesHeading);
+      ['Clarity Sessions', 'Four-Week Mentorship'].forEach(function (label) {
+        const source = Array.from(nav.querySelectorAll('.nav-dropdown-menu a')).find(function (link) {
+          return link.textContent.trim().toLowerCase().indexOf(label.toLowerCase()) === 0;
+        });
+        if (!source) return;
+        const clone = source.cloneNode(true);
+        clone.removeAttribute('id');
+        clone.removeAttribute('style');
+        clone.classList.add('mobile-menu-link');
+        workLinks.appendChild(clone);
+      });
 
       const workGroup = createGroup('Work With Me', [workLinks]);
 
@@ -201,7 +211,7 @@
       }));
 
       const sourceCta = nav.querySelector('.header-cta');
-      const bookCta = sourceCta ? sourceCta.cloneNode(true) : cloneLink('Pricing');
+      const bookCta = sourceCta ? sourceCta.cloneNode(true) : null;
       if (bookCta) {
         bookCta.removeAttribute('id');
         bookCta.removeAttribute('style');
