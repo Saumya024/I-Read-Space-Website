@@ -340,6 +340,12 @@ function initWhatsAppFloatingButton() {
   `;
 
   faqButton.insertAdjacentElement('beforebegin', whatsappButton);
+  faqButton.remove();
+  var faqPanel = document.getElementById('faq-chat-panel');
+  if (faqPanel) faqPanel.remove();
+  var waCheck = function() { whatsappButton.classList.toggle('wa-hidden', window.scrollY < 50); };
+  window.addEventListener('scroll', waCheck, { passive: true });
+  waCheck();
 }
 
 // Initialize FAQ Chat Widget
