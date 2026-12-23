@@ -14912,3 +14912,9 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 .footer-reach-section--follow{margin-bottom:0 !important}
 .footer-nav-policies{margin-top:30px !important}
 #trusted-approach{background:#EDE8DF !important}
+
+/* 23 Dec: hero centred balance, text padding mirrors image padding */
+.hero .hero-content{box-sizing:border-box !important;margin-left:auto !important;margin-right:auto !important}
+@media(min-width:1025px){.hero .hero-content{max-width:1240px !important;padding-left:72px !important;padding-right:72px !important;grid-template-columns:1fr 1fr !important;gap:64px !important}.hero-photo{justify-self:center !important}.hero-text{justify-self:start !important;max-width:560px !important}}
+@media(min-width:769px) and (max-width:1024px){.hero .hero-content{max-width:960px !important;padding-left:48px !important;padding-right:48px !important;grid-template-columns:1fr 1fr !important;gap:40px !important}.hero-photo{justify-self:center !important}}
+@media(max-width:768px){.hero .hero-content{padding-left:28px !important;padding-right:28px !important}.hero-photo{justify-self:center !important;margin-left:auto !important;margin-right:auto !important}}
