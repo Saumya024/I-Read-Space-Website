@@ -14939,3 +14939,9 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 /* 23 Dec late: Go Beyond subtext no para gap; card support text cream on plum, tight gap */
 .path-card-dark .paths-sub{color:#F8F6F2 !important;opacity:.92;margin:0 auto 28px !important}
 @media(max-width:768px){.path-card-dark .paths-sub{margin-bottom:24px !important}}
+
+/* 23 Dec late: centre WhatsApp icon in mobile circle (gap beside hidden text was offsetting it) */
+@media(max-width:768px){
+.wa-pill,.whatsapp-floating-button{gap:0 !important;padding:0 !important}
+.wa-pill img,.whatsapp-floating-button svg{display:block !important;margin:0 !important;padding:0 !important;flex:0 0 auto !important}
+}
