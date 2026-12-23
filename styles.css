@@ -14883,3 +14883,8 @@ footer{padding:48px 0 32px !important}
 .wa-pill,.whatsapp-floating-button{border:none !important;outline:none !important;background:rgba(186,151,81,.42) !important;backdrop-filter:blur(18px) saturate(1.6) !important;-webkit-backdrop-filter:blur(18px) saturate(1.6) !important;box-shadow:0 18px 44px rgba(43,10,36,.38),0 4px 14px rgba(43,10,36,.22),inset 0 1px 0 rgba(255,255,255,.35) !important}
 .mentor-foot .path-cta-light{background:#40c0c5 !important;border-color:#40c0c5 !important;color:#431039 !important}
 .review-arrow{background:transparent !important;border:none !important;border-radius:0 !important;box-shadow:none !important;width:auto !important;height:auto !important;font-size:44px !important;color:#ba9751 !important;padding:8px !important}
+
+/* 23 Dec: no side arrows on reviews; trusted card rounded */
+.review-arrow{display:none !important}
+#trusted-approach .contact-container{background:transparent !important;border-radius:24px;overflow:hidden}
+#trusted-approach .contact-lead{border-radius:24px !important;overflow:hidden}
