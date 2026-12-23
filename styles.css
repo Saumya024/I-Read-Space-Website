@@ -14935,3 +14935,7 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 .whatsapp-floating-button::after{content:"" !important}
 .whatsapp-floating-button svg{width:28px !important;height:28px !important}
 }
+
+/* 23 Dec late: Go Beyond subtext no para gap; card support text cream on plum, tight gap */
+.path-card-dark .paths-sub{color:#F8F6F2 !important;opacity:.92;margin:0 auto 28px !important}
+@media(max-width:768px){.path-card-dark .paths-sub{margin-bottom:24px !important}}
