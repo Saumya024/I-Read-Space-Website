@@ -15471,3 +15471,7 @@ body .about-editorial .ae-closing{font-size:27px!important}
 /* Mentorship CTA matched to homepage CTA, 25 Dec */
 .m-cta{font-size:18px!important;padding:16px 40px!important;letter-spacing:0!important;text-align:center}
 @media(max-width:768px){.m-cta{display:block;width:100%;box-sizing:border-box;padding:16px 24px!important}}
+
+
+/* Wheel 5 percent bigger on mobile, 25 Dec */
+@media(max-width:900px){.m-hero-wheel svg{max-width:min(420px,104%);width:104%;margin-left:-2%}}
