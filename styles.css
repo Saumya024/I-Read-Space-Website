@@ -15446,3 +15446,9 @@ body .about-editorial .ae-closing{font-size:27px!important}
 /* Fewer, dimmer hero stars everywhere, 25 Dec */
 .hero-stars span:nth-child(even){display:none}
 .hero-stars span{opacity:.35!important}
+
+
+/* Gentle life wheel rotation, 25 Dec */
+.m-hero-wheel svg{animation:wheelspin 140s linear infinite}
+@keyframes wheelspin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.m-hero-wheel svg{animation:none}}
