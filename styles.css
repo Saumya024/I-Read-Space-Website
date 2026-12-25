@@ -15587,3 +15587,12 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 
 .hero-eyebrow-line{text-wrap:nowrap!important;font-size:17.5px!important}
 @media(min-width:901px){.hero-eyebrow-line{font-size:30px!important}}
+
+
+/* SEE eyebrow 30% bigger, quote below fold balanced, 25 Dec */
+.m-eyebrow{font-size:26px!important}
+@media(max-width:900px){.hero-photo{margin-top:76px!important}}
+@media(max-width:640px){.m-eyebrow{font-size:22px!important;letter-spacing:.14em!important}}
+
+.m-hero-text .m-eyebrow{font-size:26px!important}
+@media(max-width:640px){.m-hero-text .m-eyebrow{font-size:22px!important}}
