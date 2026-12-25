@@ -15557,3 +15557,12 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 @media(max-width:640px){.hero-eyebrow-line{font-size:18px!important}}
 
 .hero-eyebrow-line{width:max-content!important;max-width:none!important}
+
+
+/* Hero CTAs equal size, 25 Dec */
+.hero-ctas{display:flex;gap:14px}
+.hero-ctas .hero-cta{flex:1 1 0;text-align:center;justify-content:center;min-width:0}
+@media(max-width:640px){.hero-ctas{flex-direction:column}.hero-ctas .hero-cta{width:100%}}
+
+.hero-ctas .hero-cta{box-sizing:border-box!important}
+@media(max-width:640px){.hero-ctas{width:100%}.hero-ctas .hero-cta{width:100%!important;max-width:100%!important}}
