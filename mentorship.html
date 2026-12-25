@@ -41,7 +41,7 @@ header.header{position:fixed!important;top:0!important;left:0!important;right:0!
 .m-panel.holiday{background:#EDE8DF}.m-panel.life{background:#431039;color:#F8F6F2}.m-panel.life h3{color:#ba9751}
 .m-panel svg{width:76px;height:76px;stroke:#ba9751;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-bottom:18px}
 .m-panel ul{list-style:none;padding:0;margin:18px 0 0}.m-panel li{padding:5px 0}
-.m-map{position:relative;width:min(760px,100%);aspect-ratio:1;margin:48px auto 0}
+.m-map{position:relative;width:min(760px,100%);aspect-ratio:1;margin:44px auto 0}
 .m-map:before,.m-map:after{content:"";position:absolute;inset:9%;border:1.5px solid rgba(186,151,81,.55);border-radius:50%}
 .m-map:after{inset:24%;border-style:dashed}
 .m-you{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:128px;height:128px;border-radius:50%;background:#431039;color:#F8F6F2;display:flex;align-items:center;justify-content:center;font-family:Fraunces,serif;font-size:28px;font-weight:600;border:3px solid #ba9751;z-index:2}
@@ -224,6 +224,39 @@ footer.footer{margin-top:0!important}
 @media(max-width:900px){.m-life-grid{grid-template-columns:1fr 1fr}}@media(max-width:640px){.m-field-grid{grid-template-columns:1fr}.m-field{min-height:260px}}
 @media(max-width:768px){.m-story{margin-top:58px}.m-story-block{margin-top:68px}.m-story h3{font-size:27px}.m-people-panel{padding:32px 22px 26px}.m-people{grid-template-columns:1fr 1fr;gap:26px 14px}.m-person svg{width:96px;height:114px}.m-funnel{height:72px}.m-slots{grid-template-columns:1fr 1fr}.m-life-panel{padding:42px 22px}.m-reactive{grid-template-columns:1fr}.m-reactive-card{padding:30px 26px}.m-story-statement{font-size:25px!important}.m-culmination{padding:48px 26px}.m-culmination h3{font-size:31px}.m-culmination-proposition{font-size:23px!important}}
 @media(max-width:520px){.m-life-grid{grid-template-columns:1fr}.m-life-card{min-height:0}.m-sequence{gap:8px}.m-sequence span{padding:9px 15px;font-size:14px}.m-sequence i{display:none}}
+
+/* Missing Space now follows the plum hero, so it uses the light sand ground */
+.m-missing{background:#EDE8DF;color:#431039}
+.m-missing h2{color:#431039}
+.m-missing-prose p{color:rgba(67,16,57,.9)}
+.m-missing-prose strong,.m-missing-lead{color:#431039!important}
+.m-contrast-panel.mass{background:rgba(67,16,57,.06);border-color:rgba(67,16,57,.2)}
+.m-contrast-panel.mass h3{color:rgba(67,16,57,.72)}
+.m-mass-grid span{border-color:rgba(67,16,57,.25);color:rgba(67,16,57,.82);background:rgba(248,246,242,.45)}
+.m-contrast-panel.individual{background:#431039;color:#F8F6F2}
+.m-contrast-panel.individual h3{color:#F8F6F2}
+.m-individual-list span{background:#F8F6F2;color:#431039}
+.m-mechanisation p{color:#431039}
+.m-story h3{color:#431039}
+.m-story-lede{color:rgba(67,16,57,.9)}
+.m-people-panel{background:#fff}
+.m-sequence span{color:#431039;background:#F8F6F2}
+.m-life-panel{background:#F8F6F2}
+.m-life-card{background:#EDE8DF}
+.m-reactive-card.after{background:#F8F6F2;border-color:rgba(67,16,57,.18);color:rgba(67,16,57,.84)}
+.m-reactive-card.before{background:#431039;color:#F8F6F2}
+.m-reactive-card.before h4{color:#ba9751}
+.m-story-statement{color:#431039}
+.m-culmination{background:#431039;color:#F8F6F2}
+.m-culmination h3{color:#F8F6F2}
+.m-culmination p:last-child{color:rgba(248,246,242,.86)}
+.m-missing .m-cta-row{margin-top:48px}
+.m-compare + .m-cta-row{margin-top:44px}
+/* Customised mentorship CTAs in the questions cards */
+.m-areas .m-card{display:flex;flex-direction:column;align-items:center}
+.m-area-cta{display:inline-block;margin-top:auto;padding-top:24px}
+.m-area-cta a{display:inline-block;background:#40c0c5;color:#431039;font-weight:700;font-size:14px;line-height:1.25;padding:12px 20px;border-radius:999px;text-decoration:none;box-shadow:0 8px 20px rgba(64,192,197,.24)}
+.m-area-cta a:hover{transform:translateY(-2px)}
 </style><body><!-- HEADER -->
  <header class="header">
  <div class="logo">
@@ -262,24 +295,6 @@ footer.footer{margin-top:0!important}
 <ul class="m-details"><li>4 weeks</li><li>4 one-to-one sessions</li><li>60 minutes per session</li><li>Online</li></ul>
 <p class="m-price"><span class="mentorship-price">₹12,000</span></p>
 <div class="m-cta-row"><a class="m-cta" href="https://ireadspace.com/mentorship-apply.html">START THE FOUR WEEKS →</a></div>
-</div></section>
-
-<section class="m-cream"><div class="m-wrap">
-<h2>You know exactly what you're doing on your next holiday. What about the next chapter of your life?</h2>
-<div class="m-prose"><p>We plan something as small as which café to try. The bigger things, we often leave to chance.</p></div>
-<div class="m-holiday-table"><table><thead><tr><th>On your holiday, you know</th><th>In your life, do you know</th></tr></thead><tbody>
-<tr><td class="tick">Where you're going</td><td class="q">Where your career is heading?</td></tr>
-<tr><td class="tick">What it will cost</td><td class="q">What your money is for?</td></tr>
-<tr><td class="tick">What you'll do each day</td><td class="q">What you're doing for your health?</td></tr>
-<tr><td class="tick">Who's coming with you</td><td class="q">Which relationships need your attention?</td></tr>
-</tbody></table></div>
-</div></section>
-
-<section class="m-sand"><div class="m-wrap">
-<h2>Your life is interconnected. So are the decisions that shape it.</h2>
-<div class="m-prose"><p>Career, relationships, money, family, health, habits and personal patterns rarely exist in isolation. A change in one area can influence several others.</p>
-<p>Start with what matters most now, and see what else it touches.</p></div>
-<div class="m-map"><div class="m-you">YOU</div><span>Career</span><span>Business</span><span>Money</span><span>Health &amp; Well-being</span><span>Relationships</span><span>Family</span><span>Mind</span><span>Emotions</span><span>Strengths</span><span>Habits</span><span>Personal Patterns</span><span>Purpose &amp; Direction</span></div>
 </div></section>
 
 <section class="m-missing"><div class="m-wrap">
@@ -347,23 +362,40 @@ footer.footer{margin-top:0!important}
 <p>A dedicated relationship and process to understand yourself, examine the decisions shaping your life and consciously work towards your potential.</p>
 </div></div>
 </div>
+<div class="m-cta-row"><a class="m-cta" href="https://ireadspace.com/mentorship-apply.html">START THE FOUR WEEKS →</a></div>
 </div></section>
+
+<section class="m-cream"><div class="m-wrap">
+<h2>You know exactly what you're doing on your next holiday. What about the next chapter of your life?</h2>
+<div class="m-prose"><p>We plan something as small as which café to try. The bigger things, we often leave to chance.</p></div>
+<div class="m-holiday-table"><table><thead><tr><th>On your holiday, you know</th><th>In your life, do you know</th></tr></thead><tbody>
+<tr><td class="tick">Where you're going</td><td class="q">Where your career is heading?</td></tr>
+<tr><td class="tick">What it will cost</td><td class="q">What your money is for?</td></tr>
+<tr><td class="tick">What you'll do each day</td><td class="q">What you're doing for your health?</td></tr>
+<tr><td class="tick">Who's coming with you</td><td class="q">Which relationships need your attention?</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="m-sand"><div class="m-wrap">
+<h2>Your life is interconnected. So are the decisions that shape it.</h2>
+<div class="m-map"><div class="m-you">YOU</div><span>Career</span><span>Business</span><span>Money</span><span>Health &amp; Well-being</span><span>Relationships</span><span>Family</span><span>Mind</span><span>Emotions</span><span>Strengths</span><span>Habits</span><span>Personal Patterns</span><span>Purpose &amp; Direction</span></div>
+</div></section>
+
+
 
 <section class="m-cream"><div class="m-wrap">
 <h2>Bring the questions that matter in your life.</h2>
 <div class="m-areas">
-<div class="m-card"><h3>Business</h3><ul><li>Direction or product</li><li>Partnerships</li><li>When to expand</li></ul></div>
-<div class="m-card"><h3>Career change</h3><ul><li>Stay or leave</li><li>Study or switch</li><li>First step</li></ul></div>
-<div class="m-card"><h3>Personal patterns</h3><ul><li>Repeated conflicts</li><li>Unfinished starts</li><li>Reactions you regret</li></ul></div>
-<div class="m-card"><h3>Relationships</h3><ul><li>Repair or let go</li><li>Family expectations</li><li>Saying what you need</li></ul></div>
-<div class="m-card"><h3>Life transitions</h3><ul><li>Marriage or separation</li><li>Relocation</li><li>A new phase</li></ul></div>
-<div class="m-card"><h3>Finding direction</h3><ul><li>what suits you</li><li>where your strengths lie</li><li>what to pursue next</li></ul></div>
+<div class="m-card"><h3>Business</h3><ul><li>Direction or product</li><li>Partnerships</li><li>When to expand</li></ul><div class="m-area-cta"><a href="https://ireadspace.com/mentorship-apply.html">Book Business Mentorship →</a></div></div>
+<div class="m-card"><h3>Career change</h3><ul><li>Stay or leave</li><li>Study or switch</li><li>First step</li></ul><div class="m-area-cta"><a href="https://ireadspace.com/mentorship-apply.html">Book Career Mentorship →</a></div></div>
+<div class="m-card"><h3>Personal patterns</h3><ul><li>Repeated conflicts</li><li>Unfinished starts</li><li>Reactions you regret</li></ul><div class="m-area-cta"><a href="https://ireadspace.com/mentorship-apply.html">Book Personal Growth Mentorship →</a></div></div>
+<div class="m-card"><h3>Relationships</h3><ul><li>Repair or let go</li><li>Family expectations</li><li>Saying what you need</li></ul><div class="m-area-cta"><a href="https://ireadspace.com/mentorship-apply.html">Book Relationship Mentorship →</a></div></div>
+<div class="m-card"><h3>Life transitions</h3><ul><li>Marriage or separation</li><li>Relocation</li><li>A new phase</li></ul><div class="m-area-cta"><a href="https://ireadspace.com/mentorship-apply.html">Book Transition Mentorship →</a></div></div>
+<div class="m-card"><h3>Finding direction</h3><ul><li>what suits you</li><li>where your strengths lie</li><li>what to pursue next</li></ul><div class="m-area-cta"><a href="https://ireadspace.com/mentorship-apply.html">Book Direction Mentorship →</a></div></div>
 </div></div></section>
 
 <section class="m-added"><div class="m-wrap">
-<h2>Understanding is only the beginning. The next step is putting that understanding to work.</h2>
-<div class="m-prose"><p>Sometimes, you understand the problem but still find yourself going around in circles. A reading can show you what's happening. What you do next matters.</p>
-<p>These situations often involve more than one question. They call for time, exploration and a process that carries your decisions forward into everyday action.</p></div>
+<h2>Confusion requires clarity. Change requires continuity.</h2>
 </div></section>
 
 <section class="m-cream"><div class="m-wrap">
@@ -372,6 +404,7 @@ footer.footer{margin-top:0!important}
 <div class="m-card"><h3>Clarity Session</h3><p>For a theme or question you want to explore in one sitting.</p><ul><li>30 minutes: one theme or question.</li><li>60 minutes: more room to explore.</li><li>90 minutes: more room to explain.</li></ul></div>
 <div class="m-card ment"><h3>Four-Week Mentorship</h3><p>For interconnected questions that need time, reflection, practical action and continued exploration.</p><ul><li>Four connected one-to-one sessions.</li><li>A personalised four-week framework.</li><li>Daily actions and reflections.</li><li>Weekly milestones and reviews.</li></ul></div>
 </div>
+<div class="m-cta-row"><a class="m-cta" href="https://ireadspace.com/mentorship-apply.html">START THE FOUR WEEKS →</a></div>
 </div></section>
 
 <section class="m-sand"><div class="m-wrap"><div class="m-mentor">
@@ -382,7 +415,7 @@ footer.footer{margin-top:0!important}
 <p><strong>Ex-Product Manager | Lady Shri Ram College</strong></p>
 <p>Guiding people towards clarity and meaningful change through timeless principles from ancient knowledge systems.</p>
 <p class="m-tags">Vedic Astrology | Tarot | Numerology | Active Listening</p>
-<div class="m-cta-row"><a class="m-cta" href="https://ireadspace.com/mentorship-apply.html">START THE FOUR WEEKS →</a></div></div></div></div></section>
+</div></div></div></section>
 
 <section class="m-cream m-combined"><div class="m-wrap">
 <h2>Four Weeks. Four Stages. A Clear Direction Forward.</h2>
