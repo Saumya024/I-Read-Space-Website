@@ -15566,3 +15566,11 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 
 .hero-ctas .hero-cta{box-sizing:border-box!important}
 @media(max-width:640px){.hero-ctas{width:100%}.hero-ctas .hero-cta{width:100%!important;max-width:100%!important}}
+
+
+/* True round dots, mentorship eyebrow bigger still, 25 Dec */
+.hero-text{align-items:flex-start!important}
+.hero-eyebrow-line{display:block!important}
+.round-dot{display:inline-block!important;width:.36em!important;height:.36em!important;border-radius:50%!important;background:#ba9751!important;vertical-align:.16em!important;margin:0 .14em!important}
+.m-eyebrow{font-size:20px!important;letter-spacing:.24em!important}
+@media(max-width:640px){.m-eyebrow{font-size:17px!important;letter-spacing:.18em!important}}
