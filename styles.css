@@ -15007,3 +15007,9 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 .process-step{padding:24px 22px}
 .process-heading{min-height:calc(1.35em*2);margin-bottom:10px}
 @media(max-width:640px){.process-scene{width:64px;height:64px;border-radius:16px;margin:0}.process-heading{min-height:0;margin-bottom:8px}}
+
+
+/* Circular Session + stage scenes, 25 Dec */
+.process-scene{border-radius:50%}
+.mentor-icon{border-radius:50%}
+@media(max-width:640px){.process-scene{border-radius:50%}.mentor-icon{border-radius:50%}}
