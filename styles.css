@@ -15651,3 +15651,9 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 
 .hero-eyebrow-line{font-size:20px!important;letter-spacing:.05em!important;white-space:nowrap!important}
 @media(max-width:640px){.hero-eyebrow-line{font-size:13.5px!important;letter-spacing:.04em!important}}
+
+.hero-eyebrow-line{font-size:23px!important}
+@media(max-width:640px){.hero-eyebrow-line{font-size:15px!important;letter-spacing:.03em!important}.hero-photo{margin-top:58px!important}}
+
+.hero-eyebrow-line{font-size:21.5px!important;letter-spacing:.03em!important}
+@media(max-width:640px){.hero-eyebrow-line{font-size:14.5px!important;letter-spacing:0!important}}
