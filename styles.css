@@ -15000,3 +15000,10 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 .mentor-icon svg{width:100%;height:100%;display:block}
 .mentor-path:before{top:38px}
 @media(max-width:640px){.process-scene{width:76px;height:76px;border-radius:18px;margin:0;grid-row:1/3}.mentor-icon{width:68px;height:68px;border-radius:18px}}
+
+
+/* Session Experience smaller scenes + tighter card text, 25 Dec */
+.process-scene{width:76px;height:76px;border-radius:20px;margin-bottom:18px}
+.process-step{padding:24px 22px}
+.process-heading{min-height:calc(1.35em*2);margin-bottom:10px}
+@media(max-width:640px){.process-scene{width:64px;height:64px;border-radius:16px;margin:0}.process-heading{min-height:0;margin-bottom:8px}}
