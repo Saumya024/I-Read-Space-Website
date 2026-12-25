@@ -15033,3 +15033,13 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 
 /* Wider Go Beyond card, horizontal space only, 25 Dec */
 @media(min-width:769px){.paths-inner{max-width:980px}.path-card{padding-left:48px;padding-right:48px}.mentor-path{gap:28px}}
+
+
+/* Hero scenery piece by piece, 25 Dec: moon high, tree by photo, lamppost left, hills at hero foot */
+.hero-scenery{top:0;height:100svh;-webkit-mask-image:none;mask-image:none}
+.hero-scenery>svg:first-child{height:170px}
+.scenery-moon{left:5%;top:96px;bottom:auto}
+.hero-scenery svg.scenery-tree{position:absolute;left:auto;right:1.5%;bottom:64px;width:120px;height:380px}
+.hero-scenery svg.scenery-lamp{position:absolute;left:1.5%;right:auto;bottom:64px;width:92px;height:340px}
+.scenery-lamp-glow{animation:sceneryWindow 4s ease-in-out infinite}
+@media(max-width:768px){.hero-scenery>svg:first-child{height:130px}.scenery-moon{left:6%;top:84px}.hero-scenery svg.scenery-tree{right:0;bottom:70px;width:72px;height:220px;opacity:.85}.hero-scenery svg.scenery-lamp{left:0;bottom:66px;width:58px;height:190px;opacity:.9}}
