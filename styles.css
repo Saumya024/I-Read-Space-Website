@@ -15227,3 +15227,8 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 .m-table td:first-child{color:rgba(67,16,57,.55)}
 .m-table td:first-child:before{content:"–";display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:rgba(120,120,130,.16);color:#8a8a94;font-weight:700;margin-right:10px;vertical-align:-6px}
 .m-table td:last-child:before{content:"✓";display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:rgba(64,192,197,.22);color:#16858a;font-weight:800;margin-right:10px;vertical-align:-6px;box-shadow:0 0 0 1px rgba(186,151,81,.45)}
+
+
+/* Fixed course text restored, compare card leads, 25 Dec */
+.m-table td:first-child{color:inherit}
+.m-card-lead{font-weight:700;margin-bottom:12px!important}
