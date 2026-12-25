@@ -15515,3 +15515,11 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 /* Hero category line readable, 25 Dec */
 .hero-eyebrow-line{font-size:21px!important;letter-spacing:.04em;text-transform:none;font-weight:600;margin-bottom:14px}
 @media(max-width:640px){.hero-eyebrow-line{font-size:17px!important;letter-spacing:.02em}}
+
+
+/* Hero category line CTA size, flush left, breathing gaps, 25 Dec */
+.hero-eyebrow-line{font-size:24px!important;margin:0 0 26px!important;padding:0!important;text-indent:0}
+.hero-text h1{margin-bottom:30px!important}
+@media(max-width:640px){.hero-eyebrow-line{font-size:20px!important;margin-bottom:22px!important}.hero-text h1{margin-bottom:26px!important}}
+
+@media(max-width:640px){.hero-eyebrow-line{font-size:18px!important;letter-spacing:0!important}}
