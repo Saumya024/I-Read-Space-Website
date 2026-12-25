@@ -15458,3 +15458,7 @@ body .about-editorial .ae-closing{font-size:27px!important}
 .m-hero-wheel svg{animation:none}
 .wheel-spin{transform-origin:260px 260px;animation:wheelspin 140s linear infinite}
 @media(prefers-reduced-motion:reduce){.wheel-spin{animation:none}}
+
+
+/* No wheel peek in mobile hero first screen, 25 Dec */
+@media(max-width:900px){.m-hero-grid{gap:72px}.m-hero{padding-bottom:72px!important}}
