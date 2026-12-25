@@ -15574,3 +15574,16 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 .round-dot{display:inline-block!important;width:.36em!important;height:.36em!important;border-radius:50%!important;background:#ba9751!important;vertical-align:.16em!important;margin:0 .14em!important}
 .m-eyebrow{font-size:20px!important;letter-spacing:.24em!important}
 @media(max-width:640px){.m-eyebrow{font-size:17px!important;letter-spacing:.18em!important}}
+
+
+/* Fraunces round dot, hero CTA font equal, 25 Dec */
+.fraunces-dot{font-family:'Fraunces',serif!important;font-size:1.15em;line-height:1}
+.hero-ctas .hero-cta{font-size:17px!important}
+
+.hero-text{align-items:stretch!important}
+.hero-eyebrow-line{width:auto!important;max-width:100%!important;white-space:nowrap!important}
+
+.fraunces-dot{display:inline!important}
+
+.hero-eyebrow-line{text-wrap:nowrap!important;font-size:17.5px!important}
+@media(min-width:901px){.hero-eyebrow-line{font-size:30px!important}}
