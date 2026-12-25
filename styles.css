@@ -15356,3 +15356,38 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 .m-merged .m-field{min-height:104px!important}
 .m-merged .m-sequence{flex-wrap:wrap}
 @media(max-width:900px){.m-merged{grid-template-columns:1fr;padding:32px 22px;gap:40px}}
+
+
+/* Missing Space editorial comparison, 25 Dec */
+.ms-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;max-width:1080px;margin:44px auto 0;align-items:stretch;text-align:left}
+.ms-box{border-radius:28px;padding:44px 40px;box-sizing:border-box}
+.ms-mass{background:#EDE8DF;border:1px solid rgba(67,16,57,.18);color:#431039}
+.ms-individual{background:#431039;border:2px solid #ba9751;color:#F8F6F2;box-shadow:0 24px 56px rgba(67,16,57,.22)}
+.ms-box h3{font-family:Fraunces,serif;font-size:32px!important;margin:0 0 12px!important;text-align:left}
+.ms-sub{font-size:17px!important;line-height:1.55;margin:0 0 26px!important;opacity:.86}
+.ms-visual{display:block;width:100%;max-width:330px;height:96px;margin:0 auto 26px}
+.ms-list{list-style:none;padding:0;margin:0}
+.ms-list li{padding:13px 0 13px 30px;position:relative;border-top:1px solid rgba(186,151,81,.45);font-size:17px}
+.ms-list li:before{content:"";position:absolute;left:2px;top:20px;width:9px;height:9px;border-radius:50%;background:#ba9751}
+.ms-punch{font-family:Fraunces,serif;font-size:25px!important;font-weight:600;line-height:1.35;margin:28px 0 0!important}
+.ms-inner{margin-top:34px;padding-top:30px;border-top:1px solid rgba(186,151,81,.6)}
+.ms-inner h4{font-family:Fraunces,serif;font-size:23px;line-height:1.35;margin:0 0 16px}
+.ms-inner p{font-size:16px!important;line-height:1.65;margin:0 0 14px!important}
+.ms-strong{font-weight:700}
+.ms-quiet{opacity:.78}
+.ms-fields{list-style:none;padding:0;margin:0 0 22px}
+.ms-fields li{display:flex;justify-content:space-between;gap:18px;padding:12px 0;border-top:1px solid rgba(248,246,242,.22);font-size:15px;line-height:1.5}
+.ms-fields span{text-align:right;opacity:.88}
+.ms-process{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px!important}
+.ms-process span{border:1px solid rgba(186,151,81,.8);border-radius:999px;padding:7px 13px;font-size:12px;font-weight:800;letter-spacing:.12em}
+.ms-process i{color:#ba9751;font-style:normal}
+.ms-closing{max-width:980px;margin:64px auto 0;text-align:center}
+.ms-closing-head{font-family:Fraunces,serif;font-size:34px!important;font-weight:600;line-height:1.3;color:#431039;margin:0 auto 36px!important;max-width:760px}
+@media(max-width:900px){.ms-grid{grid-template-columns:1fr}.ms-box{padding:36px 26px}.ms-fields li{flex-direction:column;gap:2px}.ms-fields span{text-align:left}.ms-closing-head{font-size:28px!important}}
+
+
+/* Missing Space heading colours and serif punchlines, 25 Dec */
+.ms-mass h3{color:#431039!important}
+.ms-individual h3{color:#F8F6F2!important}
+.ms-box h3,.ms-inner h4{text-align:left!important}
+.ms-punch,.ms-closing-head{font-family:Fraunces,serif!important}
