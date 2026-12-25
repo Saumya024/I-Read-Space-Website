@@ -15431,7 +15431,7 @@ body .about-editorial .ae-closing{font-size:27px!important}
 
 
 /* Fewer, dimmer hero stars on mobile, 25 Dec */
-@media(max-width:768px){.hero-stars span:nth-child(even){display:none}.hero-stars span{opacity:.35!important}}
+@media(max-width:768px){.hero-stars span:nth-child(even){display:none}.hero-stars span{opacity:.35}}
 
 
 /* Mentorship hero left text with life wheel, 25 Dec */
@@ -15445,7 +15445,7 @@ body .about-editorial .ae-closing{font-size:27px!important}
 
 /* Fewer, dimmer hero stars everywhere, 25 Dec */
 .hero-stars span:nth-child(even){display:none}
-.hero-stars span{opacity:.35!important}
+.hero-stars span{opacity:.35}
 
 
 /* Gentle life wheel rotation, 25 Dec */
