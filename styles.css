@@ -15391,3 +15391,15 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 .ms-individual h3{color:#F8F6F2!important}
 .ms-box h3,.ms-inner h4{text-align:left!important}
 .ms-punch,.ms-closing-head{font-family:Fraunces,serif!important}
+
+
+/* Align Missing Space boxes and keyword fields, 25 Dec */
+.ms-box{display:flex;flex-direction:column}
+.ms-sub{min-height:56px}
+.ms-list li{min-height:52px;box-sizing:border-box;display:flex;align-items:center}
+.ms-list li:before{top:50%;transform:translateY(-50%)}
+.ms-punch{min-height:68px}
+.ms-inner{flex:1}
+.ms-keywords{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px!important}
+.ms-keywords span{border:1px solid rgba(186,151,81,.8);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700}
+@media(max-width:900px){.ms-sub{min-height:0}.ms-punch{min-height:0}}
