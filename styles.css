@@ -15602,3 +15602,5 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 @media(max-width:900px){.hero{padding-top:132px!important}header{top:0!important}}
 
 @media(max-width:900px){section.hero.hero-overhaul{padding-top:150px!important}}
+
+@media(max-width:900px){.hero-photo{margin-top:112px!important}}
