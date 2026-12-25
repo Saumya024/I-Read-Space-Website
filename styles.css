@@ -15306,3 +15306,8 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 
 /* Mobile winding dotted road between stages, 25 Dec */
 @media(max-width:768px){.mentor-path{position:relative;background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><path d='M25 16 C42 8,58 24,75 16 C94 24,96 42,84 50 C66 60,40 58,25 66 C42 74,58 58,75 66' fill='none' stroke='%23ba9751' stroke-width='0.7' stroke-dasharray='2 2.4' stroke-linecap='round'/></svg>");background-size:100% 100%;background-repeat:no-repeat}.mentor-step{position:relative;z-index:1}}
+
+
+/* Equal closing CTA pills, 25 Dec */
+.closing-cta-actions a{min-width:288px;text-align:center;box-sizing:border-box}
+@media(max-width:768px){.closing-cta-actions a{width:min(300px,86vw);min-width:0}}
