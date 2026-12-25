@@ -124,6 +124,24 @@ footer.footer{margin-top:0!important}
 @media(max-width:860px){.m-process{grid-template-columns:1fr 1fr;gap:36px 0}.m-process:before{display:none}.m-panels,.m-compare,.m-split,.m-included{grid-template-columns:1fr}.m-price-included{font-size:45px!important}}
 @media(max-width:768px){.mentor section{padding:60px 20px}.mentor section.m-hero{padding-top:104px;padding-bottom:52px}.mentor h1{font-size:38px!important;margin-bottom:16px!important}.mentor h2{font-size:32px}.m-lede{font-size:17px!important}.m-details{gap:7px;margin-top:24px}.m-details li{padding:7px 12px;font-size:14px}.m-price{margin-top:20px!important;font-size:26px!important}.m-cta-row{margin-top:20px}.m-cta{padding:15px 30px}.m-map{aspect-ratio:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px}.m-map:before,.m-map:after{display:none}.m-you{position:static;transform:none;grid-column:1/-1;width:104px;height:104px;margin:0 auto 8px}.m-map span{position:static;transform:none;white-space:normal;text-align:center;padding:12px 8px}.m-mentor{grid-template-columns:1fr;text-align:center}.m-mentor img{margin:0 auto}.m-mentor .m-eyebrow,.m-mentor .m-cta-row{text-align:center}.m-cal-row{grid-template-columns:52px repeat(7,1fr);gap:5px}.m-marker{grid-column:2/-1;min-height:34px}.m-day{min-height:42px;font-size:13px}.m-sheet{overflow-x:auto}.m-sheet table{min-width:620px}.m-close-card{padding:50px 24px}}
 @media(max-width:520px){.m-areas,.m-weeks{grid-template-columns:1fr}.m-process{grid-template-columns:1fr}.m-price-included{font-size:40px!important}.m-table td{padding:14px 10px;font-size:15px}}
+
+.m-holiday-table{max-width:860px;margin:36px auto 0;text-align:left}
+.m-holiday-table table{width:100%;border-collapse:collapse}
+.m-holiday-table th{font-family:Fraunces,serif;font-size:20px;color:#431039;padding:14px 18px;border-bottom:2px solid rgba(186,151,81,.7);text-align:left;width:50%}
+.m-holiday-table td{padding:13px 18px 13px 46px;position:relative;border-bottom:1px solid rgba(186,151,81,.35);font-size:17px;line-height:1.5;vertical-align:top}
+.m-holiday-table td.tick:before{content:"✓";position:absolute;left:18px;color:#ba9751;font-weight:700}
+.m-holiday-table td.q:before{content:"?";position:absolute;left:20px;color:#ba9751;font-weight:700;font-family:Fraunces,serif}
+.m-combined .m-process{margin-top:48px;align-items:start}
+.m-combined .m-step{padding:0 16px;display:flex;flex-direction:column;align-items:center;height:100%}
+.m-combined .m-week-label{margin:0 0 10px}
+.m-combined .m-week-lead{margin-bottom:12px}
+.m-combined .m-step>p{margin:0 0 14px}
+.m-combined .m-milestone{margin-top:16px}
+.m-dayboxes{display:flex;justify-content:center;gap:5px;margin-top:auto;padding-top:18px}
+.m-dayboxes span{width:26px;height:26px;border:1px solid rgba(186,151,81,.65);border-radius:7px;background:#F8F6F2}
+.m-dayboxes span.session{background:#431039;border-color:#431039}
+.m-sheet-line{margin:44px auto 0;text-align:center;font-weight:600}
+@media(max-width:768px){.m-holiday-table th{font-size:17px;padding:12px 10px}.m-holiday-table td{padding:12px 8px 12px 34px;font-size:15px}.m-holiday-table td.tick:before{left:10px}.m-holiday-table td.q:before{left:12px}.m-combined .m-process{gap:44px}.m-dayboxes span{width:30px;height:30px}}
 </style><body><!-- HEADER -->
  <header class="header">
  <div class="logo">
@@ -165,13 +183,15 @@ footer.footer{margin-top:0!important}
 </div></section>
 
 <section class="m-cream"><div class="m-wrap">
-<h2>You know exactly what you’re doing on your next holiday. What about the next chapter of your life?</h2>
-<div class="m-prose"><p>You research destinations, compare hotels, plan itineraries and make room for the little details.</p>
-<p>Your career, money, relationships and health rarely get a plan like that.</p></div>
-<div class="m-panels">
-<div class="m-panel holiday"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25"/><path d="M7 32h50M32 7c8 8 8 42 0 50M32 7c-8 8-8 42 0 50"/></svg><h3>A carefully planned holiday</h3><ul><li>Destinations researched</li><li>Hotels compared</li><li>Itineraries planned</li><li>Little details considered</li></ul></div>
-<div class="m-panel life"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="7"/><circle cx="32" cy="10" r="5"/><circle cx="52" cy="24" r="5"/><circle cx="46" cy="50" r="5"/><circle cx="18" cy="50" r="5"/><circle cx="12" cy="24" r="5"/><path d="M32 25V15M38 28l9-2M37 37l6 8M27 37l-6 8M26 28l-9-2"/></svg><h3>The dimensions of your life</h3><ul><li>Career and finances</li><li>Relationships and health</li><li>Priorities and patterns</li><li>Decisions and future</li></ul></div>
-</div></div></section>
+<h2>You know exactly what you're doing on your next holiday. What about the next chapter of your life?</h2>
+<div class="m-prose"><p>We plan something as small as which café to try. The bigger things, we often leave to chance.</p></div>
+<div class="m-holiday-table"><table><thead><tr><th>On your holiday, you know</th><th>In your life, do you know</th></tr></thead><tbody>
+<tr><td class="tick">Where you're going</td><td class="q">Where your career is heading?</td></tr>
+<tr><td class="tick">What it will cost</td><td class="q">What your money is for?</td></tr>
+<tr><td class="tick">What you'll do each day</td><td class="q">What you're doing for your health?</td></tr>
+<tr><td class="tick">Who's coming with you</td><td class="q">Which relationships need your attention?</td></tr>
+</tbody></table></div>
+</div></section>
 
 <section class="m-sand"><div class="m-wrap">
 <h2>Your life is interconnected. So are the decisions that shape it.</h2>
@@ -215,42 +235,16 @@ footer.footer{margin-top:0!important}
 <p class="m-tags">Vedic Astrology | Tarot | Numerology | Active Listening</p>
 <div class="m-cta-row"><a class="m-cta" href="https://ireadspace.com/mentorship-apply.html">START THE FOUR WEEKS →</a></div></div></div></div></section>
 
-<section class="m-cream"><div class="m-wrap">
-<h2>A structured process, shaped around your life.</h2>
-<div class="m-prose"><p>The mentorship begins with your circumstances, questions and decisions. Through guided conversations, structured reflection and practical daily actions, you work through your options and begin putting changes into practice.</p></div>
-<div class="m-process">
-<div class="m-step"><span class="m-num">1</span><h3>Understand Your Situation</h3><p>Examine what’s happening and identify the questions that need attention.</p></div>
-<div class="m-step"><span class="m-num">2</span><h3>Explore the Underlying Patterns</h3><p>Look at the tendencies, responses and recurring themes influencing your circumstances.</p></div>
-<div class="m-step"><span class="m-num">3</span><h3>Work Through Your Decisions</h3><p>Evaluate your options, consider their implications and establish a direction.</p></div>
-<div class="m-step"><span class="m-num">4</span><h3>Translate Insight Into Action</h3><p>Put decisions into practice through daily actions and deliberate changes in your approach.</p></div>
-</div></div></section>
-
-<section class="m-sand"><div class="m-wrap">
+<section class="m-cream m-combined"><div class="m-wrap">
 <h2>Four Weeks. Four Stages. A Clear Direction Forward.</h2>
-<div class="m-prose"><p>Every session has a purpose. Each stage builds on the previous one, while daily actions help you carry the work into your everyday life.</p></div>
-<div class="m-weeks">
-<div class="m-week"><p class="m-week-label">WEEK 01 | SEE</p><p class="m-week-lead">Understand your situation. Recognise the patterns.</p><p>Begin by examining what's happening in your life, the questions you are carrying and the patterns influencing your circumstances. Establish what needs attention and what you want to work towards.</p><p class="m-milestone"><strong>Milestone:</strong> A clearer picture of your situation and priorities.</p></div>
-<div class="m-week"><p class="m-week-label">WEEK 02 | DECIDE</p><p class="m-week-lead">Weigh your options. Choose a direction.</p><p>Explore possibilities, evaluate your choices and establish a direction. Move from considering possibilities to making considered decisions.</p><p class="m-milestone"><strong>Milestone:</strong> Defined priorities and a considered direction.</p></div>
-<div class="m-week"><p class="m-week-label">WEEK 03 | ACT</p><p class="m-week-lead">Turn your decisions into practical, achievable steps.</p><p>Translate decisions into concrete actions. Identify what needs to happen and begin putting your chosen direction into practice through daily action.</p><p class="m-milestone"><strong>Milestone:</strong> Actions underway and decisions being put into practice.</p></div>
-<div class="m-week"><p class="m-week-label">WEEK 04 | SHIFT</p><p class="m-week-lead">Challenge the thinking and habits holding you back.</p><p>Examine your responses, question unhelpful patterns and identify the changes needed to move forward. Work towards building more constructive ways of thinking and acting.</p><p class="m-milestone"><strong>Milestone:</strong> A review of your progress and a clear next checkpoint.</p></div>
-</div></div></section>
-
-<section class="m-cream"><div class="m-wrap">
-<h2>30 minutes a day, for 28 days.</h2>
-<div class="m-prose"><p>The work continues between your weekly conversations through personalised daily actions, prompts and reflection.</p>
-<p class="m-big30">30 minutes a day.</p>
-<p>A shared Google Sheet gives you one place to record your actions, observations, reflections and weekly milestones. You maintain your own progress record, with the framework and direction shaped around your circumstances.</p></div>
-<div class="m-cal" aria-label="Four-week calendar">
-<div class="m-cal-row"><b>Week 1</b><span class="m-day session">1</span><span class="m-day">2</span><span class="m-day">3</span><span class="m-day">4</span><span class="m-day">5</span><span class="m-day">6</span><span class="m-day">7</span><span class="m-marker">Milestone</span></div>
-<div class="m-cal-row"><b>Week 2</b><span class="m-day session">8</span><span class="m-day">9</span><span class="m-day">10</span><span class="m-day">11</span><span class="m-day">12</span><span class="m-day">13</span><span class="m-day">14</span><span class="m-marker">Milestone</span></div>
-<div class="m-cal-row"><b>Week 3</b><span class="m-day session">15</span><span class="m-day">16</span><span class="m-day">17</span><span class="m-day">18</span><span class="m-day">19</span><span class="m-day">20</span><span class="m-day">21</span><span class="m-marker">Milestone</span></div>
-<div class="m-cal-row"><b>Week 4</b><span class="m-day session">22</span><span class="m-day">23</span><span class="m-day">24</span><span class="m-day">25</span><span class="m-day">26</span><span class="m-day">27</span><span class="m-day">28</span><span class="m-marker">Milestone</span></div>
-</div><p class="m-legend">Dark day: weekly session · End of row: weekly milestone</p>
-<div class="m-sheet"><div class="m-sheet-head">Shared Google Sheet</div><table><thead><tr><th>Day</th><th>Action</th><th>Notes</th><th>Reflection</th><th>Weekly Milestone</th></tr></thead><tbody>
-<tr><td>1</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
-<tr><td>2</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
-<tr><td>3</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
-</tbody></table></div>
+<div class="m-prose"><p>Every session has a purpose. Each stage builds on the previous one, with 30 minutes of action a day.</p></div>
+<div class="m-process">
+<div class="m-step"><span class="m-num">1</span><p class="m-week-label">WEEK 1: SEE</p><p class="m-week-lead">Understand your situation. Recognise the patterns.</p><p>Examine what's happening, the questions you are carrying and what is influencing them.</p><p class="m-milestone"><strong>Milestone:</strong> A clearer picture of your situation and priorities.</p><div class="m-dayboxes" aria-hidden="true"><span class="session"></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div>
+<div class="m-step"><span class="m-num">2</span><p class="m-week-label">WEEK 2: DECIDE</p><p class="m-week-lead">Weigh your options. Choose a direction.</p><p>Move from considering possibilities to making considered decisions.</p><p class="m-milestone"><strong>Milestone:</strong> Defined priorities and a considered direction.</p><div class="m-dayboxes" aria-hidden="true"><span class="session"></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div>
+<div class="m-step"><span class="m-num">3</span><p class="m-week-label">WEEK 3: ACT</p><p class="m-week-lead">Turn your decisions into practical, achievable steps.</p><p>Identify what needs to happen and begin doing it, day by day.</p><p class="m-milestone"><strong>Milestone:</strong> Actions underway.</p><div class="m-dayboxes" aria-hidden="true"><span class="session"></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div>
+<div class="m-step"><span class="m-num">4</span><p class="m-week-label">WEEK 4: SHIFT</p><p class="m-week-lead">Challenge the thinking and habits holding you back.</p><p>Question unhelpful patterns and identify the changes needed to move forward.</p><p class="m-milestone"><strong>Milestone:</strong> A progress review and a clear next checkpoint.</p><div class="m-dayboxes" aria-hidden="true"><span class="session"></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div>
+</div>
+<p class="m-sheet-line">You record your actions and reflections in a shared Google Sheet.</p>
 </div></section>
 
 <section class="m-sand"><div class="m-wrap">
