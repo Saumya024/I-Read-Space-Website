@@ -15546,3 +15546,14 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 
 /* Mobile hero gap balanced, 25 Dec */
 @media(max-width:900px){.hero-text{min-height:0!important}.hero-photo{margin-top:34px!important}}
+
+
+/* Round dots, mentorship eyebrow bigger, 25 Dec */
+.round-dot{display:inline-block;width:.34em;height:.34em;border-radius:50%;background:#ba9751;vertical-align:.18em;margin:0 .18em}
+.m-eyebrow{font-size:17px!important;letter-spacing:.22em!important}
+@media(max-width:640px){.m-eyebrow{font-size:15px!important}}
+
+.hero-eyebrow-line{white-space:nowrap!important}
+@media(max-width:640px){.hero-eyebrow-line{font-size:18px!important}}
+
+.hero-eyebrow-line{width:max-content!important;max-width:none!important}
