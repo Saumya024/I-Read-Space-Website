@@ -15408,3 +15408,8 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 /* Guidance closing headline one line, 25 Dec */
 .ms-closing-head{max-width:none;white-space:nowrap;font-size:32px!important}
 @media(max-width:900px){.ms-closing-head{white-space:normal;font-size:28px!important}}
+
+
+/* Keyword fields one plain line, 25 Dec */
+.ms-keywords-line{font-weight:700;font-size:16px!important;white-space:nowrap;margin:0 0 22px!important}
+@media(max-width:520px){.ms-keywords-line{white-space:normal}}
