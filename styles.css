@@ -15483,3 +15483,11 @@ body .about-editorial .ae-closing{font-size:27px!important}
 
 /* Trim hero bottom space on mobile, 25 Dec */
 @media(max-width:900px){.m-hero{padding-bottom:44px!important}}
+
+
+/* Star twinkle restored, 25 Dec */
+.hero-stars span{opacity:.3;animation:startwinkle 3.2s ease-in-out infinite}
+.hero-stars span:nth-child(3n){animation-delay:.7s}
+.hero-stars span:nth-child(4n){animation-delay:1.4s}
+.hero-stars span:nth-child(5n){animation-delay:2.1s}
+@keyframes startwinkle{0%,100%{opacity:.12}50%{opacity:.55}}
