@@ -15497,3 +15497,16 @@ body .about-editorial .ae-closing{font-size:27px!important}
 .review-track-video{justify-content:flex-start!important;scroll-snap-type:x mandatory}
 .review-track-video .review-card{scroll-snap-align:start}
 @media(min-width:1024px){.review-track-video{justify-content:center!important}}
+
+
+/* Hero eyebrow line and WhatsApp after scroll, 25 Dec */
+.hero-eyebrow-line{font-family:'Instrument Sans',sans-serif;font-size:15px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#ba9751;margin:0 0 18px;text-align:left}
+.wa-pill,.whatsapp-floating-button{opacity:0;pointer-events:none;transform:translateY(12px);transition:opacity .35s,transform .35s}
+body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1;pointer-events:auto;transform:none}
+
+
+/* Hero eyebrow one line, WA hidden until scroll fix, 25 Dec */
+.hero-eyebrow-line{font-size:13px!important;letter-spacing:.16em;color:#ba9751!important;white-space:nowrap}
+@media(max-width:640px){.hero-eyebrow-line{font-size:11px!important;letter-spacing:.13em}}
+.wa-pill,.whatsapp-floating-button{opacity:0!important;pointer-events:none!important}
+body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!important;pointer-events:auto!important}

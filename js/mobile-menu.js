@@ -412,3 +412,7 @@
     init();
   }
 })();
+
+
+// WhatsApp button appears after first scroll, all pages.
+(function(){function t(){document.body.classList.toggle('wa-shown',window.scrollY>320);}window.addEventListener('scroll',t,{passive:true});t();})();
