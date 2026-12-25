@@ -15671,3 +15671,5 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 @media(min-width:901px){.hero-eyebrow-line{width:max-content!important;max-width:none!important}}
 
 @media(max-width:640px){.hero-eyebrow-line{font-size:18px!important;letter-spacing:-.015em!important}}
+
+@media(max-width:640px){.hero-eyebrow-line{font-size:16.9px!important}}
