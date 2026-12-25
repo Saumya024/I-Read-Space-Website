@@ -15331,3 +15331,28 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 
 /* Same pill shape in both contrast cards, 25 Dec */
 .m-mass-grid span{border-radius:999px!important;display:flex;align-items:center;justify-content:center;text-align:center}
+
+
+/* Equal contrast pills and coalesced Missing Space, 25 Dec */
+.m-mass-grid span,.m-individual-list span{flex:1 1 calc(50% - 8px);box-sizing:border-box;min-height:52px;padding:10px 14px!important;font-size:14px!important}
+.m-individual-list{gap:8px}
+.m-story{margin-top:36px!important}
+.m-story-block{margin-top:44px!important}
+.m-people-panel{padding:28px 30px 24px!important}
+.m-field-grid{gap:12px!important}
+@media(max-width:768px){.m-mass-grid span,.m-individual-list span{min-height:56px;font-size:13px!important;padding:8px 8px!important}.m-story-block{margin-top:40px!important}}
+
+
+/* Merged different-people and performance panel, 25 Dec */
+.m-individual-list{display:grid!important;grid-template-columns:1fr 1fr}
+.m-merged{background:#F8F6F2;border:1px solid rgba(186,151,81,.5);border-radius:28px;padding:40px 36px;margin-top:44px;display:grid;grid-template-columns:1.12fr .88fr;gap:36px;align-items:start}
+.m-merged .m-story-block{margin-top:0!important}
+.m-merged h3{font-size:26px!important;line-height:1.3;margin-bottom:22px!important}
+.m-merged .m-people-panel{box-shadow:none;padding:24px 20px 20px!important}
+.m-merged .m-people{grid-template-columns:1fr 1fr!important;gap:20px 12px!important}
+.m-merged .m-slots{grid-template-columns:1fr 1fr!important}
+.m-merged .m-story-lede{margin-top:22px!important;font-size:16px!important}
+.m-merged .m-field-grid{grid-template-columns:1fr!important;max-width:none!important}
+.m-merged .m-field{min-height:104px!important}
+.m-merged .m-sequence{flex-wrap:wrap}
+@media(max-width:900px){.m-merged{grid-template-columns:1fr;padding:32px 22px;gap:40px}}
