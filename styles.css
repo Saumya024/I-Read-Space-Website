@@ -15527,6 +15527,18 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 
 /* Hero category line 25% bigger, 25 Dec */
 .hero-eyebrow-line{font-size:30px!important}
-@media(max-width:640px){.hero-eyebrow-line{font-size:19.5px!important;letter-spacing:-.01em!important}}
+@media(max-width:640px){.hero-eyebrow-line{font-size:19px!important;letter-spacing:-.01em!important}}
 
 .hero-eyebrow-line{letter-spacing:.01em!important}
+
+
+/* Quote card below first screen mobile, 25 Dec */
+@media(max-width:900px){.hero-photo{margin-top:56px!important}}
+
+@media(max-width:900px){.hero-text{min-height:calc(100svh - 110px);display:flex;flex-direction:column;justify-content:center}}
+
+
+/* Hero subhead balanced wrap, 25 Dec */
+.hero-support{text-wrap:balance;font-size:16.5px!important}
+.hero-support-gap{display:block;height:10px}
+@media(min-width:901px){.hero-support{font-size:18px!important}}
