@@ -60,5 +60,5 @@ const COUNTRY={IN:'in',CA:'ca',AU:'au',AE:'ae',GB:'gb',SG:'sg',NZ:'nz',JP:'jp',K
 function render(){const p=PRICES[region]||PRICES.intl;p.c.forEach((pair,i)=>{document.getElementById('price-'+i).textContent=pair[audio?0:1]});document.getElementById('mentorship-price').textContent=p.m}
 function setMode(a){audio=a;document.getElementById('in').classList.toggle('on',a);document.getElementById('out').classList.toggle('on',!a);render()}
 const forced=new URLSearchParams(location.search).get('region');
-if(forced&&PRICES[forced]){region=forced;render()}else{(()=>{try{if(Intl.DateTimeFormat().resolvedOptions().timeZone==='Asia/Kolkata'){render();return;}}catch(e){}fetch('/api/geo').then(r=>r.json()).then(d=>{region=(d&&d.country&&COUNTRY[d.country])||'in';render()}).catch(()=>render())})()}
+if(forced&&PRICES[forced]){region=forced;render()}else{(()=>{try{if(Intl.DateTimeFormat().resolvedOptions().timeZone==='Asia/Kolkata'){render();return;}}catch(e){}fetch('/api/geo').then(r=>r.json()).then(d=>{region=(d&&d.country&&COUNTRY[d.country])||'intl';render()}).catch(()=>render())})()}
 </script></body></html>
