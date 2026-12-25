@@ -15432,3 +15432,12 @@ body .about-editorial .ae-closing{font-size:27px!important}
 
 /* Fewer, dimmer hero stars on mobile, 25 Dec */
 @media(max-width:768px){.hero-stars span:nth-child(even){display:none}.hero-stars span{opacity:.35!important}}
+
+
+/* Mentorship hero left text with life wheel, 25 Dec */
+.m-hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;text-align:left}
+.m-hero-text .m-eyebrow,.m-hero-text h1,.m-hero-text .m-lede,.m-hero-text .m-price{text-align:left!important;margin-left:0!important}
+.m-hero-text .m-details{justify-content:flex-start!important}
+.m-hero-text .m-cta-row{text-align:left!important}
+.m-hero-wheel svg{width:100%;max-width:520px;height:auto;display:block;margin:0 auto}
+@media(max-width:900px){.m-hero-grid{grid-template-columns:1fr;gap:36px}.m-hero-wheel svg{max-width:400px}}
