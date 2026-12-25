@@ -14967,3 +14967,12 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 .video-review-play{position:absolute;inset:0;margin:auto;width:72px;height:72px;border-radius:50%;border:1px solid rgba(186,151,81,.85);background:rgba(67,16,57,.72);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 .video-review-play svg{margin-left:4px}
 .review-video .video-review-frame{width:100%;aspect-ratio:9/16;border:0;border-radius:12px;background:#000;display:block}
+
+/* 25 Dec 2026: desktop dropdown layering (site guard). Opaque brand panel
+   above hero quote/photo; header stacking context above page content. */
+.header{z-index:3000 !important}
+@media(min-width:1025px){
+.nav-dropdown{position:relative;z-index:3001}
+.nav-dropdown-menu{background:#431039 !important;background-color:#431039 !important;opacity:0;z-index:3002 !important;border:1px solid rgba(186,151,81,.45);box-shadow:0 18px 44px rgba(43,10,36,.45)}
+.nav-dropdown:hover .nav-dropdown-menu,.nav-dropdown.active .nav-dropdown-menu,.nav-dropdown:focus-within .nav-dropdown-menu{opacity:1 !important;visibility:visible !important}
+}
