@@ -15620,3 +15620,15 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 @media(max-width:640px){.hero-eyebrow-line{font-size:20.5px!important;letter-spacing:-.055em!important}}
 
 @media(max-width:640px){.hero-eyebrow-line{margin-left:-10px!important;width:calc(100% + 20px)!important;max-width:none!important}}
+
+
+/* Restore planet circle colours in Insights, 25 Dec */
+.insight-break--planet.insight-break--sun .insight-break-circle{background-color:#FF6B35!important}
+.insight-break--planet.insight-break--moon .insight-break-circle{background-color:#F5E6D3!important}
+.insight-break--planet.insight-break--mars .insight-break-circle{background-color:#E63946!important}
+.insight-break--planet.insight-break--mercury .insight-break-circle{background-color:#06A77D!important}
+.insight-break--planet.insight-break--jupiter .insight-break-circle{background-color:#F7B801!important}
+.insight-break--planet.insight-break--venus .insight-break-circle{background-color:#E3F2FD!important}
+.insight-break--planet.insight-break--saturn .insight-break-circle{background-color:#1A1A1A!important}
+.insight-break--planet.insight-break--rahu .insight-break-circle{background-color:#4A4A4A!important}
+.insight-break--planet.insight-break--ketu .insight-break-circle{background-color:#6C757D!important}
