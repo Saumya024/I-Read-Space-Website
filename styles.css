@@ -15013,3 +15013,19 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 .process-scene{border-radius:50%}
 .mentor-icon{border-radius:50%}
 @media(max-width:640px){.process-scene{border-radius:50%}.mentor-icon{border-radius:50%}}
+
+
+/* Animated minimal night-sky scenery in hero, light plum, 25 Dec */
+.hero-scenery{position:absolute;left:0;right:0;top:calc(100svh - 285px);height:215px;z-index:1;pointer-events:none;overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,#000 78%,transparent);mask-image:linear-gradient(to bottom,#000 78%,transparent)}
+.hero-scenery svg{position:absolute;inset:auto 0 0 0;width:100%;height:100%;display:block}
+.scenery-hill-back{animation:sceneryDrift 26s ease-in-out infinite alternate}
+.scenery-hill-mid{animation:sceneryDrift 20s ease-in-out infinite alternate-reverse}
+.scenery-window{animation:sceneryWindow 4s ease-in-out infinite}
+.scenery-moon{position:absolute;left:3.5%;bottom:172px;width:44px;height:44px;border-radius:50%;box-shadow:14px 6px 0 0 #ba9751;transform:rotate(-18deg);animation:sceneryMoon 7s ease-in-out infinite}
+.scenery-shooting{position:absolute;top:34px;right:-140px;width:110px;height:2px;border-radius:999px;background:linear-gradient(90deg,transparent,#F8F6F2);opacity:0;transform:rotate(-18deg);animation:sceneryShoot 11s ease-in-out infinite}
+@keyframes sceneryDrift{from{transform:translateX(-14px)}to{transform:translateX(14px)}}
+@keyframes sceneryWindow{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes sceneryMoon{0%,100%{filter:drop-shadow(0 0 6px rgba(186,151,81,.35))}50%{filter:drop-shadow(0 0 16px rgba(186,151,81,.75))}}
+@keyframes sceneryShoot{0%,72%{opacity:0;transform:translate(0,0) rotate(-18deg)}78%{opacity:1}88%,100%{opacity:0;transform:translate(-720px,190px) rotate(-18deg)}}
+@media(max-width:768px){.hero-scenery{height:140px;top:calc(100svh - 200px)}.scenery-moon{left:4%;bottom:88px;width:32px;height:32px}}
+@media(prefers-reduced-motion:reduce){.scenery-hill-back,.scenery-hill-mid,.scenery-window,.scenery-moon,.scenery-shooting{animation:none}}
