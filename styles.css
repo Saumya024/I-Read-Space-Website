@@ -15462,3 +15462,7 @@ body .about-editorial .ae-closing{font-size:27px!important}
 
 /* No wheel peek in mobile hero first screen, 25 Dec */
 @media(max-width:900px){.m-hero-grid{gap:72px}.m-hero{padding-bottom:72px!important}}
+
+
+/* Mentorship CTA gold line like homepage, 25 Dec */
+.m-cta{border:1px solid #ba9751!important;box-shadow:0 0 0 1px rgba(186,151,81,.35),0 14px 34px rgba(64,192,197,.28)!important}
