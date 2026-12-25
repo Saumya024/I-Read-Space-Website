@@ -15542,3 +15542,7 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 .hero-support{text-wrap:balance;font-size:16.5px!important}
 .hero-support-gap{display:block;height:10px}
 @media(min-width:901px){.hero-support{font-size:18px!important}}
+
+
+/* Mobile hero gap balanced, 25 Dec */
+@media(max-width:900px){.hero-text{min-height:0!important}.hero-photo{margin-top:34px!important}}
