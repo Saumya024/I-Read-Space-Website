@@ -15061,3 +15061,9 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 /* Hero scenery final, 25 Dec: no tree, complete lamp circle, thinner bigger tilted moon */
 .scenery-moon{width:64px;height:64px;box-shadow:11px 5px 0 0 #ba9751;transform:rotate(-38deg)}
 @media(max-width:768px){.scenery-moon{width:48px;height:48px;box-shadow:9px 4px 0 0 #ba9751}}
+
+
+/* Hero waves still, moon bigger thinner tilted other way, 25 Dec */
+.hero-scenery svg path{animation:none!important}
+.scenery-moon{width:84px;height:84px;box-shadow:9px 4px 0 0 #ba9751;transform:rotate(34deg)}
+@media(max-width:768px){.scenery-moon{width:60px;height:60px;box-shadow:8px 3px 0 0 #ba9751}}
