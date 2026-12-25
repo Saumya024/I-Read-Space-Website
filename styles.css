@@ -15043,3 +15043,10 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 .hero-scenery svg.scenery-lamp{position:absolute;left:1.5%;right:auto;bottom:64px;width:92px;height:340px}
 .scenery-lamp-glow{animation:sceneryWindow 4s ease-in-out infinite}
 @media(max-width:768px){.hero-scenery>svg:first-child{height:130px}.scenery-moon{left:6%;top:84px}.hero-scenery svg.scenery-tree{right:0;bottom:70px;width:72px;height:220px;opacity:.85}.hero-scenery svg.scenery-lamp{left:0;bottom:66px;width:58px;height:190px;opacity:.9}}
+
+
+/* Hero scenery refine, 25 Dec: moon right, lamppost to header, realistic tree */
+.scenery-moon{left:auto;right:5%;top:92px}
+.hero-scenery svg.scenery-lamp{height:calc(100svh - 150px);width:auto;aspect-ratio:100/640;bottom:56px}
+.hero-scenery svg.scenery-tree{width:150px;height:375px;bottom:48px}
+@media(max-width:768px){.scenery-moon{right:6%;top:80px}.hero-scenery svg.scenery-lamp{height:calc(100svh - 220px);bottom:44px;opacity:.5;left:-20px}.hero-scenery svg.scenery-tree{width:96px;height:240px;bottom:36px}}
