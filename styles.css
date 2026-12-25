@@ -15640,3 +15640,6 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 
 .m-hero-text .m-eyebrow.m-hero-eyebrow{font-size:22px!important}
 @media(max-width:640px){.m-hero-text .m-eyebrow.m-hero-eyebrow{font-size:14px!important;letter-spacing:.12em!important}}
+
+.hero-eyebrow-line{margin-bottom:28px!important}
+@media(max-width:640px){.hero-eyebrow-line{margin-bottom:24px!important}}
