@@ -15657,3 +15657,15 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 
 .hero-eyebrow-line{font-size:21.5px!important;letter-spacing:.03em!important}
 @media(max-width:640px){.hero-eyebrow-line{font-size:14.5px!important;letter-spacing:0!important}}
+
+
+/* Teal restored, category bigger than SEE desktop, 25 Dec */
+.hero-ctas .hero-cta:not(.hero-cta-ghost),.m-cta{background:#40c0c5!important;background-color:#40c0c5!important;opacity:1!important;color:#431039!important}
+.hero-eyebrow-line{font-size:26px!important}
+.m-hero-text .m-eyebrow.m-hero-eyebrow{font-size:20px!important}
+@media(max-width:640px){.hero-eyebrow-line{font-size:14.5px!important}.m-hero-text .m-eyebrow.m-hero-eyebrow{font-size:14px!important}}
+
+.hero-eyebrow-line{font-size:24px!important;letter-spacing:.02em!important}
+@media(max-width:640px){.hero-eyebrow-line{font-size:14.5px!important}}
+
+@media(min-width:901px){.hero-eyebrow-line{width:max-content!important;max-width:none!important}}
