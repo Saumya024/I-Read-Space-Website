@@ -15616,3 +15616,7 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 .remedy-card{background:#F8F6F2!important}
 
 @media(max-width:640px){.hero-eyebrow-line{font-size:19px!important;letter-spacing:-.035em!important}}
+
+@media(max-width:640px){.hero-eyebrow-line{font-size:20.5px!important;letter-spacing:-.055em!important}}
+
+@media(max-width:640px){.hero-eyebrow-line{margin-left:-10px!important;width:calc(100% + 20px)!important;max-width:none!important}}
