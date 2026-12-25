@@ -15311,3 +15311,7 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 /* Equal closing CTA pills, 25 Dec */
 .closing-cta-actions a{min-width:288px;text-align:center;box-sizing:border-box}
 @media(max-width:768px){.closing-cta-actions a{width:min(300px,86vw);min-width:0}}
+
+
+/* Centre individual mentorship pill text, 25 Dec */
+.m-individual-list span{display:flex;align-items:center;justify-content:center;text-align:center}
