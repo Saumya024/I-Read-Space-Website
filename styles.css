@@ -15596,3 +15596,9 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 
 .m-hero-text .m-eyebrow{font-size:26px!important}
 @media(max-width:640px){.m-hero-text .m-eyebrow{font-size:22px!important}}
+
+
+/* Mobile hero top clearance, 25 Dec */
+@media(max-width:900px){.hero{padding-top:132px!important}header{top:0!important}}
+
+@media(max-width:900px){section.hero.hero-overhaul{padding-top:150px!important}}
