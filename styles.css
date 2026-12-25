@@ -15479,3 +15479,7 @@ body .about-editorial .ae-closing{font-size:27px!important}
 
 /* Wheel closer on mobile, 25 Dec */
 @media(max-width:900px){.m-hero-grid{gap:36px}}
+
+
+/* Trim hero bottom space on mobile, 25 Dec */
+@media(max-width:900px){.m-hero{padding-bottom:44px!important}}
