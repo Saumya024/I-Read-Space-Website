@@ -15205,3 +15205,19 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 .hero-stars .star:nth-child(58){left:97.6%;top:55.8%}
 .hero-stars .star:nth-child(59){left:15.1%;top:40.3%}
 .hero-stars .star:nth-child(60){left:18.2%;top:67.0%}
+
+
+/* Align reactive panels and culmination edges, 25 Dec */
+.m-reactive{align-items:stretch}
+.m-reactive-card{height:100%}
+.m-culmination{max-width:980px}
+
+
+/* Mentor text breather, 25 Dec */
+.m-mentor>div>p:nth-of-type(4),.m-mentor>div>p:nth-of-type(5){margin-bottom:18px!important;line-height:1.65}
+.m-mentor .m-role{margin-bottom:20px!important}
+
+
+/* Confusion headline one line on desktop, 25 Dec */
+@media(min-width:1025px){.mentor h2.m-confusion{white-space:nowrap;font-size:40px!important;max-width:none}}
+@media(min-width:769px) and (max-width:1024px){.mentor h2.m-confusion{white-space:nowrap;font-size:32px!important;max-width:none}}
