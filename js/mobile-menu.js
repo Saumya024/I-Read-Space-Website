@@ -158,20 +158,9 @@
 
       const workLinks = document.createElement('div');
       workLinks.className = 'mobile-menu-work-links';
-      const servicesHeading = document.createElement('div');
-      servicesHeading.className = 'mobile-menu-subheading';
-      servicesHeading.textContent = 'Services';
-      workLinks.appendChild(servicesHeading);
-      ['Clarity Sessions', 'Four-Week Mentorship'].forEach(function (label) {
-        const source = Array.from(nav.querySelectorAll('.nav-dropdown-menu a')).find(function (link) {
-          return link.textContent.trim().toLowerCase().indexOf(label.toLowerCase()) === 0;
-        });
-        if (!source) return;
-        const clone = source.cloneNode(true);
-        clone.removeAttribute('id');
-        clone.removeAttribute('style');
-        clone.classList.add('mobile-menu-link');
-        workLinks.appendChild(clone);
+      ['Clarity Sessions', 'Mentorship'].forEach(function (label) {
+        const clone = cloneLink(label);
+        if (clone) workLinks.appendChild(clone);
       });
 
       const workGroup = createGroup('Work With Me', [workLinks]);
