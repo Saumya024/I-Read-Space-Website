@@ -15076,3 +15076,67 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 
 /* Desktop moon bigger and higher, 25 Dec */
 @media(min-width:769px){.scenery-moon{width:110px;height:110px;top:34px;right:5%;box-shadow:10px 4px 0 0 #ba9751}}
+
+
+/* Stars across both halves of heroes, 25 Dec */
+.hero-stars{width:100%;height:100%;left:0;transform:none}
+.hero-stars .star:nth-child(1){left:40%;top:58%}
+.hero-stars .star:nth-child(2){left:77%;top:21%}
+.hero-stars .star:nth-child(3){left:20%;top:74%}
+.hero-stars .star:nth-child(4){left:57%;top:37%}
+.hero-stars .star:nth-child(5){left:94%;top:90%}
+.hero-stars .star:nth-child(6){left:37%;top:53%}
+.hero-stars .star:nth-child(7){left:74%;top:16%}
+.hero-stars .star:nth-child(8){left:17%;top:69%}
+.hero-stars .star:nth-child(9){left:54%;top:32%}
+.hero-stars .star:nth-child(10){left:91%;top:85%}
+.hero-stars .star:nth-child(11){left:34%;top:48%}
+.hero-stars .star:nth-child(12){left:71%;top:11%}
+.hero-stars .star:nth-child(13){left:14%;top:64%}
+.hero-stars .star:nth-child(14){left:51%;top:27%}
+.hero-stars .star:nth-child(15){left:88%;top:80%}
+.hero-stars .star:nth-child(16){left:31%;top:43%}
+.hero-stars .star:nth-child(17){left:68%;top:6%}
+.hero-stars .star:nth-child(18){left:11%;top:59%}
+.hero-stars .star:nth-child(19){left:48%;top:22%}
+.hero-stars .star:nth-child(20){left:85%;top:75%}
+.hero-stars .star:nth-child(21){left:28%;top:38%}
+.hero-stars .star:nth-child(22){left:65%;top:91%}
+.hero-stars .star:nth-child(23){left:8%;top:54%}
+.hero-stars .star:nth-child(24){left:45%;top:17%}
+.hero-stars .star:nth-child(25){left:82%;top:70%}
+.hero-stars .star:nth-child(26){left:25%;top:33%}
+.hero-stars .star:nth-child(27){left:62%;top:86%}
+.hero-stars .star:nth-child(28){left:5%;top:49%}
+.hero-stars .star:nth-child(29){left:42%;top:12%}
+.hero-stars .star:nth-child(30){left:79%;top:65%}
+.hero-stars .star:nth-child(31){left:22%;top:28%}
+.hero-stars .star:nth-child(32){left:59%;top:81%}
+.hero-stars .star:nth-child(33){left:96%;top:44%}
+.hero-stars .star:nth-child(34){left:39%;top:7%}
+.hero-stars .star:nth-child(35){left:76%;top:60%}
+.hero-stars .star:nth-child(36){left:19%;top:23%}
+.hero-stars .star:nth-child(37){left:56%;top:76%}
+.hero-stars .star:nth-child(38){left:93%;top:39%}
+.hero-stars .star:nth-child(39){left:36%;top:92%}
+.hero-stars .star:nth-child(40){left:73%;top:55%}
+.hero-stars .star:nth-child(41){left:16%;top:18%}
+.hero-stars .star:nth-child(42){left:53%;top:71%}
+.hero-stars .star:nth-child(43){left:90%;top:34%}
+.hero-stars .star:nth-child(44){left:33%;top:87%}
+.hero-stars .star:nth-child(45){left:70%;top:50%}
+.hero-stars .star:nth-child(46){left:13%;top:13%}
+.hero-stars .star:nth-child(47){left:50%;top:66%}
+.hero-stars .star:nth-child(48){left:87%;top:29%}
+.hero-stars .star:nth-child(49){left:30%;top:82%}
+.hero-stars .star:nth-child(50){left:67%;top:45%}
+.hero-stars .star:nth-child(51){left:10%;top:8%}
+.hero-stars .star:nth-child(52){left:47%;top:61%}
+.hero-stars .star:nth-child(53){left:84%;top:24%}
+.hero-stars .star:nth-child(54){left:27%;top:77%}
+.hero-stars .star:nth-child(55){left:64%;top:40%}
+.hero-stars .star:nth-child(56){left:7%;top:93%}
+.hero-stars .star:nth-child(57){left:44%;top:56%}
+.hero-stars .star:nth-child(58){left:81%;top:19%}
+.hero-stars .star:nth-child(59){left:24%;top:72%}
+.hero-stars .star:nth-child(60){left:61%;top:35%}
