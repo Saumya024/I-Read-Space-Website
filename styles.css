@@ -15475,3 +15475,7 @@ body .about-editorial .ae-closing{font-size:27px!important}
 
 /* Wheel 5 percent bigger on mobile, 25 Dec */
 @media(max-width:900px){.m-hero-wheel svg{max-width:min(420px,104%);width:104%;margin-left:-2%}}
+
+
+/* Wheel closer on mobile, 25 Dec */
+@media(max-width:900px){.m-hero-grid{gap:36px}}
