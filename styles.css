@@ -15029,3 +15029,7 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 @keyframes sceneryShoot{0%,72%{opacity:0;transform:translate(0,0) rotate(-18deg)}78%{opacity:1}88%,100%{opacity:0;transform:translate(-720px,190px) rotate(-18deg)}}
 @media(max-width:768px){.hero-scenery{height:140px;top:calc(100svh - 200px)}.scenery-moon{left:4%;bottom:88px;width:32px;height:32px}}
 @media(prefers-reduced-motion:reduce){.scenery-hill-back,.scenery-hill-mid,.scenery-window,.scenery-moon,.scenery-shooting{animation:none}}
+
+
+/* Wider Go Beyond card, horizontal space only, 25 Dec */
+@media(min-width:769px){.paths-inner{max-width:980px}.path-card{padding-left:48px;padding-right:48px}.mentor-path{gap:28px}}
