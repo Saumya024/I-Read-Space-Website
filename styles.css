@@ -15426,3 +15426,7 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 body .about-editorial .ae-panel p,body .about-editorial .ae-subhead,body .about-editorial .ae-statement{font-size:20px!important}
 body .about-editorial .ae-closing{font-size:27px!important}
 @media(max-width:640px){.about-hero-tagline{font-size:17px!important}.about-hero-text{font-size:17px!important}body .about-editorial .ae-panel p,body .about-editorial .ae-subhead,body .about-editorial .ae-statement{font-size:18px!important}body .about-editorial .ae-closing{font-size:23px!important}}
+
+
+/* About first section eyebrow breather mobile and tablet, 25 Dec */
+@media(max-width:1024px){body .about-editorial .ae-section:first-child{padding-top:60px!important;margin-top:0!important}}
