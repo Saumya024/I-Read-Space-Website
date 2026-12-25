@@ -15403,3 +15403,8 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 .ms-keywords{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px!important}
 .ms-keywords span{border:1px solid rgba(186,151,81,.8);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700}
 @media(max-width:900px){.ms-sub{min-height:0}.ms-punch{min-height:0}}
+
+
+/* Guidance closing headline one line, 25 Dec */
+.ms-closing-head{max-width:none;white-space:nowrap;font-size:32px!important}
+@media(max-width:900px){.ms-closing-head{white-space:normal;font-size:28px!important}}
