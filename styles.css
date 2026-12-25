@@ -15418,3 +15418,11 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 /* Confusion band 20 percent shorter, 25 Dec */
 .mentor section:has(.m-confusion){padding-top:58px!important;padding-bottom:58px!important}
 @media(max-width:768px){.mentor section:has(.m-confusion){padding-top:48px!important;padding-bottom:48px!important}}
+
+
+/* About hero text up, statement text down, 25 Dec */
+.about-hero-tagline{font-size:18px!important}
+.about-hero-text{font-size:18px!important;line-height:1.65!important}
+body .about-editorial .ae-panel p,body .about-editorial .ae-subhead,body .about-editorial .ae-statement{font-size:20px!important}
+body .about-editorial .ae-closing{font-size:27px!important}
+@media(max-width:640px){.about-hero-tagline{font-size:17px!important}.about-hero-text{font-size:17px!important}body .about-editorial .ae-panel p,body .about-editorial .ae-subhead,body .about-editorial .ae-statement{font-size:18px!important}body .about-editorial .ae-closing{font-size:23px!important}}
