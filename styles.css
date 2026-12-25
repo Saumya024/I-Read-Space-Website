@@ -15466,3 +15466,8 @@ body .about-editorial .ae-closing{font-size:27px!important}
 
 /* Mentorship CTA gold line like homepage, 25 Dec */
 .m-cta{border:1px solid #ba9751!important;box-shadow:0 0 0 1px rgba(186,151,81,.35),0 14px 34px rgba(64,192,197,.28)!important}
+
+
+/* Mentorship CTA matched to homepage CTA, 25 Dec */
+.m-cta{font-size:18px!important;padding:16px 40px!important;letter-spacing:0!important;text-align:center}
+@media(max-width:768px){.m-cta{display:block;width:100%;box-sizing:border-box;padding:16px 24px!important}}
