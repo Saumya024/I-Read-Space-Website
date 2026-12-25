@@ -15050,3 +15050,9 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 .hero-scenery svg.scenery-lamp{height:calc(100svh - 150px);width:auto;aspect-ratio:100/640;bottom:56px}
 .hero-scenery svg.scenery-tree{width:150px;height:375px;bottom:48px}
 @media(max-width:768px){.scenery-moon{right:6%;top:80px}.hero-scenery svg.scenery-lamp{height:calc(100svh - 220px);bottom:44px;opacity:.5;left:-20px}.hero-scenery svg.scenery-tree{width:96px;height:240px;bottom:36px}}
+
+
+/* Shooting star in About and Mentorship heroes, 25 Dec */
+.about-hero,.m-hero{position:relative;overflow:hidden}
+.shooting-star{position:absolute;top:120px;right:-140px;width:110px;height:2px;border-radius:999px;background:linear-gradient(90deg,transparent,#F8F6F2);opacity:0;transform:rotate(-18deg);animation:sceneryShoot 11s ease-in-out infinite;pointer-events:none;z-index:1}
+@media(prefers-reduced-motion:reduce){.shooting-star{animation:none}}
