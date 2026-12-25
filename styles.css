@@ -15315,3 +15315,7 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 
 /* Centre individual mentorship pill text, 25 Dec */
 .m-individual-list span{display:flex;align-items:center;justify-content:center;text-align:center}
+
+
+/* Mechanisation line inside mass education card, 25 Dec */
+.m-mechanisation-line{margin:22px auto 0!important;padding-top:18px;border-top:1px solid rgba(186,151,81,.55);font-family:Fraunces,serif;font-size:19px!important;font-weight:600;line-height:1.45;color:#431039;max-width:420px}
