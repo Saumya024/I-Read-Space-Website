@@ -15441,3 +15441,8 @@ body .about-editorial .ae-closing{font-size:27px!important}
 .m-hero-text .m-cta-row{text-align:left!important}
 .m-hero-wheel svg{width:100%;max-width:520px;height:auto;display:block;margin:0 auto}
 @media(max-width:900px){.m-hero-grid{grid-template-columns:1fr;gap:36px}.m-hero-wheel svg{max-width:400px}}
+
+
+/* Fewer, dimmer hero stars everywhere, 25 Dec */
+.hero-stars span:nth-child(even){display:none}
+.hero-stars span{opacity:.35!important}
