@@ -15632,3 +15632,11 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 .insight-break--planet.insight-break--saturn .insight-break-circle{background-color:#1A1A1A!important}
 .insight-break--planet.insight-break--rahu .insight-break-circle{background-color:#4A4A4A!important}
 .insight-break--planet.insight-break--ketu .insight-break-circle{background-color:#6C757D!important}
+
+
+/* Hero moved up, category flush aligned, 25 Dec */
+@media(max-width:900px){section.hero.hero-overhaul{padding-top:116px!important}}
+@media(max-width:640px){.hero-eyebrow-line{margin-left:0!important;width:auto!important;max-width:100%!important;font-size:19.5px!important;letter-spacing:-.04em!important}}
+
+.m-hero-text .m-eyebrow.m-hero-eyebrow{font-size:22px!important}
+@media(max-width:640px){.m-hero-text .m-eyebrow.m-hero-eyebrow{font-size:14px!important;letter-spacing:.12em!important}}
