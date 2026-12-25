@@ -15523,3 +15523,10 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 @media(max-width:640px){.hero-eyebrow-line{font-size:20px!important;margin-bottom:22px!important}.hero-text h1{margin-bottom:26px!important}}
 
 @media(max-width:640px){.hero-eyebrow-line{font-size:18px!important;letter-spacing:0!important}}
+
+
+/* Hero category line 25% bigger, 25 Dec */
+.hero-eyebrow-line{font-size:30px!important}
+@media(max-width:640px){.hero-eyebrow-line{font-size:19.5px!important;letter-spacing:-.01em!important}}
+
+.hero-eyebrow-line{letter-spacing:.01em!important}
