@@ -15072,3 +15072,7 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 /* Moon higher and dimmer, 25 Dec */
 .scenery-moon{top:64px;right:2.5%;opacity:.55;filter:drop-shadow(0 0 10px rgba(186,151,81,.35))}
 @media(max-width:768px){.scenery-moon{top:58px;right:3%}}
+
+
+/* Desktop moon bigger and higher, 25 Dec */
+@media(min-width:769px){.scenery-moon{width:110px;height:110px;top:34px;right:5%;box-shadow:10px 4px 0 0 #ba9751}}
