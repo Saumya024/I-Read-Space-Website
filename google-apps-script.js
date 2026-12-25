@@ -475,7 +475,16 @@ function buildRowData_(headers, data) {
     if (normalizedHeader.includes('unclear') || normalizedHeader.includes('question')) return data.unclear || '';
     if (normalizedHeader.includes('session type')) return data.sessionType || '';
     if (normalizedHeader.includes('duration') || normalizedHeader.includes('minutes')) return data.duration || '';
-    if (normalizedHeader.includes('investment') || normalizedHeader.includes('investement') || normalizedHeader.includes('price') || normalizedHeader.includes('amount')) {
+    if (normalizedHeader === 'amount') {
+      const raw = String(data.investment || data.price || data.amount || '');
+      const num = parseFloat(raw.replace(/[^0-9.]/g, ''));
+      return isNaN(num) ? '' : num;
+    }
+    if (normalizedHeader === 'currency') {
+      const raw = String(data.investment || data.price || data.amount || '');
+      return raw.replace(/[0-9,.\s]/g, '') || 'INR';
+    }
+    if (normalizedHeader.includes('investment') || normalizedHeader.includes('investement') || normalizedHeader.includes('price')) {
       return data.investment || data.price || data.amount || '';
     }
     if (normalizedHeader.includes('package')) return data.isPackage ? 'Yes' : 'No';
@@ -499,6 +508,10 @@ function doPost(e) {
         return jsonResponse_({ success: false, error: bookingCheck.error });
       }
       return jsonResponse_(createBookingWithIdempotency_(data));
+    }
+
+    if (action === 'mentorship') {
+      return jsonResponse_(saveMentorship_(data));
     }
 
     if (data.email && !data.name && !data.dob) {
@@ -560,3 +573,15 @@ function testDoPost() {
   Logger.log(doPost(mockEvent).getContent());
 }
 
+
+
+function saveMentorship_(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName('Mentorship Applications');
+  if (!sheet) {
+    sheet = ss.insertSheet('Mentorship Applications');
+    sheet.appendRow(['Timestamp','Name','Email','WhatsApp','Date of Birth','Knows Birth Time','Time of Birth','Place of Birth','Topics','Other Topic','Where You Keep Getting Stuck','Questions Before We Begin','Amount','Currency']);
+  }
+  sheet.appendRow([new Date(), data.name || '', data.email || '', data.whatsapp || '', data.dob || '', data.knowsTob || '', data.tob || '', data.pob || '', data.topic || '', data.other || '', data.story || '', data.questions || '', data.amount || 12000, data.currency || 'INR']);
+  return { success: true, message: 'Mentorship application saved' };
+}
