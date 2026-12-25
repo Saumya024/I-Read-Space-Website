@@ -15643,3 +15643,11 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 
 .hero-eyebrow-line{margin-bottom:28px!important}
 @media(max-width:640px){.hero-eyebrow-line{margin-bottom:24px!important}}
+
+
+/* Category caps trial, hero photo gap matched, 25 Dec */
+.hero-eyebrow-line{text-transform:uppercase!important;letter-spacing:.08em!important;font-size:24px!important}
+@media(max-width:640px){.hero-eyebrow-line{font-size:15.5px!important;letter-spacing:.06em!important}.hero-photo{margin-top:40px!important}}
+
+.hero-eyebrow-line{font-size:20px!important;letter-spacing:.05em!important;white-space:nowrap!important}
+@media(max-width:640px){.hero-eyebrow-line{font-size:13.5px!important;letter-spacing:.04em!important}}
