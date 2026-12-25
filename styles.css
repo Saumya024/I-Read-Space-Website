@@ -15452,3 +15452,9 @@ body .about-editorial .ae-closing{font-size:27px!important}
 .m-hero-wheel svg{animation:wheelspin 140s linear infinite}
 @keyframes wheelspin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.m-hero-wheel svg{animation:none}}
+
+
+/* Rotate wheel ring only, labels static, 25 Dec */
+.m-hero-wheel svg{animation:none}
+.wheel-spin{transform-origin:260px 260px;animation:wheelspin 140s linear infinite}
+@media(prefers-reduced-motion:reduce){.wheel-spin{animation:none}}
