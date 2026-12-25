@@ -15604,3 +15604,15 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 @media(max-width:900px){section.hero.hero-overhaul{padding-top:150px!important}}
 
 @media(max-width:900px){.hero-photo{margin-top:112px!important}}
+
+
+/* Final batch 25 Dec: category mobile +10%, subtext uniform, insights colour removed */
+@media(max-width:640px){.hero-eyebrow-line{font-size:19.25px!important;letter-spacing:-.02em!important}}
+.hero-support,.m-lede{font-size:18px!important;line-height:1.65!important}
+@media(max-width:640px){.hero-support,.m-lede{font-size:17px!important}}
+.section-sub,.section-subtitle,.reviews-sub,.about-hero p{font-size:17px!important;line-height:1.65!important}
+.insight-section,.insight-break,.insight-break--planet,.insight-break--neutral-1,.insight-break--neutral-2{background:transparent!important;background-color:transparent!important}
+.insight-break-circle{background-color:#ba9751!important;border-color:transparent!important}
+.remedy-card{background:#F8F6F2!important}
+
+@media(max-width:640px){.hero-eyebrow-line{font-size:19px!important;letter-spacing:-.035em!important}}
