@@ -15428,3 +15428,7 @@ body .about-editorial .ae-closing{font-size:27px!important}
 
 /* About first section eyebrow breather mobile and tablet, 25 Dec */
 @media(max-width:1024px){body .about-editorial .ae-section:first-child{padding-top:60px!important;margin-top:0!important}}
+
+
+/* Fewer, dimmer hero stars on mobile, 25 Dec */
+@media(max-width:768px){.hero-stars span:nth-child(even){display:none}.hero-stars span{opacity:.35!important}}
