@@ -15067,3 +15067,8 @@ body.about .about-cta-section{background-color:#EDE8DF !important}
 .hero-scenery svg path{animation:none!important}
 .scenery-moon{width:84px;height:84px;box-shadow:9px 4px 0 0 #ba9751;transform:rotate(34deg)}
 @media(max-width:768px){.scenery-moon{width:60px;height:60px;box-shadow:8px 3px 0 0 #ba9751}}
+
+
+/* Moon higher and dimmer, 25 Dec */
+.scenery-moon{top:64px;right:2.5%;opacity:.55;filter:drop-shadow(0 0 10px rgba(186,151,81,.35))}
+@media(max-width:768px){.scenery-moon{top:58px;right:3%}}
