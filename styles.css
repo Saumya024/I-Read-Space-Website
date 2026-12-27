@@ -15673,3 +15673,12 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 @media(max-width:640px){.hero-eyebrow-line{font-size:18px!important;letter-spacing:-.015em!important}}
 
 @media(max-width:640px){.hero-eyebrow-line{font-size:16.9px!important}}
+
+/* Site guard fixes, 27 Dec: tablet hero CTAs stack equal-width (labels spilled
+   out of flex-shrunk pills at 769-1024); reviews link gold on plum band */
+@media(min-width:769px) and (max-width:1024px){
+.hero-ctas{flex-direction:column!important;align-items:flex-start!important;gap:14px!important}
+.hero-ctas .hero-cta{flex:none!important;width:min(360px,100%)!important;max-width:100%!important}
+}
+.reviews .reviews-more a{color:#ba9751!important}
+.reviews .reviews-more a:hover{color:#F8F6F2!important}
