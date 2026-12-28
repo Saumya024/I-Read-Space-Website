@@ -15682,3 +15682,26 @@ body.wa-shown .wa-pill,body.wa-shown .whatsapp-floating-button{opacity:1!importa
 }
 .reviews .reviews-more a{color:#ba9751!important}
 .reviews .reviews-more a:hover{color:#F8F6F2!important}
+
+/* Tablet hero tightened, 27 Dec: both CTAs in first screen at 769-1024.
+   Shorter content min-height/padding/gaps, smaller photo, 44px headline
+   above 900px so each headline line fits one line. Mobile/desktop untouched. */
+@media(min-width:769px) and (max-width:1024px){
+section.hero.hero-overhaul .hero-content{min-height:auto!important;padding-top:36px!important;padding-bottom:36px!important}
+section.hero.hero-overhaul .hero-text{justify-content:flex-start!important}
+section.hero.hero-overhaul .hero-eyebrow-line{margin-bottom:20px!important}
+section.hero.hero-overhaul .hero-content h1{margin-bottom:22px!important}
+section.hero.hero-overhaul .hero-ctas{margin-top:22px!important;gap:12px!important;justify-content:flex-start!important;align-content:flex-start!important;height:auto!important}
+section.hero.hero-overhaul .hero-ctas .hero-cta{margin-top:0!important}
+section.hero.hero-overhaul .hero-photo img{width:min(320px,82vw)!important}
+}
+@media(min-width:769px) and (max-width:900px){
+section.hero.hero-overhaul{padding-top:40px!important}
+section.hero.hero-overhaul .hero-content{padding-top:28px!important}
+section.hero.hero-overhaul .hero-eyebrow-line{margin-bottom:16px!important}
+section.hero.hero-overhaul .hero-content h1{margin-bottom:18px!important}
+section.hero.hero-overhaul .hero-ctas{margin-top:18px!important}
+}
+@media(min-width:901px) and (max-width:1024px){
+section.hero.hero-overhaul .hero-content h1{font-size:44px!important;line-height:1.14!important}
+}
