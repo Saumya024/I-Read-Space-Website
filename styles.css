@@ -15705,3 +15705,11 @@ section.hero.hero-overhaul .hero-ctas{margin-top:18px!important}
 @media(min-width:901px) and (max-width:1024px){
 section.hero.hero-overhaul .hero-content h1{font-size:44px!important;line-height:1.14!important}
 }
+
+/* Quote pill clear of category line, 28 Dec: at 901-1024 the one-line caps
+   category extends into the photo column and the pill overlapped its end.
+   Photo column (pill, photo, capsule together) shifts down 44px in that
+   band only; pill still overlaps photo top. Mobile/desktop untouched. */
+@media(min-width:901px) and (max-width:1024px){
+section.hero.hero-overhaul .hero-photo{transform:translateY(44px)!important}
+}
