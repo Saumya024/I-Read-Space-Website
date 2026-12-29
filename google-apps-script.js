@@ -476,11 +476,12 @@ function buildRowData_(headers, data) {
     if (normalizedHeader.includes('session type')) return data.sessionType || '';
     if (normalizedHeader.includes('duration') || normalizedHeader.includes('minutes')) return data.duration || '';
     if (normalizedHeader === 'amount') {
-      const raw = String(data.investment || data.price || data.amount || '');
+      const raw = String(data.amount != null && data.amount !== '' ? data.amount : (data.investment || data.price || ''));
       const num = parseFloat(raw.replace(/[^0-9.]/g, ''));
       return isNaN(num) ? '' : num;
     }
     if (normalizedHeader === 'currency') {
+      if (data.currency) return data.currency;
       const raw = String(data.investment || data.price || data.amount || '');
       return raw.replace(/[0-9,.\s]/g, '') || 'INR';
     }
@@ -491,6 +492,10 @@ function buildRowData_(headers, data) {
     if (normalizedHeader.includes('session slot') || normalizedHeader.includes('slot')) return data.slotLabel || data.slotStart || '';
     if (normalizedHeader.includes('booking uid') || normalizedHeader.includes('booking id')) return data.bookingUid || '';
     if (normalizedHeader.includes('timezone') || normalizedHeader.includes('time zone')) return data.timeZone || '';
+    if (normalizedHeader === 'status') return data.status || '';
+    if (normalizedHeader.includes('razorpay order')) return data.orderId || '';
+    if (normalizedHeader.includes('razorpay payment')) return data.paymentId || '';
+    if (normalizedHeader.includes('slot start iso')) return data.slotStart || '';
     if (normalizedHeader.includes('timestamp') || normalizedHeader.includes('submitted')) return new Date();
     return '';
   });
@@ -512,6 +517,17 @@ function doPost(e) {
 
     if (action === 'mentorship') {
       return jsonResponse_(saveMentorship_(data));
+    }
+
+    if (action === 'pendingBooking' || action === 'pendingMentorship' ||
+        action === 'fulfilPaid' || action === 'markStatus') {
+      if (!isSharedSecretValid_(data)) {
+        return jsonResponse_({ success: false, error: 'Not authorised' });
+      }
+      if (action === 'pendingBooking') return jsonResponse_(savePendingBooking_(data));
+      if (action === 'pendingMentorship') return jsonResponse_(savePendingMentorship_(data));
+      if (action === 'fulfilPaid') return jsonResponse_(fulfilPaid_(data));
+      return jsonResponse_(markStatus_(data));
     }
 
     if (data.email && !data.name && !data.dob) {
@@ -584,4 +600,162 @@ function saveMentorship_(data) {
   }
   sheet.appendRow([new Date(), data.name || '', data.email || '', data.whatsapp || '', data.dob || '', data.knowsTob || '', data.tob || '', data.pob || '', data.topic || '', data.other || '', data.story || '', data.questions || '', data.amount || 12000, data.currency || 'INR']);
   return { success: true, message: 'Mentorship application saved' };
+}
+
+// ---------------------------------------------------------------------------
+// Razorpay automated checkout (India-first, added 30 Dec 2026).
+// Server endpoints in api/razorpay/ call these actions with a shared secret
+// stored in Script Properties as APPS_SCRIPT_SHARED_SECRET. The Cal.com
+// booking is created here only after verified payment (fulfilPaid), never at
+// intake. Sheet columns Status, Razorpay Order ID, Razorpay Payment ID and
+// Slot Start ISO are created on first use if missing.
+// ---------------------------------------------------------------------------
+
+function isSharedSecretValid_(data) {
+  var expected = PropertiesService.getScriptProperties().getProperty('APPS_SCRIPT_SHARED_SECRET') || '';
+  return !!expected && !!data.sharedSecret && data.sharedSecret === expected;
+}
+
+function ensureColumns_(sheet, names) {
+  var headers = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 1)).getValues()[0];
+  names.forEach(function(name) {
+    if (headers.indexOf(name) === -1) {
+      sheet.getRange(1, headers.length + 1).setValue(name);
+      headers.push(name);
+    }
+  });
+  return headers;
+}
+
+function findRowByOrderId_(sheet, orderId) {
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var col = headers.indexOf('Razorpay Order ID');
+  if (col === -1 || sheet.getLastRow() < 2) return null;
+  var values = sheet.getRange(2, col + 1, sheet.getLastRow() - 1, 1).getValues();
+  for (var i = 0; i < values.length; i++) {
+    if (String(values[i][0]) === String(orderId)) {
+      return { row: i + 2, headers: headers };
+    }
+  }
+  return null;
+}
+
+function setCellByHeader_(sheet, found, header, value) {
+  var col = found.headers.indexOf(header);
+  if (col !== -1) sheet.getRange(found.row, col + 1).setValue(value);
+}
+
+function getCellByHeader_(sheet, found, header) {
+  var col = found.headers.indexOf(header);
+  return col === -1 ? '' : sheet.getRange(found.row, col + 1).getValue();
+}
+
+function savePendingBooking_(data) {
+  var d = data.data || {};
+  var spreadsheet = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
+  var sheet = spreadsheet.getSheetByName(SHEET_NAME);
+  if (!sheet) return { success: false, error: 'Sheet not found' };
+  if (findRowByOrderId_(sheet, data.orderId)) return { success: true, duplicate: true };
+  var headers = ensureColumns_(sheet, ['Status', 'Razorpay Order ID', 'Razorpay Payment ID', 'Slot Start ISO']);
+  var rowData = buildRowData_(headers, {
+    name: d.name, email: d.email, phone: d.phone, dob: d.dob, tob: d.tob,
+    pob: d.pob, area: d.area, unclear: d.unclear, sessionType: d.sessionType,
+    duration: d.duration, investment: d.investment, amount: data.amount,
+    currency: data.currency, slotLabel: d.slotLabel, slotStart: d.slotStart,
+    bookingUid: '', timeZone: d.timeZone, status: 'Pending Payment',
+    orderId: data.orderId, paymentId: ''
+  });
+  sheet.appendRow(rowData);
+  return { success: true };
+}
+
+function savePendingMentorship_(data) {
+  var d = data.data || {};
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('Mentorship Applications');
+  if (!sheet) {
+    sheet = ss.insertSheet('Mentorship Applications');
+    sheet.appendRow(['Timestamp','Name','Email','WhatsApp','Date of Birth','Knows Birth Time','Time of Birth','Place of Birth','Topics','Other Topic','Where You Keep Getting Stuck','Questions Before We Begin','Amount','Currency']);
+  }
+  if (findRowByOrderId_(sheet, data.orderId)) return { success: true, duplicate: true };
+  var headers = ensureColumns_(sheet, ['Status', 'Razorpay Order ID', 'Razorpay Payment ID']);
+  var values = {
+    'Timestamp': new Date(), 'Name': d.name || '', 'Email': d.email || '',
+    'WhatsApp': d.whatsapp || '', 'Date of Birth': d.dob || '',
+    'Knows Birth Time': d.knowsTob || '', 'Time of Birth': d.tob || '',
+    'Place of Birth': d.pob || '', 'Topics': d.topic || '',
+    'Other Topic': d.other || '', 'Where You Keep Getting Stuck': d.story || '',
+    'Questions Before We Begin': d.questions || '',
+    'Amount': data.amount, 'Currency': data.currency,
+    'Status': 'Pending Payment', 'Razorpay Order ID': data.orderId,
+    'Razorpay Payment ID': ''
+  };
+  sheet.appendRow(headers.map(function(h) { return values[h] != null ? values[h] : ''; }));
+  return { success: true };
+}
+
+// Idempotent: a Paid row with a Booking UID (sessions) returns as-is, so
+// verify + webhook racing each other creates at most one Cal.com booking.
+function fulfilPaid_(data) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var spreadsheet = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
+
+    var bookings = spreadsheet.getSheetByName(SHEET_NAME);
+    var found = bookings ? findRowByOrderId_(bookings, data.orderId) : null;
+    if (found) {
+      var status = String(getCellByHeader_(bookings, found, 'Status') || '');
+      var existingUid = getCellByHeader_(bookings, found, 'Booking UID');
+      if (status === 'Paid' && existingUid) {
+        return { success: true, kind: 'session', bookingUid: existingUid, alreadyPaid: true };
+      }
+      var slotIso = getCellByHeader_(bookings, found, 'Slot Start ISO');
+      var cal = createCalBooking_({
+        duration: getCellByHeader_(bookings, found, 'Duration'),
+        start: slotIso instanceof Date ? slotIso.toISOString() : String(slotIso),
+        name: getCellByHeader_(bookings, found, 'Name'),
+        email: getCellByHeader_(bookings, found, 'Email'),
+        phone: getCellByHeader_(bookings, found, 'Phone'),
+        timeZone: getCellByHeader_(bookings, found, 'Timezone') || 'Asia/Kolkata'
+      });
+      if (!cal.success) {
+        setCellByHeader_(bookings, found, 'Razorpay Payment ID', data.paymentId || '');
+        return { success: false, slotLost: true, error: cal.error };
+      }
+      var uid = cal.data && cal.data.uid ? cal.data.uid : '';
+      setCellByHeader_(bookings, found, 'Booking UID', uid);
+      setCellByHeader_(bookings, found, 'Status', 'Paid');
+      setCellByHeader_(bookings, found, 'Razorpay Payment ID', data.paymentId || '');
+      return { success: true, kind: 'session', bookingUid: uid };
+    }
+
+    var mentorship = spreadsheet.getSheetByName('Mentorship Applications');
+    var mFound = mentorship ? findRowByOrderId_(mentorship, data.orderId) : null;
+    if (mFound) {
+      setCellByHeader_(mentorship, mFound, 'Status', 'Paid');
+      setCellByHeader_(mentorship, mFound, 'Razorpay Payment ID', data.paymentId || '');
+      return { success: true, kind: 'mentorship' };
+    }
+
+    return { success: false, error: 'Order not found in sheet' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function markStatus_(data) {
+  var spreadsheet = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
+  var sheets = [spreadsheet.getSheetByName(SHEET_NAME), spreadsheet.getSheetByName('Mentorship Applications')];
+  for (var i = 0; i < sheets.length; i++) {
+    if (!sheets[i]) continue;
+    var found = findRowByOrderId_(sheets[i], data.orderId);
+    if (!found) continue;
+    var current = String(getCellByHeader_(sheets[i], found, 'Status') || '');
+    if (data.onlyIfPending && current !== 'Pending Payment') return { success: true, skipped: true };
+    setCellByHeader_(sheets[i], found, 'Status', data.status || current);
+    if (data.paymentId) setCellByHeader_(sheets[i], found, 'Razorpay Payment ID', data.paymentId);
+    return { success: true };
+  }
+  return { success: false, error: 'Order not found in sheet' };
 }

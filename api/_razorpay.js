@@ -1,0 +1,125 @@
+// Shared Razorpay helpers. Secrets come from Vercel env vars only:
+// RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET,
+// APPS_SCRIPT_SHARED_SECRET, APPS_SCRIPT_URL (optional override).
+import crypto from 'crypto';
+
+export const APPS_SCRIPT_URL = process.env.APPS_SCRIPT_URL ||
+  'https://script.google.com/macros/s/AKfycbwL-3NpOQHeVfwFjEUBvsFwqi3NNKsU773OuOy3YNLSLhogTD9q1GCr4KRwZaoWU061/exec';
+
+// Server-side India pricing in rupees. Mirror of js/booking-shared.js
+// REGION_PRICING.in.individual and Mentorship India price. Never trust a
+// client-sent amount. scripts/test-razorpay-pricing.mjs guards drift.
+export const SESSION_PRICES_INR = {
+  30: { audio: 1200, video: 1500 },
+  60: { audio: 2400, video: 3000 },
+  90: { audio: 3600, video: 4500 }
+};
+export const MENTORSHIP_PRICE_INR = 12000;
+
+// Geo Mentorship amounts, recorded in the sheet once International Payments
+// is approved. India-first launch charges INR only; non-INR falls back to
+// the WhatsApp payment-link flow.
+export const MENTORSHIP_GEO = {
+  IN: { amount: 12000, currency: 'INR' }, CA: { amount: 335, currency: 'CAD' },
+  AU: { amount: 390, currency: 'AUD' }, AE: { amount: 845, currency: 'AED' },
+  GB: { amount: 200, currency: 'GBP' }, SG: { amount: 350, currency: 'SGD' },
+  NZ: { amount: 475, currency: 'NZD' }, JP: { amount: 30500, currency: 'JPY' },
+  KR: { amount: 310000, currency: 'KRW' }, IL: { amount: 810, currency: 'ILS' },
+  PL: { amount: 610, currency: 'PLN' }
+};
+export const EUROZONE = ['AT','BE','CY','EE','FI','FR','DE','GR','IE','IT','LV','LT','LU','MT','NL','PT','SK','SI','ES','HR'];
+
+export function mentorshipGeo(country) {
+  if (!country) return null;
+  if (EUROZONE.includes(country)) return { amount: 235, currency: 'EUR' };
+  return MENTORSHIP_GEO[country] || { amount: 270, currency: 'USD' };
+}
+
+export function priceFor(kind, body) {
+  if (kind === 'mentorship') return MENTORSHIP_PRICE_INR;
+  const d = SESSION_PRICES_INR[body.duration];
+  if (!d) return null;
+  return d[body.sessionType === 'video' ? 'video' : 'audio'] || null;
+}
+
+// India determination: Vercel country header wins. Without it (local or
+// preview), fall back to what the client resolved.
+export function isIndia(req, body) {
+  const header = (req.headers['x-vercel-ip-country'] || '').toUpperCase();
+  if (header) return header === 'IN';
+  if (body.country) return String(body.country).toUpperCase() === 'IN';
+  if (body.region) return body.region === 'in';
+  return true;
+}
+
+export function razorpayAuth() {
+  const id = process.env.RAZORPAY_KEY_ID;
+  const secret = process.env.RAZORPAY_KEY_SECRET;
+  if (!id || !secret) return null;
+  return 'Basic ' + Buffer.from(id + ':' + secret).toString('base64');
+}
+
+export async function razorpay(path, options = {}) {
+  const auth = razorpayAuth();
+  if (!auth) throw new Error('Razorpay keys not configured');
+  const res = await fetch('https://api.razorpay.com/v1' + path, {
+    method: options.method || 'GET',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: options.body ? JSON.stringify(options.body) : undefined
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = (data.error && data.error.description) || ('Razorpay error ' + res.status);
+    throw new Error(msg);
+  }
+  return data;
+}
+
+export function hmacHex(secret, text) {
+  return crypto.createHmac('sha256', secret).update(text).digest('hex');
+}
+
+export function safeEqual(a, b) {
+  const ba = Buffer.from(String(a || ''));
+  const bb = Buffer.from(String(b || ''));
+  return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
+}
+
+export async function appsScript(payload) {
+  const res = await fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({ ...payload, sharedSecret: process.env.APPS_SCRIPT_SHARED_SECRET || '' }),
+    redirect: 'follow'
+  });
+  const text = await res.text();
+  try { return JSON.parse(text); } catch (e) { return { success: false, error: 'Apps Script returned non-JSON' }; }
+}
+
+// Idempotent fulfilment, shared by verify and webhook. Apps Script finds the
+// pending row by Order ID, creates the Cal.com booking for sessions (only
+// after verified payment), and flips Status to Paid. A second call for the
+// same order returns alreadyPaid without creating a second booking.
+export async function fulfil(orderId, paymentId) {
+  const result = await appsScript({ action: 'fulfilPaid', orderId, paymentId });
+  if (result && result.slotLost) {
+    // Paid but the slot was taken during checkout. Refund in full and mark
+    // the row, per plan section 7.
+    try {
+      await razorpay('/payments/' + encodeURIComponent(paymentId) + '/refund', {
+        method: 'POST', body: { speed: 'normal' }
+      });
+      await appsScript({ action: 'markStatus', orderId, paymentId, status: 'Paid, slot lost, refunded' });
+      return { success: false, slotLost: true, refunded: true };
+    } catch (e) {
+      await appsScript({ action: 'markStatus', orderId, paymentId, status: 'Paid, slot lost, refund failed' }).catch(() => {});
+      return { success: false, slotLost: true, refunded: false, error: e.message };
+    }
+  }
+  return result;
+}
+
+export function json(res, status, body) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.status(status).json(body);
+}

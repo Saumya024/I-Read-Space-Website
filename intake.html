@@ -280,6 +280,7 @@
 
   <script src="/js/recaptcha.js?v=7"></script>
   <script src="js/booking-shared.js?v=27"></script>
+  <script src="js/razorpay-checkout.js?v=1"></script>
   <script>
     let hasAttemptedIntakeSubmit = false;
     let bookingState = null;
@@ -974,6 +975,46 @@
         bookingRecaptchaToken = await window.IRSRecaptcha.getToken('booking');
       } catch (recaptchaError) {
         console.error('Booking reCAPTCHA token failed (continuing without it):', recaptchaError);
+      }
+
+      // India-first automated checkout: pay on site, then the Cal.com
+      // booking is created server-side after verified payment. Non-India
+      // visitors fall through to the existing WhatsApp payment flow below.
+      if (regionResolved === 'in' && !isPackage && window.IRSRazorpay) {
+        try {
+          const payResult = await window.IRSRazorpay.pay({
+            kind: 'session',
+            name: name, email: email, phone: phone,
+            website: formData.get('website') || '',
+            dob: dob, tob: tob || '', pob: pob || '', area: area || '',
+            unclear: unclear || '', sessionType: sessionType,
+            duration: duration, investment: investment,
+            slotStart: bookingState.slotStart,
+            slotLabel: bookingState.slotLabel || window.IRSBooking.formatSlotLabel(bookingState.slotStart, bookingState.timeZone),
+            timeZone: bookingState.timeZone || 'Asia/Kolkata',
+            region: regionResolved
+          }, { name: name, email: email, contact: phone });
+          if (!payResult.fallback) {
+            clearBookingIdempotencyKey();
+            if (overlayTimer) clearTimeout(overlayTimer);
+            const slotText = bookingState.slotLabel || window.IRSBooking.formatSlotLabel(bookingState.slotStart, bookingState.timeZone);
+            window.location.replace(payResult.slotLost
+              ? 'booking-confirmed.html?kind=slotlost'
+              : 'booking-confirmed.html?kind=session&slot=' + encodeURIComponent(slotText));
+            return;
+          }
+        } catch (payError) {
+          bookingSubmitInFlight = false;
+          if (overlayTimer) clearTimeout(overlayTimer);
+          if (overlay) { overlay.style.display = 'none'; document.body.style.overflow = ''; }
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.removeAttribute('aria-disabled');
+            submitBtn.textContent = originalBtnText;
+          }
+          alert(payError.message || 'Payment was not completed. Please try again.');
+          return;
+        }
       }
 
       let bookingResult;

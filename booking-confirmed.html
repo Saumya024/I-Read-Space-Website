@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Confirmed | I Read Space</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="assets/images/Radicle (4).png">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=221223p">
+<style>
+.confirmed-wrap{max-width:720px;margin:0 auto;padding:72px 24px 96px;text-align:center}
+.confirmed-wrap h1{font-family:'Fraunces',serif;color:#431039;font-size:40px;line-height:1.2;margin:0 0 24px}
+.confirmed-wrap p{font-family:'Instrument Sans',sans-serif;color:#431039;font-size:17px;line-height:1.7;margin:0 auto 16px;max-width:560px}
+.confirmed-detail{font-weight:600}
+.confirmed-cta{display:inline-block;margin:32px auto 0;padding:16px 40px;border-radius:999px;background:#40c0c5;color:#431039;font-family:'Instrument Sans',sans-serif;font-size:18px;font-weight:700;text-decoration:none;line-height:1.2}
+.confirmed-note{font-size:14px !important;margin-top:32px !important}
+.confirmed-note a{color:#ba9751}
+@media(max-width:768px){.confirmed-wrap{padding:60px 20px 72px}.confirmed-wrap h1{font-size:32px}.confirmed-cta{display:block;max-width:360px}}
+</style>
+</head>
+<body>
+<header class="header">
+<div class="logo"><a href="index.html"><span class="logo-text"><span style="color:#F8F6F2">I</span> <span style="color:#40c0c5">Read</span> <span style="color:#F8F6F2">Space</span></span></a></div>
+<div class="header-mobile-actions"><button class="hamburger" id="hamburger" aria-label="Toggle menu"><span></span><span></span><span></span></button></div>
+<nav class="nav" id="nav">
+<a href="index.html#pricing">Clarity Sessions</a> <a href="mentorship.html">Mentorship</a>
+<a href="about.html">About</a>
+<a href="index.html#pricing" class="header-cta">Book a Session →</a>
+</nav>
+</header>
+<section class="confirmed-wrap" id="main-content">
+<div id="confirmed-session" hidden>
+<h1>Your session is confirmed.</h1>
+<p class="confirmed-detail" id="confirmed-slot"></p>
+<p>Payment received. A calendar invite is on its way to your email.</p>
+<p>Need to change anything? Message on WhatsApp.</p>
+<a class="confirmed-cta" href="https://wa.me/919217679635" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
+<p class="confirmed-note">Sessions can be rescheduled once with 24 hours notice. Read the <a href="reschedule.html">Rescheduling Policy</a> and <a href="refund.html">Refund Policy</a>.</p>
+</div>
+<div id="confirmed-mentorship" hidden>
+<h1>You are in.</h1>
+<p>Saumyaa will message you on WhatsApp to schedule your first session.</p>
+<p>Your application and payment are complete. Questions in the meantime? Message on WhatsApp.</p>
+<a class="confirmed-cta" href="https://wa.me/919217679635" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
+<p class="confirmed-note">Read the <a href="refund.html">Refund Policy</a>.</p>
+</div>
+<div id="confirmed-slotlost" hidden>
+<h1>That slot was just taken.</h1>
+<p>Your payment is being refunded in full. Please pick another time, or message on WhatsApp and Saumyaa will help you find one.</p>
+<a class="confirmed-cta" href="https://wa.me/919217679635" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
+</div>
+</section>
+<footer class="footer">
+<div class="footer-content">
+<div class="footer-logo"><a href="index.html"><span class="logo-text"><span style="color:#F8F6F2">I</span> <span style="color:#40c0c5">Read</span> <span style="color:#F8F6F2">Space</span></span></a></div>
+<nav class="footer-nav-policies">
+<a href="privacy.html">Privacy Policy</a>
+<a href="refund.html">Refund Policy</a>
+<a href="reschedule.html">Rescheduling Policy</a>
+<a href="terms.html">Terms &amp; Conditions</a>
+</nav>
+<div class="footer-legal"><p>&copy; 2026 I Read Space. All rights reserved.</p>
+<p class="footer-initiative"><b><i>An initiative by Akshaana</i></b></p></div>
+</div>
+</footer>
+<a class="wa-pill" href="https://wa.me/919217679635" target="_blank" rel="noopener noreferrer"><img src="assets/images/icons8-whatsapp-logo-100.png" alt="" style="width:20px;height:20px;vertical-align:-4px;margin-right:8px">Chat on WhatsApp</a>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search);
+  var kind=q.get('kind')||'session';
+  var id=kind==='mentorship'?'confirmed-mentorship':(kind==='slotlost'?'confirmed-slotlost':'confirmed-session');
+  document.getElementById(id).hidden=false;
+  var slot=q.get('slot');
+  if(slot){document.getElementById('confirmed-slot').textContent=slot;}
+})();
+</script>
+<script src="js/mobile-menu.js?v=39"></script>
+</body>
+</html>
