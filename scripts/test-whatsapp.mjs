@@ -15,7 +15,7 @@ assert(COPY.charges.startsWith('You can explore all our session formats, mentors
 assert(!/regional|international bookings|30 minutes|60 minutes|90 minutes/i.test(COPY.charges));
 assert(!/₹|Rs\.?\s?\d|\$\d/.test(COPY.charges));
 assert(!/india or outside/i.test(COPY.charges));
-assert.strictEqual(COPY.welcome, 'Hello, and welcome to I Read Space. Saumyaa may be in a session right now, so a personal reply can take a little time. Meanwhile, you can book a session or view prices and services here.');
+assert.strictEqual(COPY.welcome, 'Hello, and welcome to I Read Space!\n\nSaumyaa may be in a session at the moment, so a personal response might take a little time. For a quicker way to get started, you can book a session or explore our prices and services below.');
 const chargesReply = replyForIntent('919876543210', 'charges');
 assert.deepStrictEqual(
   chargesReply.interactive.action.buttons.map((b) => [b.reply.id, b.reply.title]),
