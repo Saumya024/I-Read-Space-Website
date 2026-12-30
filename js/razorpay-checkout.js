@@ -21,15 +21,35 @@
   // payload: create-order body. prefill: { name, email, contact }.
   // Resolves { fallback:true } or { success:true, ... }; rejects with a
   // plain message on failure or dismissed checkout (retry reuses the page).
-  function pay(payload, prefill) {
-    return fetch('/api/razorpay/create-order', {
+  function fetchJson(url, body, timeoutMs) {
+    var ctrl = ('AbortController' in global) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 25000) : null;
+    return fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      body: JSON.stringify(body),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (r) {
+      if (timer) clearTimeout(timer);
+      return r.text().then(function (t) {
+        var d = null;
+        try { d = JSON.parse(t); } catch (e) { /* non-JSON: auth wall or proxy error */ }
+        return { ok: r.ok, status: r.status, d: d };
+      });
+    }).catch(function (err) {
+      if (timer) clearTimeout(timer);
+      if (err && err.name === 'AbortError') {
+        throw new Error('Payment is taking too long to start. Please try again or message on WhatsApp.');
+      }
+      throw new Error('Payment could not be started. Please check your connection and try again, or message on WhatsApp.');
+    });
+  }
+
+  function pay(payload, prefill) {
+    return fetchJson('/api/razorpay/create-order', payload, 25000)
     .then(function (out) {
       if (out.d && out.d.fallback === 'whatsapp') return { fallback: true };
-      if (!out.ok || !out.d.orderId) throw new Error((out.d && out.d.error) || 'Payment could not be started. Please try again.');
+      if (!out.ok || !out.d || !out.d.orderId) throw new Error((out.d && out.d.error) || 'Payment could not be started (error ' + out.status + '). Please try again or message on WhatsApp.');
       var order = out.d;
       return loadCheckout().then(function () {
         return new Promise(function (resolve, reject) {
@@ -44,15 +64,11 @@
             theme: { color: '#431039' },
             modal: { ondismiss: function () { reject(new Error('Payment was not completed. Your slot is not booked yet. You can try again when ready.')); } },
             handler: function (response) {
-              fetch('/api/razorpay/verify', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
+              fetchJson('/api/razorpay/verify', {
                   orderId: response.razorpay_order_id,
                   paymentId: response.razorpay_payment_id,
                   signature: response.razorpay_signature
-                })
-              }).then(function (r) { return r.json(); })
+              }, 30000).then(function (out) { return out.d || {}; })
                 .then(function (d) {
                   if (d && d.slotLost) { resolve({ slotLost: true, refunded: d.refunded }); return; }
                   if (d && d.success) { resolve(d); return; }

@@ -260,6 +260,7 @@
         </div>
   
         <!-- CTA Button -->
+        <p id="intake-submit-status" role="alert" aria-live="assertive" style="display:none;color:#b00020;font-weight:600;text-align:center;margin:0 0 12px;"></p>
         <div class="intake-cta-wrapper">
           <button class="cta" type="button" id="book-slot-btn">
             Confirm &amp; Pay
@@ -278,9 +279,9 @@
     </div>
   </div>
 
-  <script src="/js/recaptcha.js?v=7"></script>
+  <script src="/js/recaptcha.js?v=8"></script>
   <script src="js/booking-shared.js?v=27"></script>
-  <script src="js/razorpay-checkout.js?v=1"></script>
+  <script src="js/razorpay-checkout.js?v=2"></script>
   <script>
     let hasAttemptedIntakeSubmit = false;
     let bookingState = null;
@@ -859,7 +860,16 @@
     // Complete booking after intake form submission
     document.getElementById('book-slot-btn').addEventListener('click', async function(e) {
       e.preventDefault();
-      if (!hasSelectedSlot || !bookingState) return;
+      var statusEl = document.getElementById('intake-submit-status');
+      function showSubmitStatus(msg) {
+        if (statusEl) { statusEl.textContent = msg; statusEl.style.display = 'block'; statusEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        alert(msg);
+      }
+      if (statusEl) { statusEl.textContent = ''; statusEl.style.display = 'none'; }
+      if (!hasSelectedSlot || !bookingState) {
+        showSubmitStatus('Please choose a time slot first, then complete this form.');
+        return;
+      }
       if (bookingSubmitInFlight) return;
       hasAttemptedIntakeSubmit = true;
       
@@ -877,6 +887,16 @@
       const form = document.getElementById('intake-form');
       syncAllBirthDetailsFields(form);
       if (!validateRequiredFieldsAndFocus(form)) {
+        var missing = [];
+        form.querySelectorAll('.required-empty').forEach(function(el) {
+          var field = el.closest('.field');
+          var label = field ? field.querySelector('label, .field-label') : null;
+          var text = label ? label.textContent.replace(/\s*\*\s*$/, '').trim() : '';
+          if (text && missing.indexOf(text) === -1) missing.push(text);
+        });
+        showSubmitStatus(missing.length
+          ? 'Please complete: ' + missing.join('; ') + '.'
+          : 'Please complete the highlighted fields, then press Confirm & Pay again.');
         return;
       }
       
@@ -980,7 +1000,17 @@
       // India-first automated checkout: pay on site, then the Cal.com
       // booking is created server-side after verified payment. Non-India
       // visitors fall through to the existing WhatsApp payment flow below.
-      if (regionResolved === 'in' && !isPackage && window.IRSRazorpay) {
+      if (regionResolved === 'in' && !isPackage) {
+        if (!window.IRSRazorpay) {
+          bookingSubmitInFlight = false;
+          if (overlayTimer) clearTimeout(overlayTimer);
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.removeAttribute('aria-disabled'); submitBtn.textContent = originalBtnText; }
+          showSubmitStatus('Secure payment could not load. Please refresh the page and try again, or message on WhatsApp.');
+          return;
+        }
+        if (overlayTimer) clearTimeout(overlayTimer);
+        if (overlay) { overlay.style.display = 'none'; document.body.style.overflow = ''; }
+        if (submitBtn) submitBtn.textContent = 'Opening Secure Payment';
         try {
           const payResult = await window.IRSRazorpay.pay({
             kind: 'session',
@@ -1012,7 +1042,7 @@
             submitBtn.removeAttribute('aria-disabled');
             submitBtn.textContent = originalBtnText;
           }
-          alert(payError.message || 'Payment was not completed. Please try again.');
+          showSubmitStatus(payError.message || 'Payment was not completed. Please try again.');
           return;
         }
       }
