@@ -42,7 +42,7 @@ assert.strictEqual(res.body.checkout.orderId,'order_e2e');assert.strictEqual(res
 let orderCalls=razorpayCalls.filter(c=>c.url.endsWith('/orders'));
 assert.strictEqual(orderCalls.length,1);assert.strictEqual(orderCalls[0].body.amount,240000);assert(!('reference_id' in orderCalls[0].body));
 assert.strictEqual(razorpayCalls.filter(c=>c.url.includes('/payment_links')).length,0);
-assert(appsCalls.some(c=>c.action==='pendingBooking'&&c.orderId==='order_e2e'&&c.amount===2400&&c.currency==='INR'));
+assert(appsCalls.some(c=>c.action==='pendingBooking'&&String(c.orderId).startsWith('irs_')&&c.amount===2400&&c.currency==='INR'));assert(orderCalls[0].body.receipt.startsWith('irs_'));
 pass('geo India session Checkout order + pending row, no Payment Link');
 res=mockRes();await paySession({method:'POST',headers:{'x-vercel-ip-country':'IN'},body:{token}},res);
 assert.strictEqual(res.body.checkout.orderId,'order_e2e');
@@ -74,13 +74,13 @@ const payment=fs.readFileSync(new URL('../payment.html',import.meta.url),'utf8')
 assert(payment.includes("location.replace('/api/payment'+location.search)"));assert(!payment.includes('Loading your session'));pass('old payment.html is blank redirect shim, no loading page');
 // GET /api/payment: India blank brand page auto-opens Checkout sheet
 res=mockRes();await paymentApi({method:'GET',headers:{'x-vercel-ip-country':'IN'},query:{t:token}},res);
-assert.strictEqual(res.statusCode,200);assert(res.body.includes('background:#431039'));assert(res.body.includes('checkout.razorpay.com/v1/checkout.js'));assert(res.body.includes('new Razorpay'));assert(res.body.includes('rel="preconnect"'));assert(res.body.includes('rel="preload"'));assert(res.body.includes('transition:none'));assert(res.body.includes('position:fixed'));assert(!res.body.includes('order_e2e'));assert(!res.body.includes('Loading'));assert(!res.body.includes('rzp.io'));assert(!res.body.includes('reference_id'));assert(!res.body.includes('Payment Request'));pass('GET India blank brand page auto-opens Checkout, fallback delayed');
+assert.strictEqual(res.statusCode,200);assert(res.body.includes('background:#431039'));assert(res.body.includes('checkout.razorpay.com/v1/checkout.js'));assert(res.body.includes('new Razorpay'));assert(res.body.includes('rel="preconnect"'));assert(res.body.includes('rel="preload"'));assert(res.body.includes('transition:none'));assert(res.body.includes('position:fixed'));assert(!res.body.includes('order_e2e'));assert(!res.body.includes('Loading'));assert(!res.body.includes('rzp.io'));assert(!res.body.includes('reference_id'));assert(!res.body.includes('Payment Request'));assert(res.body.includes('I Read Space'));assert(res.body.includes('₹2,400'));assert(res.body.includes('60 minutes'));assert(!res.body.includes('Open Secure Payment</button><script>const btn=document.getElementById("pay");let cfg=null,opened'));pass('GET India instant branded summary card, Checkout opens over it');
 // GET non-India: minimal instrument choice only
 res=mockRes();await paymentApi({method:'GET',headers:{'x-vercel-ip-country':'GB'},query:{t:token}},res);
 assert.strictEqual(res.statusCode,200);assert(res.body.includes('Pay in INR'));assert(res.body.includes('International Card'));assert(res.body.includes('GBP 40'));assert(!res.body.includes('Loading'));pass('GET UK minimal instrument choice');
 // GET non-India Pay in INR: same blank Checkout page, INR equivalent
 res=mockRes();await paymentApi({method:'GET',headers:{'x-vercel-ip-country':'GB'},query:{t:token,instrument:'inr_equivalent'}},res);
-assert.strictEqual(res.statusCode,200);assert(res.body.includes('new Razorpay'));assert(res.body.includes('inr_equivalent'));assert(!res.body.includes('493000'));assert(!res.body.includes('Loading'));assert(!res.body.includes('rzp.io'));pass('GET UK Pay in INR blank page auto-opens Checkout');
+assert.strictEqual(res.statusCode,200);assert(res.body.includes('new Razorpay'));assert(res.body.includes('inr_equivalent'));assert(!res.body.includes('493000'));assert(!res.body.includes('Loading'));assert(!res.body.includes('rzp.io'));assert(res.body.includes('GBP 40'));pass('GET UK Pay in INR branded card auto-opens Checkout');
 // GET expired/invalid: simple expired + WhatsApp
 res=mockRes();await paymentApi({method:'GET',headers:{'x-vercel-ip-country':'IN'},query:{t:'bad.token'}},res);
 assert.strictEqual(res.statusCode,410);assert(res.body.includes('This payment link has expired'));assert(res.body.includes('https://wa.me/919217679635'));pass('GET expired simple page + WhatsApp');

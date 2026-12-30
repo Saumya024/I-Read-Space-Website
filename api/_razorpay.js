@@ -102,7 +102,19 @@ export async function appsScript(payload) {
 // after verified payment), and flips Status to Paid. A second call for the
 // same order returns alreadyPaid without creating a second booking.
 export async function fulfil(orderId, paymentId) {
-  const result = await appsScript({ action: 'fulfilPaid', orderId, paymentId });
+  let result = await appsScript({ action: 'fulfilPaid', orderId, paymentId });
+  if (result && !result.success && /not found/i.test(result.error || '')) {
+    // Geo checkout pending rows are keyed by order receipt so the sheet
+    // write can run parallel with order creation. Reconcile via Razorpay.
+    try {
+      const order = await razorpay('/orders/' + encodeURIComponent(orderId));
+      const receipt = order && (order.receipt || (order.notes && order.notes.irs_receipt));
+      if (receipt && receipt !== orderId) {
+        const retry = await appsScript({ action: 'fulfilPaid', orderId: receipt, paymentId });
+        if (retry && (retry.success || retry.slotLost)) { retry.receipt = receipt; result = retry; }
+      }
+    } catch (e) {}
+  }
   if (result && !result.success) {
     // Sanitised Cal.com detail from Apps Script (status + message, no PII).
     console.error('fulfilPaid failed', JSON.stringify({
@@ -118,7 +130,7 @@ export async function fulfil(orderId, paymentId) {
       await razorpay('/payments/' + encodeURIComponent(paymentId) + '/refund', {
         method: 'POST', body: { speed: 'normal' }
       });
-      await appsScript({ action: 'markStatus', orderId, paymentId, status: 'Paid, slot lost, refunded' });
+      await appsScript({ action: 'markStatus', orderId, paymentId, status: 'Paid, slot lost, refunded' }).catch(()=>{}); if (result.receipt) await appsScript({ action: 'markStatus', orderId: result.receipt, paymentId, status: 'Paid, slot lost, refunded' }).catch(()=>{});
       return { success: false, slotLost: true, refunded: true };
     } catch (e) {
       await appsScript({ action: 'markStatus', orderId, paymentId, status: 'Paid, slot lost, refund failed' }).catch(() => {});
@@ -139,7 +151,17 @@ export function json(res, status, body) {
 // null when Cal.com cannot be reached (caller decides; sheet holds still
 // apply and slotLost+refund remains the last resort).
 const CAL_SLUGS = { 30: '30min', 60: '60min', 90: '90min' };
+const calCache = new Map();
 export async function calSlotAvailable(duration, slotStart) {
+  const cacheKey = duration + '|' + slotStart;
+  const hit = calCache.get(cacheKey);
+  if (hit && hit.expires > Date.now()) return hit.promise;
+  const promise = calSlotAvailableUncached(duration, slotStart);
+  calCache.set(cacheKey, { expires: Date.now() + 60000, promise });
+  promise.catch(() => calCache.delete(cacheKey));
+  return promise;
+}
+async function calSlotAvailableUncached(duration, slotStart) {
   const target = new Date(slotStart).getTime();
   if (!target || !CAL_SLUGS[duration]) return null;
   const day = 86400000;

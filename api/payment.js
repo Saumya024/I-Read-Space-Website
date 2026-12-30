@@ -9,7 +9,7 @@ import { lookupReturning, mergeReturning, bookingEmail } from './_returning.js';
 // payment page request's geo header decides the regional price.
 //
 // The WhatsApp Complete Payment CTA points straight at GET /api/payment?t=…
-// India geo gets a minimal blank brand-colour page that immediately opens
+// India geo gets an instant static branded summary card while Checkout opens
 // Razorpay Checkout (the bottom sheet) for a server-created order. There is
 // no visible loading/intermediate page and no Payment Link request page.
 // Non-India gets only the instrument choice; Pay in INR opens the same
@@ -83,29 +83,30 @@ async function createCheckout(booking, country, price, instrument) {
       err.status = 409; throw err;
     }
 
-    // Create the Checkout order, then write the pending sheet row keyed by
-    // its id. The webhook fulfils that row on payment.captured/order.paid.
+    // Create Checkout order and pending sheet row in parallel. Pending row
+    // is keyed by the order receipt (known before Razorpay responds);
+    // fulfil() reconciles order id -> receipt, so Apps Script latency no
+    // longer stacks after Razorpay latency on the checkout-opening path.
     const receipt = 'irs_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    let order;
+    let order, pending;
     try {
-      order = await razorpay('/orders', {
-        method: 'POST',
-        body: {
+      [order, pending] = await Promise.all([
+        razorpay('/orders', { method: 'POST', body: {
           amount: amountRupees * 100, currency: 'INR', receipt,
-          notes: { kind: 'session', channel, duration: String(full.duration), format: full.sessionType || 'audio', slot: String(full.slotStart) }
-        }
-      });
+          notes: { kind: 'session', channel, duration: String(full.duration), format: full.sessionType || 'audio', slot: String(full.slotStart), irs_receipt: receipt }
+        }}),
+        appsScript({
+          action: 'pendingBooking', orderId: receipt,
+          amount: amountRupees, currency: 'INR',
+          geoAmount: price.amount, geoCurrency: price.currency, geoCountry: country,
+          data: { ...full, investment: price.currency + ' ' + price.amount + (country === 'IN' ? '' : ' (INR ' + amountRupees + ')') }
+        }).catch(() => null)
+      ]);
     } catch (e) {
       console.error('checkout order failure:', e.message);
       const err = new Error('Payment could not be started. Please try again or message on WhatsApp.');
       err.status = 502; throw err;
     }
-    const pending = await appsScript({
-      action: 'pendingBooking', orderId: order.id,
-      amount: amountRupees, currency: 'INR',
-      geoAmount: price.amount, geoCurrency: price.currency, geoCountry: country,
-      data: { ...full, investment: price.currency + ' ' + price.amount + (country === 'IN' ? '' : ' (INR ' + amountRupees + ')') }
-    }).catch(() => null);
     if (!pending || !pending.success) {
       const err = new Error('Your details could not be saved. Please try again or message on WhatsApp.');
       err.status = 502; throw err;
@@ -237,25 +238,28 @@ function page(inner) {
 function expiredPage(res) {
   return html(res, 410, page('<p>This payment link has expired. Please message on WhatsApp to book again.</p><a class="b" href="https://wa.me/919217679635">Chat on WhatsApp</a>'));
 }
-function checkoutPage(res, token, instrument) {
-  // Immediate fixed blank brand page: Checkout script preloads in parallel
-  // while the order is created server-side. Nothing on this page moves,
-  // slides or transitions; fallback button is fixed and hidden initially.
+function checkoutPage(res, token, instrument, booking, price) {
+  // Instant static branded summary card, rendered in the GET response with
+  // no fetch needed. No button, no loading text, no movement. Checkout
+  // script preloads while the order is created; the sheet opens over the
+  // card. Fallback button appears only on dismiss/failure.
   const t = JSON.stringify(token).replace(/</g, '\\u003c');
-  const inst = JSON.stringify(instrument || '');
+  const when = new Date(booking.slotStart).toLocaleString('en-IN', { timeZone: booking.timeZone || 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+  const amount = price.currency === 'INR' ? '₹' + price.amount.toLocaleString('en-IN') : price.currency + ' ' + price.amount.toLocaleString('en-IN');
+  const summary = booking.duration + ' minutes · ' + (booking.sessionType === 'video' ? 'Video' : 'Audio') + ' · ' + when;
   return html(res, 200, '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Complete Payment | I Read Space</title><meta name="robots" content="noindex,nofollow">' +
     '<link rel="preconnect" href="https://checkout.razorpay.com" crossorigin><link rel="dns-prefetch" href="https://checkout.razorpay.com">' +
     '<link rel="preload" as="script" href="https://checkout.razorpay.com/v1/checkout.js">' +
-    '<style>*{transition:none!important;animation:none!important}html,body{margin:0;height:100dvh;overflow:hidden;background:#431039;font-family:system-ui,sans-serif}button{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);border:0;border-radius:999px;background:#40c0c5;color:#431039;font-size:17px;font-weight:700;padding:16px 32px;cursor:pointer}</style></head>' +
-    '<body><button id="pay" type="button">Open Secure Payment</button>' +
+    '<style>*{transition:none!important;animation:none!important;box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;background:#431039;font-family:system-ui,sans-serif;color:#431039}main{height:100%;display:flex;align-items:flex-start;justify-content:center;padding:48px 20px}.card{background:#f8f6f2;border:1px solid #ba9751;border-radius:24px;padding:32px 28px;text-align:center;max-width:420px;width:100%}h1{margin:0 0 8px;font-size:26px;font-weight:700}.sub{margin:0 0 18px;color:#7a4a6d}.amt{margin:0;font-size:34px;font-weight:800}button{display:none;position:fixed;left:50%;top:62%;transform:translateX(-50%);border:0;border-radius:999px;background:#40c0c5;color:#431039;font-size:17px;font-weight:700;padding:16px 32px;cursor:pointer}</style></head>' +
+    '<body><main><section class="card"><h1>I Read Space</h1><p class="sub">Clarity Session · ' + esc(summary) + '</p><p class="amt">' + esc(amount) + '</p></section></main>' +
+    '<button id="pay" type="button">Open Secure Payment</button>' +
     '<script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>' +
-    'const btn=document.getElementById("pay");let cfg=null,opened=false;' +
+    'const btn=document.getElementById("pay");let cfg=null;' +
     'function show(){btn.style.display="block"}' +
-    'function open(){if(!cfg||!window.Razorpay){show();return}const c=cfg;opened=true;btn.style.display="none";const rzp=new Razorpay({key:c.key,order_id:c.orderId,amount:c.amount,currency:c.currency,name:c.name,description:c.description,prefill:c.prefill,theme:{color:"#431039"},config:{display:{sequence:["upi","card","wallet"],preferences:{show_default_blocks:false},hide:[{method:"netbanking"},{method:"emi"},{method:"cardless_emi"},{method:"paylater"}]}},modal:{ondismiss:show},handler:function(r){fetch("/api/razorpay/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId:r.razorpay_order_id,paymentId:r.razorpay_payment_id,signature:r.razorpay_signature})}).catch(function(){}).finally(function(){location.replace(c.callback)})}});rzp.on("payment.failed",function(){});rzp.open()}' +
+    'function open(){if(!cfg||!window.Razorpay){show();return}const c=cfg;btn.style.display="none";const rzp=new Razorpay({key:c.key,order_id:c.orderId,amount:c.amount,currency:c.currency,name:c.name,description:c.description,prefill:c.prefill,theme:{color:"#431039"},config:{display:{sequence:["upi","card","wallet"],preferences:{show_default_blocks:false},hide:[{method:"netbanking"},{method:"emi"},{method:"cardless_emi"},{method:"paylater"}]}},modal:{ondismiss:show},handler:function(r){fetch("/api/razorpay/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId:r.razorpay_order_id,paymentId:r.razorpay_payment_id,signature:r.razorpay_signature})}).catch(function(){}).finally(function(){location.replace(c.callback)})}});rzp.on("payment.failed",function(){});rzp.open()}' +
     'btn.addEventListener("click",open);' +
     'fetch("/api/payment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:' + (instrument === 'inr_equivalent' ? '"link",instrument:"inr_equivalent"' : '"session"') + ',token:' + t + '})})' +
     '.then(function(r){return r.json()}).then(function(d){cfg=d.checkout;if(cfg)open();else show()}).catch(show);' +
-    
     '</script></body></html>');
 }
 
@@ -270,10 +274,10 @@ async function go(req, res) {
   const price = sessionGeoPrice(country, booking.duration, booking.sessionType);
   try {
     if (country === 'IN' && price) {
-      return checkoutPage(res, token, 'inr');
+      return checkoutPage(res, token, 'inr', booking, price);
     }
     if (price && q.instrument === 'inr_equivalent') {
-      return checkoutPage(res, token, 'inr_equivalent');
+      return checkoutPage(res, token, 'inr_equivalent', booking, price);
     }
     if (q.instrument === 'international_card') {
       // Reuse manual flow, then a simple confirmation page.
