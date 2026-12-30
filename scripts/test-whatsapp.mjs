@@ -39,7 +39,7 @@ assert.strictEqual(COPY.welcome, 'Hello! Welcome to I Read Space. How may we hel
 const chargesReply = replyForIntent('919876543210', 'charges');
 assert.deepStrictEqual(
   chargesReply.interactive.action.buttons.map((b) => [b.reply.id, b.reply.title]),
-  [['intent:book', 'Book a Session'], ['intent:faqs', 'FAQs']]
+  [['intent:book', 'Book a Session'], ['intent:chat', 'Chat with Saumyaa']]
 );
 
 // 3. Webhook HMAC verification
@@ -69,7 +69,7 @@ assert(msgs[2].listId.startsWith('slot:'));
 // details, pay choice, payment link, hold recheck, state cleared.
 function fakeDeps() {
   const sent = []; const alerts = []; let state = null;
-  return {
+  const depsRef = {
     sent, alerts,
     get state() { return state; },
     send: async (p) => { sent.push(p); return {}; },
@@ -77,17 +77,15 @@ function fakeDeps() {
     setState: async (id, s) => { state = JSON.parse(JSON.stringify(s)); },
     handoffAlert: async (info) => { alerts.push(info); },
     clientLookup: async () => null,
+    returningLookup: async () => ({ status: 'not_found', client: null }),
+    lastBooking: null,
     fetchSlots: async () => ['2027-01-27T15:00:00.000Z', '2027-01-27T16:00:00.000Z'],
     heldSlots: async () => ['2027-01-27T16:00:00.000Z'],
     slotAvailable: async () => true,
     slotHold: async () => false,
-    createOrderAndLink: async (b) => {
-      assert.strictEqual(b.duration, 60);
-      assert.strictEqual(b.sessionType, 'audio');
-      assert.strictEqual(b.slotStart, '2027-01-27T15:00:00.000Z');
-      return { orderId: 'order_test', paymentUrl: 'https://rzp.io/rzp/test' };
-    }
+    createOrderAndLink: async (b) => { depsRef.lastBooking = b; return { orderId: 'order_test', paymentUrl: 'https://rzp.io/rzp/test' }; }
   };
+  return depsRef;
 }
 const deps = fakeDeps();
 const from = '919876543210';
@@ -96,19 +94,20 @@ const say = (text, extra = {}) => handleMessage({ from, id: 'm' + (++n), name: '
 
 await say('hi saumyaa');
 assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.welcome);
-assert.deepStrictEqual(deps.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title), ['Book a Session', 'Prices & Services', 'FAQs']);
+assert.strictEqual(deps.sent.at(-1).interactive.type, 'button');
+assert.deepStrictEqual(deps.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title),
+  ['Book a Session', 'View Prices/Services', 'Chat with Saumyaa']);
 await say('', { buttonId: 'intent:book' });
 assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.bookChoice);
 assert.deepStrictEqual(deps.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title), ['Website (Fastest)', 'Book Here in Chat']);
 await say('', { buttonId: 'book:website' });
 assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.bookWebsite);
-await say('', { buttonId: 'intent:faqs' });
-assert.strictEqual(deps.sent.at(-1).interactive.action.sections[0].rows.length, 5);
-await say('', { listId: 'faq:birth_time' });
-assert(deps.sent.at(-1).interactive.body.text.includes('Ready to book?'));
+await say('faq');
+assert.deepStrictEqual(deps.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title),
+  ['Book a Session', 'View Prices/Services', 'Chat with Saumyaa'], 'typed FAQ routes to main menu, no FAQ flow');
 await say('charges');
 assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.charges);
-await say('', { buttonId: 'book:chat' });
+await say('', { listId: 'intent:chat' });
 assert.strictEqual(deps.sent.at(-1).text.body, COPY.bookChat);
 assert.strictEqual(deps.state.handedOff, true);
 const stoppedAt = deps.sent.length;
@@ -121,6 +120,8 @@ const de = fakeDeps();
 de.clientLookup = async () => ({ tags: ['existing_client'], name: 'Old Client', dob: '1 Jan 1990', tob: '9 am', pob: 'Pune, India' });
 await handleMessage({ from, id: 'e1', name: 'Old', text: 'hello' }, de);
 assert.strictEqual(de.sent.at(-1).interactive.body.text, COPY.welcomeBack);
+assert.deepStrictEqual(de.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title),
+  ['Book a Session', 'View Prices/Services', 'Chat with Saumyaa']);
 assert(de.state.tags.includes('existing_client'));
 
 // Personal question and Saumyaa echo both hand over
@@ -164,5 +165,140 @@ for (const f of ['api/_whatsapp.js', 'api/whatsapp/webhook.js', 'scripts/test-wh
   assert(!/EAA[A-Za-z0-9]{20,}/.test(text), f + ' contains a Meta token shape');
   assert(!text.includes('\u2014'), f + ' contains an em dash');
 }
+
+
+// 11. Native chat booking fallback: full new-client path. Held slot excluded,
+// details one by one, summary, Pay Securely CTA, no price/country anywhere.
+async function drive(d, steps) {
+  let i = 0;
+  for (const step of steps) {
+    i++;
+    const msg = typeof step === 'string' ? { text: step } : step;
+    await handleMessage({ from, id: 'bk' + Math.random().toString(36).slice(2) + i, name: 'Test', text: '', ...msg }, d);
+  }
+}
+const btn = (id) => ({ buttonId: id });
+const lst = (id) => ({ listId: id });
+const bodyOf = (d) => JSON.stringify(d.sent.at(-1));
+
+const dn = fakeDeps();
+await drive(dn, [btn('intent:book'), btn('book:chat')]);
+assert(bodyOf(dn).includes('first session with Saumyaa'));
+await drive(dn, [btn('bk:first_time'), btn('bk:duration:60'), btn('bk:format:audio')]);
+assert.strictEqual(dn.sent.at(-1).interactive.action.sections[0].rows.length, 1, 'one date with open slots');
+await drive(dn, [lst('bk:slotdate:2027-01-27')]);
+const slotRows = dn.sent.at(-1).interactive.action.sections[0].rows;
+assert.strictEqual(slotRows.length, 1, 'held slot excluded from list');
+assert(slotRows[0].title.includes('IST'));
+await drive(dn, [lst(slotRows[0].id)]);
+assert(bodyOf(dn).includes('Your full name?'));
+await drive(dn, ['New Client', 'not-an-email']);
+assert(bodyOf(dn).includes('email looks incomplete'));
+await drive(dn, ['new@example.com', '14 Aug 1992']);
+assert(bodyOf(dn).includes('exact time of birth'));
+await drive(dn, [btn('bk:tob_unknown'), 'Delhi, India']);
+assert(bodyOf(dn).includes('primary area'));
+await drive(dn, [lst('bk:area:Career'), btn('bk:add_unclear'), 'Career change timing is unclear']);
+assert(bodyOf(dn).includes('add one more chart'));
+await drive(dn, [btn('bk:add_chart'), 'Partner Name', '1 Jan 1990', btn('bk:tob_unknown'), 'Pune, India']);
+assert(bodyOf(dn).includes('Here is your session'));
+assert(bodyOf(dn).includes('Confirm and Pay'));
+assert(!/₹|\$\d|india or outside|pay in inr|other currency/i.test(JSON.stringify(dn.sent)), 'no price or country in chat booking');
+await drive(dn, [btn('bk:confirm')]);
+assert.strictEqual(dn.sent.at(-1).interactive.type, 'cta_url');
+assert.strictEqual(dn.sent.at(-1).interactive.action.parameters.display_text, 'Pay Securely');
+assert.strictEqual(dn.lastBooking.name, 'New Client');
+assert.strictEqual(dn.lastBooking.email, 'new@example.com');
+assert.strictEqual(dn.lastBooking.tob, 'Exact time not known');
+assert.strictEqual(dn.lastBooking.area, 'Career');
+assert.strictEqual(dn.lastBooking.unclear, 'Career change timing is unclear');
+assert.strictEqual(dn.lastBooking.chart2_name, 'Partner Name');
+assert.strictEqual(dn.lastBooking.clientType, 'new_client');
+assert.strictEqual(dn.lastBooking.phone, from);
+
+// Change time from summary keeps details; cancel clears booking
+const dc = fakeDeps();
+await drive(dc, [btn('book:chat'), btn('bk:first_time'), btn('bk:duration:30'), btn('bk:format:video'),
+  lst('bk:slotdate:2027-01-27'), lst('bk:slot:2027-01-27T15:00:00.000Z'),
+  'C Client', 'c@example.com', '2 Feb 1991', '9:40 am', 'Jaipur, India', lst('bk:area:Health'), btn('bk:skip')]);
+assert(bodyOf(dc).includes('Here is your session'), '30 min skips additional chart');
+await drive(dc, [btn('bk:change'), btn('bk:change_time'), lst('bk:slotdate:2027-01-27'),
+  lst('bk:slot:2027-01-27T15:00:00.000Z')]);
+assert(bodyOf(dc).includes('Here is your session'), 'change time returns to summary');
+await drive(dc, [btn('bk:cancel')]);
+assert(bodyOf(dc).includes('cancelled that booking attempt'));
+assert.deepStrictEqual(dc.state.booking, {});
+
+// Returning recognised: confirm, skip phone/name/birth, area only
+const dr = fakeDeps();
+dr.returningLookup = async () => ({ status: 'matched', client: { name: 'Old Client', email: 'old@example.com', dob: '1990-01-01', tob: '09:00', pob: 'Pune, India' } });
+await drive(dr, [btn('book:chat')]);
+assert(bodyOf(dr).includes('booked with Saumyaa before'));
+await drive(dr, [btn('bk:returning_yes'), btn('bk:duration:60'), btn('bk:format:video'),
+  lst('bk:slotdate:2027-01-27'), lst('bk:slot:2027-01-27T15:00:00.000Z')]);
+assert(bodyOf(dr).includes('primary area'), 'returning skips name/email/birth');
+assert(!JSON.stringify(dr.sent).includes('1990-01-01'), 'stored birth details never sent to chat');
+await drive(dr, [lst('bk:area:Money'), btn('bk:skip'), btn('bk:skip'), btn('bk:confirm')]);
+assert.strictEqual(dr.lastBooking.clientType, 'returning_client');
+assert.strictEqual(dr.lastBooking.email, 'old@example.com');
+assert.strictEqual(dr.lastBooking.dob, '1990-01-01');
+assert.strictEqual(dr.sent.at(-1).interactive.action.parameters.display_text, 'Pay Securely');
+
+// Returning missing email: asked once, then matched
+const dm = fakeDeps();
+dm.returningLookup = async (id, name, email) => email
+  ? { status: 'matched', client: { name: 'Old Client', email, dob: '1990-01-01', tob: '', pob: 'Pune, India' } }
+  : { status: 'email_required', client: null };
+await drive(dm, [btn('book:chat'), btn('bk:returning_yes')]);
+assert(bodyOf(dm).includes('your email'));
+await drive(dm, ['old@example.com']);
+assert(bodyOf(dm).includes('How long'));
+
+// Ambiguous phone: name check, then email check, then duration
+const da = fakeDeps();
+da.returningLookup = async (id, name, email) => {
+  if (!name) return { status: 'name_required', client: null };
+  if (!email) return { status: 'email_required', client: null };
+  return { status: 'matched', client: { name, email, dob: '1988-03-03', tob: '08:00', pob: 'Goa, India' } };
+};
+await drive(da, [btn('book:chat'), btn('bk:returning_yes')]);
+assert(bodyOf(da).includes('more than one booking'));
+await drive(da, ['Family Member']);
+assert(bodyOf(da).includes('your email'));
+await drive(da, ['fam@example.com']);
+assert(bodyOf(da).includes('How long'));
+
+// Booked before but no match: explain, choices, continue with full details
+const dnm = fakeDeps();
+await drive(dnm, [btn('book:chat'), btn('bk:booked_before')]);
+assert(bodyOf(dnm).includes('could not find a previous booking'));
+assert.deepStrictEqual(dnm.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title),
+  ['Continue Here', 'Website (Fastest)', 'Chat with Saumyaa']);
+await drive(dnm, [btn('bk:continue_full')]);
+assert(bodyOf(dnm).includes('How long'));
+
+// Slot taken at confirm: back to dates, details kept, no payment created
+const dt = fakeDeps();
+dt.slotAvailable = async () => false;
+await drive(dt, [btn('book:chat'), btn('bk:first_time'), btn('bk:duration:60'), btn('bk:format:audio'),
+  lst('bk:slotdate:2027-01-27'), lst('bk:slot:2027-01-27T15:00:00.000Z'),
+  'T Client', 't@example.com', '3 Mar 1993', '7 am', 'Surat, India', lst('bk:area:Business'),
+  btn('bk:skip'), btn('bk:skip'), btn('bk:confirm')]);
+assert(JSON.stringify(dt.sent).includes('just taken'));
+assert.strictEqual(dt.lastBooking, null);
+
+// Payment creation failure hands over and stops automation
+const df = fakeDeps();
+df.createOrderAndLink = async () => { throw new Error('Razorpay unavailable'); };
+await drive(df, [btn('book:chat'), btn('bk:first_time'), btn('bk:duration:60'), btn('bk:format:audio'),
+  lst('bk:slotdate:2027-01-27'), lst('bk:slot:2027-01-27T15:00:00.000Z'),
+  'F Client', 'f@example.com', '4 Apr 1994', '6 am', 'Indore, India', lst('bk:area:Relationships'),
+  btn('bk:skip'), btn('bk:skip'), btn('bk:confirm')]);
+assert.strictEqual(df.sent.at(-1).text.body, COPY.bookChat);
+assert.strictEqual(df.state.handedOff, true);
+assert.strictEqual(df.alerts.at(-1).reason, 'payment_failure');
+const dfCount = df.sent.length;
+await drive(df, ['hi']);
+assert.strictEqual(df.sent.length, dfCount, 'automation stays stopped after payment handover');
 
 console.log('All WhatsApp automation tests passed.');

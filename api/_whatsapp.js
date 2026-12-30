@@ -9,6 +9,8 @@
 // Pricing replies send the links page, which auto-detects regional pricing.
 import crypto from 'crypto';
 import { appsScript, razorpay, priceFor, calSlotAvailable } from './_razorpay.js';
+import { flowMsg, makeFlowToken } from './_whatsapp_flow.js';
+import { lookupReturning, validEmail } from './_returning.js';
 
 export const LINKS_URL = 'https://ireadspace.com/links.html';
 export const RETURNING_LINKS_URL = LINKS_URL + '?returning=1';
@@ -133,37 +135,23 @@ export function ctaUrlMsg(to, body, title, url) {
   return { to, type: 'interactive', interactive: { type: 'cta_url', body: { text: body }, action: { name: 'cta_url', parameters: { display_text: title.slice(0, 20), url } } } };
 }
 
-const MAIN_BUTTONS = [['intent:book', 'Book a Session'], ['intent:charges', 'Prices & Services'], ['intent:faqs', 'FAQs']];
+const MAIN_BUTTONS = [['intent:book', 'Book a Session'], ['intent:charges', 'View Prices/Services'], ['intent:chat', 'Chat with Saumyaa']];
 const EXISTING_BUTTONS = MAIN_BUTTONS;
-
-export const FAQ_ANSWERS = {
-  birth_time: 'An exact birth time allows deeper chart analysis. If you do not know it, you can still book. Share what you know, and Tarot or numerology may support the reading.',
-  session_length: 'Sessions are 30, 60 or 90 minutes, Audio or Video. Choose by how much you would like to cover.',
-  online: 'All Consultations are online, over WhatsApp phone or Google Meet, in Hindi, English or Hinglish.',
-  booking: 'Choose your session, share your birth details, pick a live slot and pay on the website. Your booking confirms on payment.',
-  mentorship: 'Four-Week Mentorship has four 60-minute one-to-one sessions, one each week: See, Decide, Act, Shift.'
-};
-export function faqListMsg(to) {
-  return listMsg(to, 'Choose a question.', 'View FAQs', [
-    ['faq:birth_time', 'Exact birth time?', 'What if I do not know it?'],
-    ['faq:session_length', 'Session lengths', '30, 60 or 90 minutes'],
-    ['faq:online', 'Online and language', 'Where and how sessions happen'],
-    ['faq:booking', 'How booking works', 'Slots, details and payment'],
-    ['faq:mentorship', 'Mentorship', 'Four weeks, four sessions']
-  ]);
+export function greetingMsg(to, existing = false) {
+  return buttonsMsg(to, existing ? COPY.welcomeBack : COPY.welcome, MAIN_BUTTONS);
 }
+
 export function replyForIntent(to, intent, existing = false) {
   switch (intent) {
-    case 'charges': return buttonsMsg(to, COPY.charges, [['intent:book', 'Book a Session'], ['intent:faqs', 'FAQs']]);
+    case 'charges': return buttonsMsg(to, COPY.charges, [['intent:book', 'Book a Session'], ['intent:chat', 'Chat with Saumyaa']]);
     case 'discount': return buttonsMsg(to, COPY.discount, [['intent:book', 'Book a Session'], ['intent:mentorship', 'Mentorship']]);
-    case 'slots': return buttonsMsg(to, COPY.slots, [['intent:book', 'Book a Session'], ['intent:faqs', 'FAQs']]);
-    case 'mentorship': return buttonsMsg(to, COPY.mentorship, [['intent:book', 'Book a Session'], ['intent:faqs', 'FAQs']]);
+    case 'slots': return buttonsMsg(to, COPY.slots, [['intent:book', 'Book a Session'], ['intent:chat', 'Chat with Saumyaa']]);
+    case 'mentorship': return buttonsMsg(to, COPY.mentorship, [['intent:book', 'Book a Session'], ['intent:chat', 'Chat with Saumyaa']]);
     case 'online': return buttonsMsg(to, COPY.online, MAIN_BUTTONS);
     case 'language': return buttonsMsg(to, COPY.language, MAIN_BUTTONS);
-    case 'details': return buttonsMsg(to, COPY.details, [['intent:book', 'Book a Session'], ['intent:faqs', 'FAQs']]);
-    case 'faqs': return faqListMsg(to);
-    case 'welcome': return existing ? buttonsMsg(to, COPY.welcomeBack, EXISTING_BUTTONS) : buttonsMsg(to, COPY.welcome, MAIN_BUTTONS);
-    default: return existing ? buttonsMsg(to, COPY.welcomeBack, EXISTING_BUTTONS) : buttonsMsg(to, COPY.fallback, MAIN_BUTTONS);
+    case 'details': return buttonsMsg(to, COPY.details, [['intent:book', 'Book a Session'], ['intent:chat', 'Chat with Saumyaa']]);
+    case 'welcome': return greetingMsg(to, existing);
+    default: return greetingMsg(to, existing);
   }
 }
 
@@ -203,6 +191,7 @@ export const defaultDeps = {
   setState: async (waId, state) => { await appsScript({ action: 'waSetState', waId, state }).catch(() => null); },
   handoffAlert: async (info) => { await appsScript({ action: 'waHandoff', ...info }).catch(() => null); },
   clientLookup: async (waId) => { const out = await appsScript({ action: 'waClientLookup', waId }).catch(() => null); return out && out.client ? out.client : null; },
+  returningLookup: async (waId, name, email) => lookupReturning({ phone: waId, name: name || '', email: email || '' }),
   fetchSlots: (duration) => fetchCalSlots(duration),
   heldSlots: async () => {
     const out = await appsScript({ action: 'heldSlots' }).catch(() => null);
@@ -246,20 +235,6 @@ export const defaultDeps = {
   }
 };
 
-// Name comes from the WhatsApp profile and phone from the chat itself,
-// so neither is asked. Birth details are collected one by one.
-const DETAIL_STEPS = [
-  ['name', 'Happy to set it up here. Your full name?'],
-  ['dob', 'Your date of birth? Example: 14 Aug 1992.'],
-  ['tob', 'Your exact time of birth?'],
-  ['pob', 'Your place of birth, city and country?']
-];
-
-// Internal placeholder only: Cal.com attendee and sheet rows need an email
-// value, WhatsApp clients are never asked for one. Never shown to client.
-function placeholderEmail(waId) { return 'wa-' + waId + '@ireadspace.com'; }
-function msgName(state) { return state.name || ''; }
-
 async function startHandoff(deps, waId, state, name, lastText, reason, replyText = COPY.handoff) {
   state.step = null;
   state.handedOff = true;
@@ -268,11 +243,368 @@ async function startHandoff(deps, waId, state, name, lastText, reason, replyText
   await deps.handoffAlert({ waId, name: name || '', reason, lastMessage: String(lastText || '').slice(0, 500) });
   const alertNumber = (process.env.WHATSAPP_ALERT_NUMBER || '').replace(/\D/g, '');
   if (alertNumber && alertNumber !== waId) {
-    // Best effort only: business-initiated text needs an open 24 hour
-    // window or an approved utility template. Email alert always fires.
     await deps.send(textMsg(alertNumber, 'I Read Space WhatsApp handoff (' + reason + ') from ' + (name || waId) + ': ' + String(lastText || '').slice(0, 300))).catch(() => null);
   }
   if (replyText) await deps.send(textMsg(waId, replyText));
+}
+
+// --- Native button/list booking (fallback until WhatsApp Flow publishes) ---
+// Phone is the sender number, never asked. Returning profile and birth
+// details stay server-side: state keeps only lookup status plus any name or
+// email the client typed to disambiguate, and payment re-looks-up the
+// profile to merge into the pending row. No prices, predictions, remedies,
+// or country questions/inference in chat.
+const AREAS = ['Career', 'Business', 'Money', 'Relationships', 'Health'];
+
+async function returningLookup(deps, waId, name, email) {
+  if (deps.returningLookup) {
+    const out = await deps.returningLookup(waId, name || '', email || '').catch(() => null);
+    if (out && out.status) return out;
+    return { status: 'not_found', client: null };
+  }
+  const client = deps.clientLookup ? await deps.clientLookup(waId).catch(() => null) : null;
+  return client ? { status: 'matched', client } : { status: 'not_found', client: null };
+}
+
+function bk(state) {
+  if (!state.booking) state.booking = {};
+  return state.booking;
+}
+async function save(deps, waId, state) { await deps.setState(waId, state); }
+
+async function sendDuration(deps, waId, state) {
+  state.step = 'bk:duration';
+  await save(deps, waId, state);
+  await deps.send(buttonsMsg(waId, 'How long would you like with Saumyaa?',
+    [['bk:duration:30', '30 Minutes'], ['bk:duration:60', '60 Minutes'], ['bk:duration:90', '90 Minutes']]));
+}
+async function sendFormat(deps, waId, state) {
+  state.step = 'bk:format';
+  await save(deps, waId, state);
+  await deps.send(buttonsMsg(waId, 'Audio or Video?',
+    [['bk:format:audio', 'Audio'], ['bk:format:video', 'Video']]));
+}
+async function sendNoMatch(deps, waId, state) {
+  state.step = 'bk:no_match';
+  await save(deps, waId, state);
+  await deps.send(buttonsMsg(waId,
+    'I could not find a previous booking with this number. No trouble at all. You can continue here with your details, book on the website, or chat with Saumyaa.',
+    [['bk:continue_full', 'Continue Here'], ['book:website', 'Website (Fastest)'], ['intent:chat', 'Chat with Saumyaa']]));
+}
+
+async function startChatBooking(deps, waId, state) {
+  state.booking = {};
+  const out = await returningLookup(deps, waId);
+  const b = bk(state);
+  b.lookupStatus = out.status;
+  if (out.status === 'matched' || out.status === 'email_required' || out.status === 'name_required') {
+    b.mode = 'returning';
+    state.existingClient = true;
+    state.tags = Array.from(new Set([...(state.tags || []), 'existing_client']));
+    state.step = 'bk:confirm_returning';
+    await save(deps, waId, state);
+    await deps.send(buttonsMsg(waId,
+      'Welcome back. It looks like you have booked with Saumyaa before. Is that right?',
+      [['bk:returning_yes', 'Yes, Booked Before'], ['bk:first_time', 'First Time'], ['intent:chat', 'Chat with Saumyaa']]));
+    return;
+  }
+  b.mode = 'new';
+  state.step = 'bk:first_or_returning';
+  await save(deps, waId, state);
+  await deps.send(buttonsMsg(waId,
+    'Lovely. Is this your first session with Saumyaa, or have you booked before?',
+    [['bk:first_time', 'First Time'], ['bk:booked_before', 'Booked Before'], ['intent:chat', 'Chat with Saumyaa']]));
+}
+
+// After returning confirmation: ask only what the lookup still needs.
+async function returningNext(deps, waId, state) {
+  const b = bk(state);
+  if (b.lookupStatus === 'name_required' && !b.returningName) {
+    state.step = 'bk:returning_name';
+    await save(deps, waId, state);
+    await deps.send(textMsg(waId, 'This number has more than one booking on it. Your full name, please, so I pick the right details.'));
+    return;
+  }
+  if (b.lookupStatus === 'email_required' && !b.returningEmail) {
+    state.step = 'bk:returning_email';
+    await save(deps, waId, state);
+    await deps.send(textMsg(waId, 'One thing I still need: your email, for the calendar invite and meeting link.'));
+    return;
+  }
+  await sendDuration(deps, waId, state);
+}
+
+const DETAIL_PROMPTS = {
+  name: 'Your full name?',
+  email: 'Your email, for the calendar invite and meeting link?',
+  dob: 'Your date of birth? Example: 14 Aug 1992.',
+  tob: 'Your exact time of birth? Example: 9:40 am.',
+  pob: 'Your place of birth, city and country?'
+};
+function detailSequence(b) {
+  return b.mode === 'returning'
+    ? ['area', 'unclear', 'additional']
+    : ['name', 'email', 'dob', 'tob', 'pob', 'area', 'unclear', 'additional'];
+}
+async function askDetail(deps, waId, state, field) {
+  const b = bk(state);
+  if (field === 'additional' && Number(b.duration) === 30) return sendSummary(deps, waId, state);
+  state.step = 'bk:detail:' + field;
+  await save(deps, waId, state);
+  if (field === 'area') {
+    await deps.send(listMsg(waId, 'What is the primary area for this session?', 'Choose Area',
+      [...AREAS.map((a) => ['bk:area:' + a, a, '']), ['bk:area:Other', 'Other', 'Tell us in your words']]));
+  } else if (field === 'unclear') {
+    await deps.send(buttonsMsg(waId, 'Anything unclear you would like Saumyaa to keep in mind?',
+      [['bk:add_unclear', 'Add a Note'], ['bk:skip', 'Skip']]));
+  } else if (field === 'additional') {
+    await deps.send(buttonsMsg(waId, 'Would you like to add one more chart to this session?',
+      [['bk:add_chart', 'Add a Chart'], ['bk:skip', 'Skip']]));
+  } else if (field === 'tob') {
+    await deps.send(buttonsMsg(waId, DETAIL_PROMPTS.tob, [['bk:tob_unknown', "Don't Know Time"]]));
+  } else {
+    await deps.send(textMsg(waId, DETAIL_PROMPTS[field]));
+  }
+}
+async function nextDetail(deps, waId, state, field) {
+  const seq = detailSequence(bk(state));
+  const next = seq[seq.indexOf(field) + 1];
+  if (!next) return sendSummary(deps, waId, state);
+  return askDetail(deps, waId, state, next);
+}
+
+async function sendSummary(deps, waId, state) {
+  const b = bk(state);
+  b.detailsDone = true;
+  state.step = 'bk:summary';
+  await save(deps, waId, state);
+  const lines = [
+    'Here is your session:',
+    b.duration + ' minutes, ' + (b.format === 'video' ? 'Video' : 'Audio'),
+    slotLabel(b.slotStart),
+    'Primary area: ' + b.area
+  ];
+  if (b.mode === 'returning') lines.push('Your saved details will be used, nothing to re-enter.');
+  if (b.chart2_name) lines.push('Additional chart: ' + b.chart2_name);
+  lines.push('', 'The payment page will show the amount before you pay. Shall I hold this slot and send it?');
+  await deps.send(buttonsMsg(waId, lines.join('\n'),
+    [['bk:confirm', 'Confirm and Pay'], ['bk:change', 'Change'], ['bk:cancel', 'Cancel Booking']]));
+}
+
+async function handleBooking(deps, waId, state, actionId, rawText, profileName) {
+  const b = bk(state);
+  const text = String(rawText || '').trim();
+
+  if (actionId === 'bk:returning_yes') return returningNext(deps, waId, state);
+  if (actionId === 'bk:first_time') { b.mode = 'new'; b.lookupStatus = 'not_found'; return sendDuration(deps, waId, state); }
+  if (actionId === 'bk:booked_before') return sendNoMatch(deps, waId, state);
+  if (actionId === 'bk:continue_full') { b.mode = 'new'; return sendDuration(deps, waId, state); }
+
+  if (state.step === 'bk:returning_name' && text) {
+    b.returningName = text;
+    const out = await returningLookup(deps, waId, b.returningName, b.returningEmail);
+    b.lookupStatus = out.status;
+    if (out.status === 'not_found') return sendNoMatch(deps, waId, state);
+    if (out.status === 'name_required') {
+      b.returningName = '';
+      await save(deps, waId, state);
+      await deps.send(textMsg(waId, 'I still see more than one match. Please share the full name exactly as booked.'));
+      return;
+    }
+    return returningNext(deps, waId, state);
+  }
+  if (state.step === 'bk:returning_email' && text) {
+    if (!validEmail(text)) {
+      await save(deps, waId, state);
+      await deps.send(textMsg(waId, 'That email looks incomplete. Please share it once more.'));
+      return;
+    }
+    b.returningEmail = text;
+    const out = await returningLookup(deps, waId, b.returningName, b.returningEmail);
+    b.lookupStatus = out.status;
+    if (out.status === 'not_found') return sendNoMatch(deps, waId, state);
+    return returningNext(deps, waId, state);
+  }
+
+  if (actionId.startsWith('bk:duration:')) {
+    b.duration = Number(actionId.slice(12));
+    return sendFormat(deps, waId, state);
+  }
+  if (actionId.startsWith('bk:format:')) {
+    b.format = actionId.slice(10);
+    state.step = 'bk:slot_date';
+    await save(deps, waId, state);
+    return sendSlotDates(deps, waId, state);
+  }
+  if (actionId.startsWith('bk:slotdate:')) {
+    b.slotDate = actionId.slice(12);
+    state.step = 'bk:slot_time';
+    await save(deps, waId, state);
+    return sendSlotTimes(deps, waId, state);
+  }
+  if (actionId.startsWith('bk:slot:')) {
+    b.slotStart = actionId.slice(8);
+    if (b.detailsDone) return sendSummary(deps, waId, state);
+    return askDetail(deps, waId, state, detailSequence(b)[0]);
+  }
+
+  if (actionId.startsWith('bk:area:')) {
+    const area = actionId.slice(8);
+    if (area === 'Other') {
+      state.step = 'bk:detail:area_text';
+      await save(deps, waId, state);
+      await deps.send(textMsg(waId, 'Tell me the primary area in your words.'));
+      return;
+    }
+    b.area = area;
+    return nextDetail(deps, waId, state, 'area');
+  }
+  if (actionId === 'bk:add_unclear') {
+    state.step = 'bk:detail:unclear_text';
+    await save(deps, waId, state);
+    await deps.send(textMsg(waId, 'Share it in one message.'));
+    return;
+  }
+  if (actionId === 'bk:add_chart') {
+    state.step = 'bk:chart:name';
+    await save(deps, waId, state);
+    await deps.send(textMsg(waId, 'Additional chart: their full name?'));
+    return;
+  }
+  if (actionId === 'bk:skip') {
+    const field = state.step === 'bk:detail:unclear' ? 'unclear' : 'additional';
+    return nextDetail(deps, waId, state, field);
+  }
+  if (actionId === 'bk:tob_unknown') {
+    if (state.step === 'bk:chart:tob') {
+      b.chart2_tob = 'Exact time not known';
+      state.step = 'bk:chart:pob';
+      await save(deps, waId, state);
+      await deps.send(textMsg(waId, 'Their place of birth, city and country?'));
+      return;
+    }
+    b.tob = 'Exact time not known';
+    b.timeOfBirthAccuracy = "Don't know time of birth";
+    return nextDetail(deps, waId, state, 'tob');
+  }
+
+  if (state.step && state.step.startsWith('bk:chart:') && text) {
+    const field = state.step.slice(9);
+    b['chart2_' + field] = text;
+    const order = ['name', 'dob', 'tob', 'pob'];
+    const next = order[order.indexOf(field) + 1];
+    if (!next) return sendSummary(deps, waId, state);
+    state.step = 'bk:chart:' + next;
+    await save(deps, waId, state);
+    const prompts = { dob: 'Their date of birth? Example: 14 Aug 1992.', tob: 'Their exact time of birth?', pob: 'Their place of birth, city and country?' };
+    if (next === 'tob') await deps.send(buttonsMsg(waId, prompts.tob, [['bk:tob_unknown', "Don't Know Time"]]));
+    else await deps.send(textMsg(waId, prompts[next]));
+    return;
+  }
+
+  if (state.step && state.step.startsWith('bk:detail:') && text) {
+    const field = state.step.slice(10);
+    if (field === 'area_text') { b.area = text; return nextDetail(deps, waId, state, 'area'); }
+    if (field === 'unclear_text') { b.unclear = text; return nextDetail(deps, waId, state, 'unclear'); }
+    if (field === 'email' && !validEmail(text)) {
+      await save(deps, waId, state);
+      await deps.send(textMsg(waId, 'That email looks incomplete. Please share it once more.'));
+      return;
+    }
+    b[field] = text;
+    if (field === 'tob') b.timeOfBirthAccuracy = 'Provided time of birth';
+    return nextDetail(deps, waId, state, field);
+  }
+
+  if (actionId === 'bk:change') {
+    state.step = 'bk:change_menu';
+    await save(deps, waId, state);
+    await deps.send(buttonsMsg(waId, 'What would you like to change?',
+      [['bk:change_time', 'Change Time'], ['bk:change_session', 'Change Session'], ['bk:cancel', 'Cancel Booking']]));
+    return;
+  }
+  if (actionId === 'bk:change_time') {
+    b.slotStart = '';
+    state.step = 'bk:slot_date';
+    await save(deps, waId, state);
+    return sendSlotDates(deps, waId, state);
+  }
+  if (actionId === 'bk:change_session') return sendDuration(deps, waId, state);
+  if (actionId === 'bk:cancel') {
+    state.booking = {};
+    state.step = null;
+    await save(deps, waId, state);
+    await deps.send(buttonsMsg(waId, 'No trouble, I have cancelled that booking attempt. How may we help you today?', MAIN_BUTTONS));
+    return;
+  }
+  if (actionId === 'bk:confirm') return confirmBooking(deps, waId, state, profileName);
+
+  // Unrecognised input mid-booking: gently re-ask the current step.
+  await save(deps, waId, state);
+  await deps.send(textMsg(waId, 'Please use the options above, or tap Chat with Saumyaa from the menu if you would rather write to her.'));
+}
+
+async function confirmBooking(deps, waId, state, profileName) {
+  const b = bk(state);
+  let payload;
+  if (b.mode === 'returning') {
+    const out = await returningLookup(deps, waId, b.returningName, b.returningEmail);
+    if (out.status !== 'matched' || !out.client) {
+      await startHandoff(deps, waId, state, profileName, 'Returning lookup changed at payment', 'payment_failure', COPY.bookChat);
+      return;
+    }
+    const c = out.client;
+    payload = {
+      name: c.name || '', email: c.email || b.returningEmail || '', phone: waId,
+      dob: c.dob || '', tob: c.tob || '', pob: c.pob || '',
+      timeOfBirthAccuracy: c.timeOfBirthAccuracy || '',
+      clientType: 'returning_client', returning: true
+    };
+  } else {
+    payload = {
+      name: b.name || profileName || '', email: b.email || '', phone: waId,
+      dob: b.dob || '', tob: b.tob || '', pob: b.pob || '',
+      timeOfBirthAccuracy: b.timeOfBirthAccuracy || '', clientType: 'new_client'
+    };
+  }
+  Object.assign(payload, {
+    area: b.area || '', unclear: b.unclear || '',
+    sessionType: b.format, duration: b.duration, slotStart: b.slotStart,
+    chart2_name: b.chart2_name || '', chart2_dob: b.chart2_dob || '',
+    chart2_tob: b.chart2_tob || '', chart2_pob: b.chart2_pob || ''
+  });
+
+  // Recheck before payment: Cal availability plus sheet holds. A taken
+  // slot never reaches payment.
+  const available = await deps.slotAvailable(b.duration, b.slotStart).catch(() => null);
+  const held = available === false ? true
+    : await deps.slotHold(b.slotStart, payload.email).catch(() => false);
+  if (available === false || held) {
+    b.slotStart = '';
+    state.step = 'bk:slot_date';
+    await save(deps, waId, state);
+    await deps.send(textMsg(waId, 'That time was just taken. Pick another date, your details are saved.'));
+    return sendSlotDates(deps, waId, state);
+  }
+
+  let result;
+  try {
+    result = await deps.createOrderAndLink(payload);
+    if (!result || !result.paymentUrl) throw new Error('No payment link');
+  } catch (e) {
+    // Includes non-India payment, which Razorpay cannot take yet. Country
+    // is never asked or inferred; Saumyaa takes it from here.
+    console.error('WhatsApp payment creation failed:', e.message);
+    await startHandoff(deps, waId, state, payload.name || profileName, 'Payment link creation failed', 'payment_failure', COPY.bookChat);
+    return;
+  }
+  state.step = null;
+  state.orderId = result.orderId;
+  state.booking = {};
+  await save(deps, waId, state);
+  await deps.send(ctaUrlMsg(waId,
+    'Your slot is held for 30 minutes: ' + slotLabel(payload.slotStart) + '.\nPay securely to confirm your session.',
+    'Pay Securely', result.paymentUrl));
 }
 
 // Handles one inbound message. msg: { from, id, text, buttonId, listId, name }
@@ -295,6 +627,25 @@ export async function handleMessage(msg, deps = defaultDeps) {
   }
   if (state.handedOff) {
     await deps.setState(waId, state);
+    return;
+  }
+
+  if (msg.flowResponse) {
+    const r = msg.flowResponse;
+    if (r.payment_url && state.lastFlowOrderId !== r.order_id) {
+      state.lastFlowOrderId = r.order_id || r.payment_url;
+      state.step = null;
+      await deps.setState(waId, state);
+      await deps.send(ctaUrlMsg(waId,
+        'Your slot is held for 30 minutes: ' + slotLabel(r.slot_start) + '.\nPay securely to confirm your session.',
+        'Pay Securely', r.payment_url));
+    } else {
+      await deps.setState(waId, state);
+    }
+    return;
+  }
+  if (actionId === 'intent:chat') {
+    await startHandoff(deps, waId, state, msg.name, 'Chat with Saumyaa', 'chat_request', COPY.bookChat);
     return;
   }
 
@@ -322,6 +673,21 @@ export async function handleMessage(msg, deps = defaultDeps) {
     state.pausedUntil = 0; state.fallbackCount = 0; state.seen = true;
     await deps.setState(waId, state);
     await deps.send(replyForIntent(waId, 'welcome', existing));
+    return;
+  }
+  if (!actionId && ['faq', 'faqs', 'frequently asked questions'].includes(normalise(rawText).trim())) {
+    const existing = await identify();
+    state.step = null;
+    await deps.setState(waId, state);
+    await deps.send(greetingMsg(waId, existing));
+    return;
+  }
+  // Mid-booking input belongs to the booking state machine, so detail
+  // answers mentioning career, marriage etc never trigger handover.
+  // Explicit human requests still hand over.
+  if (state.step && state.step.startsWith('bk:') && intent !== 'handoff' && actionId !== 'book:website' &&
+      !(normalise(rawText).trim() === 'chat')) {
+    await handleBooking(deps, waId, state, actionId, rawText, msg.name);
     return;
   }
   if (intent === 'ask') {
@@ -359,90 +725,19 @@ export async function handleMessage(msg, deps = defaultDeps) {
     return;
   }
   if (actionId === 'book:chat') {
-    await startHandoff(deps, waId, state, msg.name, 'Book Here in Chat', 'book_in_chat', COPY.bookChat);
+    await startChatBooking(deps, waId, state);
     return;
   }
-  if (actionId.startsWith('faq:')) {
-    const answer = FAQ_ANSWERS[actionId.slice(4)];
-    if (answer) {
-      await deps.setState(waId, state);
-      await deps.send(ctaUrlMsg(waId, answer + '\n\nReady to book? Tap here: 👉 ' + LINKS_URL, 'Open Booking', LINKS_URL));
-      return;
-    }
-  }
-  if (actionId === 'tob:unknown') {
-    state.tob = 'Exact time not known';
-    state.step = 'detail:3';
-    await deps.setState(waId, state);
-    await deps.send(textMsg(waId, DETAIL_STEPS[3][1]));
-    return;
-  }
-  if (state.step && state.step.startsWith('detail:') && rawText) {
-    const idx = Number(state.step.slice(7));
-    const [field] = DETAIL_STEPS[idx];
-    state[field] = rawText.trim();
-    if (idx + 1 < DETAIL_STEPS.length) {
-      state.step = 'detail:' + (idx + 1);
-      await deps.setState(waId, state);
-      if (DETAIL_STEPS[idx + 1][0] === 'tob') {
-        await deps.send(buttonsMsg(waId, DETAIL_STEPS[idx + 1][1], [['tob:unknown', "Don't Know Time"]]));
-      } else {
-        await deps.send(textMsg(waId, DETAIL_STEPS[idx + 1][1]));
-      }
-      return;
-    }
-    state.step = 'themes';
-    await deps.setState(waId, state);
-    await deps.send(textMsg(waId, 'What would you like to discuss? Share the key themes.'));
-    return;
-  }
-  if (state.step === 'themes' && rawText) {
-    state.area = rawText.trim();
-    state.step = 'duration';
-    await deps.setState(waId, state);
-    await deps.send(buttonsMsg(waId, 'How long would you like?', [['duration:30', '30 Minutes'], ['duration:60', '60 Minutes'], ['duration:90', '90 Minutes']]));
-    return;
-  }
-  if (actionId.startsWith('duration:')) {
-    state.duration = Number(actionId.slice(9));
-    state.step = 'format';
-    await deps.setState(waId, state);
-    await deps.send(buttonsMsg(waId, 'Audio or Video?', [['format:audio', 'Audio'], ['format:video', 'Video']]));
-    return;
-  }
-  if (actionId.startsWith('format:')) {
-    state.format = actionId.slice(7);
-    state.step = 'slot_date';
-    await deps.setState(waId, state);
-    await sendSlotDates(deps, waId, state);
-    return;
-  }
-  if (actionId.startsWith('slotdate:')) {
-    state.slotDate = actionId.slice(9);
-    state.step = 'slot_time';
-    await deps.setState(waId, state);
-    await sendSlotTimes(deps, waId, state);
-    return;
-  }
-  if (actionId.startsWith('slot:')) {
-    state.slotStart = actionId.slice(5);
-    state.step = 'pay_choice';
-    await deps.setState(waId, state);
-    await deps.send(buttonsMsg(waId,
-      state.duration + ' min ' + state.format + '\n' + slotLabel(state.slotStart) + '\n\nCharges: ' + LINKS_URL,
-      [['pay:inr', 'Pay in INR'], ['pay:other', 'Other Currency']]));
-    return;
-  }
-  if (actionId === 'pay:inr') { await createPayment(deps, waId, state); return; }
-  if (actionId === 'pay:other') {
-    state.step = null;
-    await deps.setState(waId, state);
-    await deps.send(ctaUrlMsg(waId, 'Book here with pricing for your country and slots in your timezone.', 'Open Booking', LINKS_URL));
-    return;
-  }
-
   if (intent === 'book') {
     state.step = null; state.fallbackCount = 0;
+    const flowId = deps.flowId !== undefined ? deps.flowId : (process.env.WHATSAPP_BOOKING_FLOW_ID || '').trim();
+    if (flowId) {
+      const existing = await identify();
+      await deps.setState(waId, state);
+      const token = deps.makeFlowToken ? deps.makeFlowToken(waId) : makeFlowToken(waId);
+      await deps.send(flowMsg(waId, flowId, token, existing));
+      return;
+    }
     await deps.setState(waId, state);
     await deps.send(buttonsMsg(waId, COPY.bookChoice, [['book:website', 'Website (Fastest)'], ['book:chat', 'Book Here in Chat']]));
     return;
@@ -473,7 +768,7 @@ export async function handleMessage(msg, deps = defaultDeps) {
 
 async function openSlots(deps, state) {
   let slots = [];
-  try { slots = await deps.fetchSlots(state.duration); } catch (e) { slots = []; }
+  try { slots = await deps.fetchSlots(bk(state).duration); } catch (e) { slots = []; }
   const held = new Set((await deps.heldSlots().catch(() => [])).map((x) => new Date(x).getTime()));
   return slots.filter((x) => !held.has(new Date(x).getTime()));
 }
@@ -501,50 +796,20 @@ async function sendSlotDates(deps, waId, state) {
     await deps.send(ctaUrlMsg(waId, 'No open times here just now. See live slots on the website.', 'Open Booking', LINKS_URL));
     return;
   }
-  const rows = dates.map(([key, slots]) => ['slotdate:' + key, istDateLabel(slots[0]), slots.length + ' open times, IST']);
+  const rows = dates.map(([key, slots]) => ['bk:slotdate:' + key, istDateLabel(slots[0]), slots.length + ' open times, IST']);
   await deps.send(listMsg(waId, 'Pick a date. Times are IST.', 'Pick Date', rows));
 }
 async function sendSlotTimes(deps, waId, state) {
-  const open = (await openSlots(deps, state)).filter((slot) => istDateKey(slot) === state.slotDate).slice(0, 10);
+  const open = (await openSlots(deps, state)).filter((slot) => istDateKey(slot) === bk(state).slotDate).slice(0, 10);
   if (!open.length) {
-    state.step = 'slot_date';
+    state.step = 'bk:slot_date';
     await deps.setState(waId, state);
     await deps.send(textMsg(waId, 'Those times just filled. Pick another date.'));
     await sendSlotDates(deps, waId, state);
     return;
   }
-  const rows = open.map((slot) => ['slot:' + slot, istTimeLabel(slot), istDateLabel(slot) + ', ' + state.duration + ' min ' + state.format]);
+  const rows = open.map((slot) => ['bk:slot:' + slot, istTimeLabel(slot), istDateLabel(slot) + ', ' + bk(state).duration + ' min ' + bk(state).format]);
   await deps.send(listMsg(waId, istDateLabel(open[0]) + '. Pick a time, IST.', 'Pick Time', rows));
-}
-
-async function createPayment(deps, waId, state) {
-  // Recheck before payment: Cal availability plus sheet holds, same as
-  // website checkout. A taken slot never reaches payment.
-  const available = await deps.slotAvailable(state.duration, state.slotStart).catch(() => null);
-  const held = available === false ? true : await deps.slotHold(state.slotStart, placeholderEmail(waId)).catch(() => false);
-  if (available === false || held) {
-    state.step = 'slot_date';
-    await deps.setState(waId, state);
-    await deps.send(textMsg(waId, 'That time was just taken. Pick another date.'));
-    await sendSlotDates(deps, waId, state);
-    return;
-  }
-  let result;
-  try {
-    result = await deps.createOrderAndLink({
-      name: state.name || 'WhatsApp client', email: placeholderEmail(waId), phone: waId, dob: state.dob, tob: state.tob,
-      pob: state.pob, area: state.area, sessionType: state.format, duration: state.duration,
-      slotStart: state.slotStart
-    });
-  } catch (e) {
-    console.error('WhatsApp payment creation failed:', e.message);
-    await startHandoff(deps, waId, state, state.name || msgName(state), 'Payment link creation failed', 'payment_failure');
-    return;
-  }
-  state.step = null; state.orderId = result.orderId;
-  await deps.setState(waId, state);
-  await deps.send(textMsg(waId,
-    'Held for 30 minutes: ' + slotLabel(state.slotStart) + '.\nPay here to confirm: ' + result.paymentUrl));
 }
 
 // Confirmation message after Razorpay fulfilment, called from the Razorpay

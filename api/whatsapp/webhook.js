@@ -34,6 +34,10 @@ export function extractMessages(payload) {
         if (m.type === 'interactive' && m.interactive) {
           if (m.interactive.button_reply) msg.buttonId = m.interactive.button_reply.id || '';
           if (m.interactive.list_reply) msg.listId = m.interactive.list_reply.id || '';
+          if (m.interactive.nfm_reply) {
+            try { msg.flowResponse = JSON.parse(m.interactive.nfm_reply.response_json || '{}'); }
+            catch { msg.flowResponse = {}; }
+          }
         }
         if (m.type === 'button') msg.text = (m.button && m.button.text) || '';
         out.push(msg);

@@ -1,0 +1,776 @@
+{
+  "version": "7.3",
+  "data_api_version": "4.0",
+  "routing_model": {
+    "START": [
+      "NAME_CHECK",
+      "SESSION"
+    ],
+    "NAME_CHECK": [
+      "SESSION"
+    ],
+    "SESSION": [
+      "DATE"
+    ],
+    "DATE": [
+      "SLOTS"
+    ],
+    "SLOTS": [
+      "DETAILS_NEW",
+      "DETAILS_RETURNING"
+    ],
+    "DETAILS_NEW": [
+      "AREA"
+    ],
+    "DETAILS_RETURNING": [
+      "AREA"
+    ],
+    "AREA": [
+      "SUMMARY"
+    ],
+    "SUMMARY": []
+  },
+  "screens": [
+    {
+      "id": "START",
+      "title": "Book a Session",
+      "data": {
+        "recognized": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "client_type": {
+          "type": "string",
+          "__example__": ""
+        },
+        "intro": {
+          "type": "string",
+          "__example__": ""
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "start_form",
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "Book a Session"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.intro}"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "client_type",
+                "label": "Have you booked before?",
+                "required": true,
+                "data-source": [
+                  {
+                    "id": "first",
+                    "title": "First time with Saumyaa"
+                  },
+                  {
+                    "id": "returning",
+                    "title": "Booked with Saumyaa before"
+                  }
+                ],
+                "init-value": "${data.client_type}"
+              },
+              {
+                "type": "Footer",
+                "label": "Continue",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "client_type": "${form.client_type}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "NAME_CHECK",
+      "title": "Welcome Back",
+      "data": {
+        "client_type": {
+          "type": "string",
+          "__example__": ""
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "name_form",
+            "children": [
+              {
+                "type": "TextBody",
+                "text": "This WhatsApp number has more than one client. Please add your full name."
+              },
+              {
+                "type": "TextInput",
+                "name": "returning_name",
+                "label": "Full name",
+                "input-type": "text",
+                "required": true
+              },
+              {
+                "type": "Footer",
+                "label": "Continue",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "client_type": "${data.client_type}",
+                    "returning_name": "${form.returning_name}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "SESSION",
+      "title": "Choose Your Session",
+      "data": {
+        "client_type": {
+          "type": "string",
+          "__example__": ""
+        },
+        "returning_name": {
+          "type": "string",
+          "__example__": ""
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "session_form",
+            "children": [
+              {
+                "type": "RadioButtonsGroup",
+                "name": "duration",
+                "label": "Session length",
+                "required": true,
+                "data-source": [
+                  {
+                    "id": "30",
+                    "title": "30 minutes"
+                  },
+                  {
+                    "id": "60",
+                    "title": "60 minutes"
+                  },
+                  {
+                    "id": "90",
+                    "title": "90 minutes"
+                  }
+                ]
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "format",
+                "label": "Audio or Video",
+                "required": true,
+                "data-source": [
+                  {
+                    "id": "audio",
+                    "title": "Audio"
+                  },
+                  {
+                    "id": "video",
+                    "title": "Video"
+                  }
+                ]
+              },
+              {
+                "type": "Footer",
+                "label": "Continue",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "client_type": "${data.client_type}",
+                    "returning_name": "${data.returning_name}",
+                    "duration": "${form.duration}",
+                    "format": "${form.format}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "DATE",
+      "title": "Pick a Date",
+      "data": {
+        "client_type": {
+          "type": "string",
+          "__example__": ""
+        },
+        "returning_name": {
+          "type": "string",
+          "__example__": ""
+        },
+        "duration": {
+          "type": "string",
+          "__example__": ""
+        },
+        "format": {
+          "type": "string",
+          "__example__": ""
+        },
+        "min_date": {
+          "type": "string",
+          "__example__": ""
+        },
+        "max_date": {
+          "type": "string",
+          "__example__": ""
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "date_form",
+            "children": [
+              {
+                "type": "DatePicker",
+                "name": "appointment_date",
+                "label": "Preferred date",
+                "required": true,
+                "min-date": "${data.min_date}",
+                "max-date": "${data.max_date}"
+              },
+              {
+                "type": "Footer",
+                "label": "See Times",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "client_type": "${data.client_type}",
+                    "returning_name": "${data.returning_name}",
+                    "duration": "${data.duration}",
+                    "format": "${data.format}",
+                    "appointment_date": "${form.appointment_date}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "SLOTS",
+      "title": "Pick a Time",
+      "data": {
+        "client_type": {
+          "type": "string",
+          "__example__": ""
+        },
+        "returning_name": {
+          "type": "string",
+          "__example__": ""
+        },
+        "duration": {
+          "type": "string",
+          "__example__": ""
+        },
+        "format": {
+          "type": "string",
+          "__example__": ""
+        },
+        "appointment_date": {
+          "type": "string",
+          "__example__": ""
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "slot_form",
+            "children": [
+              {
+                "type": "TextBody",
+                "text": "Available times are shown in IST."
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "slot_start",
+                "label": "Available times",
+                "required": true,
+                "data-source": "${data.slots}"
+              },
+              {
+                "type": "Footer",
+                "label": "Continue",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "client_type": "${data.client_type}",
+                    "returning_name": "${data.returning_name}",
+                    "duration": "${data.duration}",
+                    "format": "${data.format}",
+                    "appointment_date": "${data.appointment_date}",
+                    "slot_start": "${form.slot_start}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "DETAILS_NEW",
+      "title": "Your Details",
+      "data": {
+        "client_type": {
+          "type": "string",
+          "__example__": ""
+        },
+        "returning_name": {
+          "type": "string",
+          "__example__": ""
+        },
+        "duration": {
+          "type": "string",
+          "__example__": ""
+        },
+        "format": {
+          "type": "string",
+          "__example__": ""
+        },
+        "appointment_date": {
+          "type": "string",
+          "__example__": ""
+        },
+        "slot_start": {
+          "type": "string",
+          "__example__": ""
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "details_form",
+            "children": [
+              {
+                "type": "TextInput",
+                "name": "name",
+                "label": "Full name",
+                "input-type": "text",
+                "required": true
+              },
+              {
+                "type": "TextInput",
+                "name": "email",
+                "label": "Email",
+                "input-type": "email",
+                "required": true
+              },
+              {
+                "type": "DatePicker",
+                "name": "dob",
+                "label": "Date of birth",
+                "required": true
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "knows_tob",
+                "label": "Exact birth time?",
+                "required": true,
+                "data-source": [
+                  {
+                    "id": "yes",
+                    "title": "Yes, I know it"
+                  },
+                  {
+                    "id": "no",
+                    "title": "I do not know it"
+                  }
+                ]
+              },
+              {
+                "type": "TextInput",
+                "name": "tob",
+                "label": "Time of birth",
+                "input-type": "text",
+                "required": false
+              },
+              {
+                "type": "TextInput",
+                "name": "pob",
+                "label": "Place of birth",
+                "input-type": "text",
+                "required": true
+              },
+              {
+                "type": "Footer",
+                "label": "Continue",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "client_type": "${data.client_type}",
+                    "returning_name": "${data.returning_name}",
+                    "duration": "${data.duration}",
+                    "format": "${data.format}",
+                    "appointment_date": "${data.appointment_date}",
+                    "slot_start": "${data.slot_start}",
+                    "name": "${form.name}",
+                    "email": "${form.email}",
+                    "dob": "${form.dob}",
+                    "knows_tob": "${form.knows_tob}",
+                    "tob": "${form.tob}",
+                    "pob": "${form.pob}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "DETAILS_RETURNING",
+      "title": "Welcome Back",
+      "data": {
+        "client_type": {
+          "type": "string",
+          "__example__": ""
+        },
+        "returning_name": {
+          "type": "string",
+          "__example__": ""
+        },
+        "duration": {
+          "type": "string",
+          "__example__": ""
+        },
+        "format": {
+          "type": "string",
+          "__example__": ""
+        },
+        "appointment_date": {
+          "type": "string",
+          "__example__": ""
+        },
+        "slot_start": {
+          "type": "string",
+          "__example__": ""
+        },
+        "email_needed": {
+          "type": "boolean",
+          "__example__": false
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "returning_form",
+            "children": [
+              {
+                "type": "TextBody",
+                "text": "We have your saved details. No need to add your phone or birth details again."
+              },
+              {
+                "type": "TextInput",
+                "name": "email",
+                "label": "Email",
+                "input-type": "email",
+                "required": false,
+                "visible": "${data.email_needed}"
+              },
+              {
+                "type": "Footer",
+                "label": "Continue",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "client_type": "${data.client_type}",
+                    "returning_name": "${data.returning_name}",
+                    "duration": "${data.duration}",
+                    "format": "${data.format}",
+                    "appointment_date": "${data.appointment_date}",
+                    "slot_start": "${data.slot_start}",
+                    "email": "${form.email}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "AREA",
+      "title": "Session Focus",
+      "data": {
+        "client_type": {
+          "type": "string",
+          "__example__": ""
+        },
+        "duration": {
+          "type": "string",
+          "__example__": ""
+        },
+        "format": {
+          "type": "string",
+          "__example__": ""
+        },
+        "appointment_date": {
+          "type": "string",
+          "__example__": ""
+        },
+        "slot_start": {
+          "type": "string",
+          "__example__": ""
+        },
+        "name": {
+          "type": "string",
+          "__example__": ""
+        },
+        "email": {
+          "type": "string",
+          "__example__": ""
+        },
+        "dob": {
+          "type": "string",
+          "__example__": ""
+        },
+        "knows_tob": {
+          "type": "string",
+          "__example__": ""
+        },
+        "tob": {
+          "type": "string",
+          "__example__": ""
+        },
+        "pob": {
+          "type": "string",
+          "__example__": ""
+        },
+        "returning_name": {
+          "type": "string",
+          "__example__": ""
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "area_form",
+            "children": [
+              {
+                "type": "Dropdown",
+                "name": "area",
+                "label": "Primary area",
+                "required": true,
+                "data-source": [
+                  {
+                    "id": "Career & Finances",
+                    "title": "Career & Finances"
+                  },
+                  {
+                    "id": "Marriage & Relationships",
+                    "title": "Marriage & Relationships"
+                  },
+                  {
+                    "id": "Health & Wellbeing",
+                    "title": "Health & Wellbeing"
+                  },
+                  {
+                    "id": "Family & Children",
+                    "title": "Family & Children"
+                  },
+                  {
+                    "id": "Personal / Spiritual Growth",
+                    "title": "Personal / Spiritual Growth"
+                  },
+                  {
+                    "id": "Open session",
+                    "title": "Open session"
+                  }
+                ]
+              },
+              {
+                "type": "TextArea",
+                "name": "unclear",
+                "label": "Anything unclear?",
+                "required": false
+              },
+              {
+                "type": "Footer",
+                "label": "Review Booking",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "client_type": "${data.client_type}",
+                    "duration": "${data.duration}",
+                    "format": "${data.format}",
+                    "appointment_date": "${data.appointment_date}",
+                    "slot_start": "${data.slot_start}",
+                    "name": "${data.name}",
+                    "email": "${data.email}",
+                    "dob": "${data.dob}",
+                    "knows_tob": "${data.knows_tob}",
+                    "tob": "${data.tob}",
+                    "pob": "${data.pob}",
+                    "returning_name": "${data.returning_name}",
+                    "area": "${form.area}",
+                    "unclear": "${form.unclear}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "SUMMARY",
+      "title": "Review Booking",
+      "data": {
+        "client_type": {
+          "type": "string",
+          "__example__": ""
+        },
+        "duration": {
+          "type": "string",
+          "__example__": ""
+        },
+        "format": {
+          "type": "string",
+          "__example__": ""
+        },
+        "appointment_date": {
+          "type": "string",
+          "__example__": ""
+        },
+        "slot_start": {
+          "type": "string",
+          "__example__": ""
+        },
+        "name": {
+          "type": "string",
+          "__example__": ""
+        },
+        "email": {
+          "type": "string",
+          "__example__": ""
+        },
+        "dob": {
+          "type": "string",
+          "__example__": ""
+        },
+        "knows_tob": {
+          "type": "string",
+          "__example__": ""
+        },
+        "tob": {
+          "type": "string",
+          "__example__": ""
+        },
+        "pob": {
+          "type": "string",
+          "__example__": ""
+        },
+        "returning_name": {
+          "type": "string",
+          "__example__": ""
+        },
+        "area": {
+          "type": "string",
+          "__example__": ""
+        },
+        "unclear": {
+          "type": "string",
+          "__example__": ""
+        },
+        "summary_text": {
+          "type": "string",
+          "__example__": ""
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "summary_form",
+            "children": [
+              {
+                "type": "TextBody",
+                "text": "${data.summary_text}"
+              },
+              {
+                "type": "TextCaption",
+                "text": "Your slot is held while you complete secure payment."
+              },
+              {
+                "type": "Footer",
+                "label": "Hold My Slot",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "client_type": "${data.client_type}",
+                    "duration": "${data.duration}",
+                    "format": "${data.format}",
+                    "appointment_date": "${data.appointment_date}",
+                    "slot_start": "${data.slot_start}",
+                    "name": "${data.name}",
+                    "email": "${data.email}",
+                    "dob": "${data.dob}",
+                    "knows_tob": "${data.knows_tob}",
+                    "tob": "${data.tob}",
+                    "pob": "${data.pob}",
+                    "returning_name": "${data.returning_name}",
+                    "area": "${data.area}",
+                    "unclear": "${data.unclear}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "terminal": true
+    }
+  ]
+}
