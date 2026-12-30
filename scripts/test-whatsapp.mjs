@@ -2,39 +2,19 @@
 import fs from 'fs';
 import assert from 'assert';
 import crypto from 'crypto';
-import { matchIntent, verifySignature, handleMessage, replyForIntent, COPY, slotLabel, isGreeting } from '../api/_whatsapp.js';
+import { verifySignature, handleMessage, replyForIntent, COPY, slotLabel, isGreeting } from '../api/_whatsapp.js';
 import { extractMessages } from '../api/whatsapp/webhook.js';
 
-// 1. Intent routing, incl Hinglish and priority rules
-assert.strictEqual(matchIntent('What are your charges?'), 'charges');
-assert.strictEqual(matchIntent('charges kya hai'), 'charges');
-assert.strictEqual(matchIntent('kitna lagega session ka'), 'charges');
-assert.strictEqual(matchIntent('discount on charges milega?'), 'discount');
-assert.strictEqual(matchIntent('kam karo please, mehenga hai'), 'discount');
-assert.strictEqual(matchIntent('I want to book a session'), 'book');
-assert.strictEqual(matchIntent('book karna hai'), 'book');
-assert.strictEqual(matchIntent('kab milega slot'), 'slots');
-assert.strictEqual(matchIntent('mentorship charges'), 'mentorship');
-assert.strictEqual(matchIntent('Saumyaa, mentorship charges please'), 'mentorship');
-assert.strictEqual(matchIntent('help me book a session'), 'book');
-assert.strictEqual(matchIntent('doubt about charges'), 'charges');
-assert.strictEqual(matchIntent('question hai, charges kya hai'), 'charges');
-assert.strictEqual(matchIntent('talk to saumyaa about charges'), 'handoff');
-assert.strictEqual(matchIntent('talk to saumyaa'), 'handoff');
-assert.strictEqual(matchIntent('payment failed, money deducted'), 'handoff');
-assert.strictEqual(matchIntent('need to reschedule my session'), 'reschedule');
-assert.strictEqual(matchIntent('hindi me baat ho sakti hai'), 'language');
-assert.strictEqual(matchIntent('birth time nahi pata'), 'details');
-assert.strictEqual(matchIntent('random words here'), null);
+// 1. No keyword routing: only exact greetings start automation
+for (const t of ['charges','book','chat','faq','prices','discount','mentorship','hi charges','hello book a session','menu please','reset now','talk to saumyaa','payment failed']) assert(!isGreeting(t), t + ' must not start automation');
 for (const g of ['hi','hello','hey','namaste','good morning','good evening','hi saumyaa','hello saumya','hey saumyaa','menu','start','reset']) assert(isGreeting(g), g);
 
 // 2. Charges copy: exact short reply, links page only, no regional line,
 // no duration explanation, no quoted price, no country question
-assert(COPY.charges.startsWith('You can explore all our session formats')); assert(COPY.charges.includes('reply CHAT'));
+assert(COPY.charges.startsWith('You can explore all our session formats')); assert(COPY.charges.includes('Tap Chat with Saumyaa')); assert(!COPY.charges.includes('reply CHAT'));
 assert(!/regional|international bookings|30 minutes|60 minutes|90 minutes/i.test(COPY.charges));
-assert(!/₹|Rs\.?\s?\d|\$\d/.test(COPY.charges + COPY.mentorship + COPY.discount));
-assert(!/india or outside/i.test(COPY.charges + COPY.mentorship));
-assert(COPY.discount.includes('we do not offer discounts'));
+assert(!/₹|Rs\.?\s?\d|\$\d/.test(COPY.charges));
+assert(!/india or outside/i.test(COPY.charges));
 assert.strictEqual(COPY.welcome, 'Hello! Welcome to I Read Space. How may we help you today?');
 const chargesReply = replyForIntent('919876543210', 'charges');
 assert.deepStrictEqual(
@@ -104,20 +84,21 @@ assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.bookChoice);
 assert.deepStrictEqual(deps.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title), ['Website (Fastest)', 'Book Here in Chat']);
 await say('', { buttonId: 'book:website' });
 assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.bookWebsite);
-await say('faq');
+await say('hi');
 assert.deepStrictEqual(deps.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title),
-  ['Book a Session', 'View Prices/Services', 'Chat with Saumyaa'], 'typed FAQ routes to main menu, no FAQ flow');
-await say('charges');
-assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.charges);
+  ['Book a Session', 'View Prices/Services', 'Chat with Saumyaa'], 'greeting sends main menu, no FAQ flow');
+await say('', { buttonId: 'intent:charges' });
+assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.charges, 'prices only from button action');
 await say('', { listId: 'intent:chat' });
 assert.strictEqual(deps.sent.at(-1).text.body, COPY.bookChat);
 assert.strictEqual(deps.state.handedOff, true);
 const stoppedAt = deps.sent.length;
 await say('charges');
-assert.strictEqual(deps.sent.length, stoppedAt, 'handover stops automation for non-greeting messages');
 await say('hi');
-assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.welcome, 'greeting clears handover for restart');
-assert.strictEqual(deps.state.handedOff, false);
+await say('menu');
+await say('reset');
+assert.strictEqual(deps.sent.length, stoppedAt, 'handover is permanently silent, greeting/menu/reset included');
+assert.strictEqual(deps.state.handedOff, true);
 
 // Existing client: tagged and welcome back
 const de = fakeDeps();
@@ -128,35 +109,36 @@ assert.deepStrictEqual(de.sent.at(-1).interactive.action.buttons.map((b) => b.re
   ['Book a Session', 'View Prices/Services', 'Chat with Saumyaa']);
 assert(de.state.tags.includes('existing_client'));
 
-// Personal question and Saumyaa echo both hand over
-const dp = fakeDeps();
-await handleMessage({ from, id: 'p1', name: 'T', text: 'Will my marriage happen next year?' }, dp);
-assert.strictEqual(dp.sent.at(-1).text.body, COPY.bookChat);
-assert.strictEqual(dp.state.handedOff, true);
+// Keyword-rich human conversation: no automated reply, silent email handover
+for (const text of ['Will my marriage happen next year?', 'charges book chat prices discount mentorship slot payment failed', 'book', 'prices', 'chat', 'faq']) {
+  const dp = fakeDeps();
+  await handleMessage({ from, id: 'p-' + text, name: 'T', text }, dp);
+  assert.strictEqual(dp.sent.length, 0, 'free text gets silence: ' + text);
+  assert.strictEqual(dp.state.handedOff, true);
+  assert.strictEqual(dp.alerts.length, 1);
+  assert.strictEqual(dp.alerts[0].reason, 'free_text');
+  await handleMessage({ from, id: 'p2-' + text, name: 'T', text: 'hi' }, dp);
+  assert.strictEqual(dp.sent.length, 0, 'hi after handover stays silent');
+}
+// Saumyaa echo hands over permanently; hi/menu/reset after echo stay silent
 const dx = fakeDeps();
 await handleMessage({ from, id: 'x1', name: '', text: '', echo: true }, dx);
 assert.strictEqual(dx.sent.length, 0);
 assert.strictEqual(dx.state.handedOff, true);
+for (const t of ['hi', 'menu', 'reset', 'charges', 'book']) {
+  await handleMessage({ from, id: 'x-' + t, name: 'T', text: t }, dx);
+  assert.strictEqual(dx.sent.length, 0, 'echo then ' + t + ' stays silent');
+  assert.strictEqual(dx.state.handedOff, true);
+}
 
-// 6. Discount: fixed reply, no handoff, no pause
-const d2 = fakeDeps();
-await handleMessage({ from, id: 'd1', name: 'T', text: 'any discount?' }, d2);
-assert(d2.sent.at(-1).interactive.body.text.includes('we do not offer discounts'));
-assert.strictEqual(d2.alerts.length, 0);
-assert(!d2.state.pausedUntil);
-
-// 7. Handoff pauses automation; menu resumes
-const d3 = fakeDeps();
-await handleMessage({ from, id: 'h1', name: 'T', text: 'talk to saumyaa' }, d3);
-assert.strictEqual(d3.alerts.length, 1);
-const sentCount = d3.sent.length;
-await handleMessage({ from, id: 'h2', name: 'T', text: 'charges?' }, d3);
-assert.strictEqual(d3.sent.length, sentCount, 'paused conversation stays silent');
-await handleMessage({ from, id: 'h3', name: 'T', text: 'menu' }, d3);
-assert.strictEqual(d3.sent.length, sentCount + 1, 'menu clears handover and greets');
-assert.strictEqual(d3.state.handedOff, false);
-assert.deepStrictEqual(d3.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title),
-  ['Book a Session', 'View Prices/Services', 'Chat with Saumyaa']);
+// 6. Typed discount/charges/book/chat words never trigger automation
+for (const text of ['any discount?', 'charges?', 'book a session', 'chat', 'talk to saumyaa', 'need to reschedule']) {
+  const d2 = fakeDeps();
+  await handleMessage({ from, id: 'd-' + text, name: 'T', text }, d2);
+  assert.strictEqual(d2.sent.length, 0, text);
+  assert.strictEqual(d2.state.handedOff, true);
+  assert.strictEqual(d2.alerts.length, 1);
+}
 
 // 8. Slot label carries IST
 assert(slotLabel('2027-01-27T15:00:00.000Z').includes('IST'));
@@ -308,9 +290,9 @@ assert.strictEqual(df.alerts.at(-1).reason, 'payment_failure');
 const dfCount = df.sent.length;
 await drive(df, ['charges']);
 assert.strictEqual(df.sent.length, dfCount, 'automation stays stopped after payment handover');
-await drive(df, ['reset']);
-assert.strictEqual(df.sent.at(-1).interactive.body.text, COPY.welcome, 'reset clears payment handover');
-assert.strictEqual(df.state.handedOff, false);
+await drive(df, ['reset', 'hi', 'menu']);
+assert.strictEqual(df.sent.length, dfCount, 'reset/hi/menu never clear payment handover');
+assert.strictEqual(df.state.handedOff, true);
 
 // International manual: no Razorpay, exact copy, alert details, handover stops
 const di = fakeDeps();
@@ -328,9 +310,9 @@ for (const bit of ['Old Client','60 minutes, Video','IST','+'+from,'old@example.
 const diCount = di.sent.length;
 await drive(di, ['charges']);
 assert.strictEqual(di.sent.length, diCount, 'international handover stays silent for non-greetings');
-await drive(di, ['hi']);
-assert.strictEqual(di.sent.at(-1).interactive.body.text, COPY.welcomeBack, 'greeting clears international handover');
-assert.strictEqual(di.state.handedOff, false);
+await drive(di, ['hi', 'menu', 'reset']);
+assert.strictEqual(di.sent.length, diCount, 'greeting/menu/reset never clear international handover');
+assert.strictEqual(di.state.handedOff, true);
 
 // Stuck-state escape: greeting interrupts detail step, cancel/stop exit booking
 for (const escape of ['hi', 'hello', 'menu', 'start', 'reset', 'cancel', 'stop']) {
@@ -347,12 +329,13 @@ for (const escape of ['hi', 'hello', 'menu', 'start', 'reset', 'cancel', 'stop']
   assert.strictEqual(ds.state.step, null, escape + ' clears step');
   assert.deepStrictEqual(ds.state.booking, {}, escape + ' clears booking');
   assert(!ds.state.pausedUntil, escape + ' clears pause');
-  assert.strictEqual(ds.state.handedOff, false, escape + ' clears handover');
+  assert.strictEqual(ds.state.handedOff, false, escape + ' exits active booking, no handover');
   assert.strictEqual(ds.alerts.length, 0, escape + ' does not hand over');
 }
-// Cancel outside booking still reaches reschedule flow, not greeting
+// Cancel outside booking is free text: silence plus silent handover
 const drc = fakeDeps();
 await handleMessage({ from, id: 'rc1', name: 'T', text: 'cancel' }, drc);
-assert.strictEqual(drc.sent.at(-1).text.body, COPY.reschedule, 'cancel outside booking asks reschedule details');
+assert.strictEqual(drc.sent.length, 0, 'cancel outside booking gets no automated reply');
+assert.strictEqual(drc.state.handedOff, true);
 
 console.log('All WhatsApp automation tests passed.');

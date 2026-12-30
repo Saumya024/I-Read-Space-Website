@@ -2,7 +2,7 @@
 // GET: Meta verification handshake (hub.mode / hub.verify_token /
 // hub.challenge) against WHATSAPP_VERIFY_TOKEN.
 // POST: Cloud API message webhooks, HMAC verified with WHATSAPP_APP_SECRET
-// (x-hub-signature-256) over the raw body, then keyword/flow routing in
+// (x-hub-signature-256) over the raw body, then greeting/button/Flow routing in
 // api/_whatsapp.js. Status callbacks are acknowledged and ignored.
 import { verifySignature, handleMessage } from '../_whatsapp.js';
 import { json } from '../_razorpay.js';
@@ -67,6 +67,10 @@ export default async function handler(req, res) {
   }
   let payload;
   try { payload = JSON.parse(raw); } catch (e) { return json(res, 400, { error: 'Invalid JSON' }); }
+
+  if (process.env.WHATSAPP_AUTOMATION_ENABLED !== 'true') {
+    return json(res, 200, { received: true, automation: 'paused' });
+  }
 
   // Process before responding so serverless does not freeze mid-flow.
   // Meta retries on non-200; message-id dedupe in state makes retries safe.

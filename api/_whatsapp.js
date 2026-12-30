@@ -1,12 +1,11 @@
 // WhatsApp Business Platform (Cloud API) automation for I Read Space.
 // Secrets from Vercel env only: WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID,
-// WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET. Optional WHATSAPP_ALERT_NUMBER
-// (Dhanushri, digits with country code) for handoff alerts inside the
-// 24 hour window; Apps Script email alert is the reliable channel.
+// WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET. Handoff alerts go by email only.
 //
-// Copy and intents mirror keyword-flows.md (30 Dec 2026): charges are never
-// quoted in chat and country is never asked or inferred from the number.
-// Pricing replies send the links page, which auto-detects regional pricing.
+// No keyword automation: only an exact greeting/menu/start/reset or a
+// button/list/Flow action starts automation. Free text outside an active
+// booking hands over silently. Charges are never quoted in chat and country
+// is never asked or inferred from the number.
 import crypto from 'crypto';
 import { appsScript, razorpay, priceFor, calSlotAvailable } from './_razorpay.js';
 import { flowMsg, makeFlowToken } from './_whatsapp_flow.js';
@@ -20,53 +19,16 @@ export const REGIONAL_LINE = 'Regional pricing applies. International bookings u
 export const COPY = {
   welcome: 'Hello! Welcome to I Read Space. How may we help you today?',
   welcomeBack: 'Welcome back. Lovely to hear from you again. How may we help you today?',
-  charges: 'You can explore all our session formats, mentorship options, and pricing in your local currency right here: 👉 ' + LINKS_URL + ', or reply CHAT if you\'d like Saumyaa to connect with you directly.',
-  discount: 'Prices are fixed for everyone, and we do not offer discounts. See all charges here: ' + LINKS_URL,
+  charges: 'You can explore all our session formats, mentorship options, and pricing in your local currency right here: 👉 ' + LINKS_URL + '. Tap Chat with Saumyaa if you\'d like her to connect with you directly.',
   bookChoice: 'Sure! Just pick your booking option:\n🌐 Book via Website (Fastest)\n💬 Book Here in Chat',
   bookWebsite: 'Here’s the link to view all services, see pricing in your currency, pick your slot, and complete your booking in one go: 👉 ' + LINKS_URL,
   bookChat: 'Sure! Please share a brief note on what you\'d like to discuss. Saumyaa will connect with you shortly to help set this up.',
-  internationalPayment: 'Thank you. Saumyaa will send your payment details here shortly. Your selected time is held while payment is completed.',
-  slots: 'See live slots in your timezone here: ' + LINKS_URL,
-  mentorship: 'Four-Week Mentorship: four 60-minute one-to-one sessions, See, Decide, Act, Shift. Details and charges: ' + MENTORSHIP_URL,
-  handoff: 'Please write your question in one message. Saumyaa will reply here herself.',
-  online: 'All Consultations are online, over WhatsApp phone or Google Meet.',
-  language: 'Sessions are in Hindi, English or Hinglish, whichever suits you.',
-  details: 'Please keep your date, time and place of birth ready. If you do not know your exact birth time, share what you know.',
-  reschedule: 'Please share your booked date and time, and your preferred new time.',
-  fallback: 'How can we help you today?'
+  internationalPayment: 'Thank you. Saumyaa will send your payment details here shortly. Your selected time is held while payment is completed.'
 };
 
-// Priority order: explicit human requests and payment or complaint issues
-// hand off first. Specific Mentorship, charges and booking requests then
-// outrank broad handoff words, so "Saumyaa, mentorship charges", "help me
-// book" and "doubt about charges" reach the useful flow. Discount outranks
-// Charges so "discount on charges" gets the fixed-price reply.
-const INTENTS = [
-  ['handoff', ['talk to saumyaa', 'speak to saumyaa', 'real person', 'call karna', 'refund', 'complaint', 'payment failed', 'payment problem', 'paid but', 'money deducted']],
-  ['reschedule', ['reschedule', 'cancellation', 'cancel', 'change time', 'time change', 'date change', 'postpone', 'nahi aa paunga', 'nahi aa paungi', 'shift karna']],
-  ['discount', ['discount', 'coupon', 'kam karo', 'kam kar do', 'sasta', 'too expensive', 'mehenga', 'price kam', 'concession', 'offer']],
-  ['mentorship', ['mentorship charges', 'mentorship price', 'four week', '4 week', 'guidance programme', 'weekly sessions', 'long term', 'mentorship', 'mentor', 'programme', 'program', 'course']],
-  ['charges', ['charges kya hai', 'price kya hai', 'kitna lagega', 'payment kitna', 'session charges', 'consultation fees', 'how much', 'charges', 'charge', 'pricing', 'price', 'fees', 'fee', 'cost', 'kitna', 'kitne', 'paisa', 'paise', 'rate', 'rates', 'amount']],
-  ['book', ['book karna hai', 'book karna', 'session book', 'slot book', 'session chahiye', 'baat karni hai', 'milna hai', 'appointment', 'consultation', 'consult', 'booking', 'book', 'reserve']],
-  ['slots', ['kab milega', 'kab available', 'next available', 'time kya hai', 'appointment kab', 'date milegi', 'this week', 'weekend', 'slots', 'slot', 'timings', 'timing', 'availability', 'available', 'earliest']],
-  ['details', ['birth details', 'date of birth', 'birth time', 'time nahi pata', 'place of birth', 'birth place', 'kundli details', 'kya chahiye', 'what do you need', 'details', 'dob', 'janam']],
-  ['online', ['in person', 'online', 'offline', 'location', 'kahan', 'address', 'city', 'delhi', 'mumbai', 'meet', 'personally', 'studio', 'office']],
-  ['language', ['hindi me', 'hindi mein', 'english me', 'bol sakti', 'hindi', 'english', 'hinglish', 'language', 'bhasha', 'samajh']],
-  ['handoff', ['question hai', 'saumyaa', 'human', 'person', 'directly', 'khud', 'owner', 'doubt', 'help', 'urgent']]
-];
 
 export function normalise(text) {
   return ' ' + String(text || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
-}
-
-export function matchIntent(text) {
-  const t = normalise(text);
-  for (const [intent, keywords] of INTENTS) {
-    for (const kw of keywords) {
-      if (t.includes(' ' + kw + ' ')) return intent;
-    }
-  }
-  return null;
 }
 
 export function isGreeting(text) {
@@ -143,17 +105,8 @@ export function greetingMsg(to, existing = false) {
 }
 
 export function replyForIntent(to, intent, existing = false) {
-  switch (intent) {
-    case 'charges': return buttonsMsg(to, COPY.charges, [['intent:book', 'Book a Session'], ['intent:chat', 'Chat with Saumyaa']]);
-    case 'discount': return buttonsMsg(to, COPY.discount, [['intent:book', 'Book a Session'], ['intent:mentorship', 'Mentorship']]);
-    case 'slots': return buttonsMsg(to, COPY.slots, [['intent:book', 'Book a Session'], ['intent:chat', 'Chat with Saumyaa']]);
-    case 'mentorship': return buttonsMsg(to, COPY.mentorship, [['intent:book', 'Book a Session'], ['intent:chat', 'Chat with Saumyaa']]);
-    case 'online': return buttonsMsg(to, COPY.online, MAIN_BUTTONS);
-    case 'language': return buttonsMsg(to, COPY.language, MAIN_BUTTONS);
-    case 'details': return buttonsMsg(to, COPY.details, [['intent:book', 'Book a Session'], ['intent:chat', 'Chat with Saumyaa']]);
-    case 'welcome': return greetingMsg(to, existing);
-    default: return greetingMsg(to, existing);
-  }
+  if (intent === 'charges') return buttonsMsg(to, COPY.charges, [['intent:book', 'Book a Session'], ['intent:chat', 'Chat with Saumyaa']]);
+  return greetingMsg(to, existing);
 }
 
 // --- Live Cal.com slots ----------------------------------------------------
@@ -246,16 +199,12 @@ export const defaultDeps = {
   }
 };
 
-async function startHandoff(deps, waId, state, name, lastText, reason, replyText = COPY.handoff, details = '') {
+async function startHandoff(deps, waId, state, name, lastText, reason, replyText = '', details = '') {
   state.step = null;
   state.handedOff = true;
   state.pausedUntil = Date.now() + 24 * 3600000;
   await deps.setState(waId, state);
   await deps.handoffAlert({ waId, name: name || '', reason, lastMessage: String(lastText || '').slice(0, 500), details: String(details || '').slice(0, 1000) });
-  const alertNumber = (process.env.WHATSAPP_ALERT_NUMBER || '').replace(/\D/g, '');
-  if (alertNumber && alertNumber !== waId) {
-    await deps.send(textMsg(alertNumber, 'I Read Space WhatsApp handoff (' + reason + ') from ' + (name || waId) + ': ' + String(lastText || '').slice(0, 300))).catch(() => null);
-  }
   if (replyText) await deps.send(textMsg(waId, replyText));
 }
 
@@ -646,6 +595,9 @@ async function confirmBooking(deps, waId, state, profileName, paymentMethod = 'i
 }
 
 // Handles one inbound message. msg: { from, id, text, buttonId, listId, name }
+// No keyword routing. Automation starts only from an exact greeting/menu/
+// start/reset or a button/list/Flow action. Free text is either an answer
+// inside an active booking or a silent handover to Saumyaa.
 export async function handleMessage(msg, deps = defaultDeps) {
   const waId = String(msg.from || '').replace(/\D/g, '');
   if (!waId) return;
@@ -656,17 +608,37 @@ export async function handleMessage(msg, deps = defaultDeps) {
 
   const rawText = msg.text || '';
   const actionId = msg.buttonId || msg.listId || '';
-  const intent = actionId.startsWith('intent:') ? actionId.slice(7) : matchIntent(rawText);
-  const greeting = !actionId && isGreeting(rawText);
+
+  async function identify() {
+    if (state.clientChecked) return !!state.existingClient;
+    state.clientChecked = true;
+    const client = deps.clientLookup ? await deps.clientLookup(waId).catch(() => null) : null;
+    if (client) {
+      state.existingClient = true;
+      state.tags = Array.from(new Set([...(state.tags || []), 'existing_client']));
+      state.name = client.name || state.name || state.profileName || '';
+      state.dob = client.dob || state.dob || '';
+      state.tob = client.tob || state.tob || '';
+      state.pob = client.pob || state.pob || '';
+    }
+    return !!state.existingClient;
+  }
+
+  // Saumyaa replied herself: automation is permanently silent in this
+  // thread. Greeting/menu/reset never clears a handover.
   if (msg.echo) {
-    state.handedOff = true; state.step = null;
+    state.handedOff = true; state.step = null; state.booking = {};
     await deps.setState(waId, state);
     return;
   }
-  // Escape hatch: a greeting/menu/reset always interrupts any booking or
-  // detail step (and clears a handover, so testing can restart), and typed
-  // cancel/stop exits a booking in progress. Without this, a client stuck
-  // mid-details can never get back to the main menu.
+  if (state.handedOff) {
+    await deps.setState(waId, state);
+    return;
+  }
+
+  // Exact greeting/menu/start/reset, or cancel/stop mid-booking, escapes an
+  // active booking back to the main menu. This never applies after handover.
+  const greeting = !actionId && isGreeting(rawText);
   const typed = normalise(rawText).trim();
   const exitBooking = !actionId && state.step &&
     ['cancel', 'stop', 'cancel booking', 'stop booking'].includes(typed);
@@ -675,11 +647,7 @@ export async function handleMessage(msg, deps = defaultDeps) {
     state.step = null; state.booking = {}; state.pausedUntil = 0;
     state.handedOff = false; state.fallbackCount = 0; state.seen = true;
     await deps.setState(waId, state);
-    await deps.send(replyForIntent(waId, 'welcome', existing));
-    return;
-  }
-  if (state.handedOff) {
-    await deps.setState(waId, state);
+    await deps.send(greetingMsg(waId, existing));
     return;
   }
 
@@ -703,70 +671,15 @@ export async function handleMessage(msg, deps = defaultDeps) {
     }
     return;
   }
+
   if (actionId === 'intent:chat') {
     await startHandoff(deps, waId, state, msg.name, 'Chat with Saumyaa', 'chat_request', COPY.bookChat);
     return;
   }
-
-  async function identify() {
-    if (state.clientChecked) return !!state.existingClient;
-    state.clientChecked = true;
-    const client = deps.clientLookup ? await deps.clientLookup(waId).catch(() => null) : null;
-    if (client) {
-      state.existingClient = true;
-      state.tags = Array.from(new Set([...(state.tags || []), 'existing_client']));
-      state.name = client.name || state.name || state.profileName || '';
-      state.dob = client.dob || state.dob || '';
-      state.tob = client.tob || state.tob || '';
-      state.pob = client.pob || state.pob || '';
-    }
-    return !!state.existingClient;
-  }
-
-  if (state.pausedUntil && state.pausedUntil > Date.now() && !greeting && !actionId) {
+  if (actionId === 'intent:charges') {
+    state.seen = true;
     await deps.setState(waId, state);
-    return;
-  }
-  if (!actionId && ['faq', 'faqs', 'frequently asked questions'].includes(normalise(rawText).trim())) {
-    const existing = await identify();
-    state.step = null;
-    await deps.setState(waId, state);
-    await deps.send(greetingMsg(waId, existing));
-    return;
-  }
-  // Mid-booking input belongs to the booking state machine, so detail
-  // answers mentioning career, marriage etc never trigger handover.
-  // Explicit human requests still hand over.
-  if (state.step && state.step.startsWith('bk:') && intent !== 'handoff' && actionId !== 'book:website' &&
-      !(normalise(rawText).trim() === 'chat')) {
-    await handleBooking(deps, waId, state, actionId, rawText, msg.name);
-    return;
-  }
-  if (intent === 'ask') {
-    await startHandoff(deps, waId, state, msg.name, rawText || 'Quick question', 'quick_question');
-    return;
-  }
-  if (intent === 'handoff' || intent === 'reschedule') {
-    if (intent === 'reschedule' && state.step !== 'reschedule_details') {
-      state.step = 'reschedule_details';
-      await deps.setState(waId, state);
-      await deps.send(textMsg(waId, COPY.reschedule));
-      return;
-    }
-    await startHandoff(deps, waId, state, msg.name, rawText || actionId, intent);
-    return;
-  }
-  if (state.step === 'reschedule_details' && rawText) {
-    await startHandoff(deps, waId, state, msg.name, rawText, 'reschedule');
-    return;
-  }
-
-  if (!actionId && normalise(rawText).trim() === 'chat') {
-    await startHandoff(deps, waId, state, msg.name, rawText, 'chat_request', COPY.bookChat);
-    return;
-  }
-  if (!actionId && !intent && /\b(career|job|business|money|marriage|relationship|partner|health|kundli|chart|prediction|remedy|remedies|gemstone|mantra|future|divorce|pregnancy|child|children)\b/i.test(rawText)) {
-    await startHandoff(deps, waId, state, msg.name, rawText, 'personal_question', COPY.bookChat);
+    await deps.send(replyForIntent(waId, 'charges'));
     return;
   }
   if (actionId === 'book:website') {
@@ -780,7 +693,7 @@ export async function handleMessage(msg, deps = defaultDeps) {
     await startChatBooking(deps, waId, state);
     return;
   }
-  if (intent === 'book') {
+  if (actionId === 'intent:book') {
     state.step = null; state.fallbackCount = 0;
     const flowId = deps.flowId !== undefined ? deps.flowId : (process.env.WHATSAPP_BOOKING_FLOW_ID || '').trim();
     if (flowId) {
@@ -794,28 +707,21 @@ export async function handleMessage(msg, deps = defaultDeps) {
     await deps.send(buttonsMsg(waId, COPY.bookChoice, [['book:website', 'Website (Fastest)'], ['book:chat', 'Book Here in Chat']]));
     return;
   }
-  if (intent) {
-    const existing = await identify();
-    state.fallbackCount = 0; state.seen = true;
-    await deps.setState(waId, state);
-    await deps.send(replyForIntent(waId, intent, existing));
+
+  // Active booking: button/list actions and free-text answers belong to the
+  // booking state machine, whatever words they contain.
+  if (state.step && state.step.startsWith('bk:')) {
+    await handleBooking(deps, waId, state, actionId, rawText, msg.name);
     return;
   }
-  if (!state.seen) {
-    const existing = await identify();
-    state.seen = true; state.fallbackCount = 0;
-    await deps.setState(waId, state);
-    await deps.send(replyForIntent(waId, 'welcome', existing));
+  if (actionId && actionId.startsWith('bk:')) {
+    await handleBooking(deps, waId, state, actionId, rawText, msg.name);
     return;
   }
-  state.fallbackCount = (state.fallbackCount || 0) + 1;
-  if (state.fallbackCount >= 2) {
-    await startHandoff(deps, waId, state, msg.name, rawText, 'fallback');
-    return;
-  }
-  const existing = await identify();
-  await deps.setState(waId, state);
-  await deps.send(replyForIntent(waId, 'fallback', existing));
+
+  // Anything else, typed words included, is a human conversation. Send no
+  // automated reply, mark handed off, alert Saumyaa by email only.
+  await startHandoff(deps, waId, state, msg.name, rawText || actionId, 'free_text', '');
 }
 
 async function openSlots(deps, state) {
