@@ -21,7 +21,7 @@ export const REGIONAL_LINE = 'Regional pricing applies. International bookings u
 export const COPY = {
   welcome: 'Hello, and welcome to I Read Space!\n\nSaumyaa may be in a session at the moment, so a personal response might take a little time. For a quicker way to get started, you can book a session or explore our prices and services below.',
   welcomeBack: 'Welcome back. Lovely to hear from you again. Saumyaa may be in a session right now, so a personal reply can take a little time. Meanwhile, you can book a session or view prices and services here.',
-  charges: 'You can explore all our session formats, mentorship options and pricing right here. ' + LINKS_URL,
+  charges: 'Here you go:',
   bookChoice: 'Sure! How would you like to book?',
   bookWebsite: 'Here you go.',
   bookChat: 'Sure! Please share a brief note on what you\'d like to discuss. Saumyaa will connect with you shortly to help set this up.',
@@ -108,7 +108,7 @@ export function greetingMsg(to, existing = false) {
 }
 
 export function replyForIntent(to, intent, existing = false) {
-  if (intent === 'charges') return buttonsMsg(to, COPY.charges, [['intent:book', 'Book a Session'], ['intent:chat', 'Chat with Saumyaa']]);
+  if (intent === 'charges') return ctaUrlMsg(to, COPY.charges, 'View Prices/Services', LINKS_URL);
   return greetingMsg(to, existing);
 }
 

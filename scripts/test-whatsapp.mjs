@@ -11,16 +11,16 @@ for (const g of ['hi','hello','hey','namaste','good morning','good evening','hi 
 
 // 2. Charges copy: exact short reply, links page only, no regional line,
 // no duration explanation, no quoted price, no country question
-assert(COPY.charges.startsWith('You can explore all our session formats, mentorship options and pricing right here.')); assert(!COPY.charges.includes('local currency')); assert(!COPY.charges.includes('Tap Chat')); assert(!COPY.charges.includes('reply CHAT'));
+assert.strictEqual(COPY.charges, 'Here you go:'); assert(!COPY.charges.includes('http')); assert(!COPY.charges.includes('local currency')); assert(!COPY.charges.includes('Tap Chat')); assert(!COPY.charges.includes('reply CHAT'));
 assert(!/regional|international bookings|30 minutes|60 minutes|90 minutes/i.test(COPY.charges));
 assert(!/₹|Rs\.?\s?\d|\$\d/.test(COPY.charges));
 assert(!/india or outside/i.test(COPY.charges));
 assert.strictEqual(COPY.welcome, 'Hello, and welcome to I Read Space!\n\nSaumyaa may be in a session at the moment, so a personal response might take a little time. For a quicker way to get started, you can book a session or explore our prices and services below.');
 const chargesReply = replyForIntent('919876543210', 'charges');
-assert.deepStrictEqual(
-  chargesReply.interactive.action.buttons.map((b) => [b.reply.id, b.reply.title]),
-  [['intent:book', 'Book a Session'], ['intent:chat', 'Chat with Saumyaa']]
-);
+assert.strictEqual(chargesReply.interactive.type, 'cta_url');
+assert.strictEqual(chargesReply.interactive.body.text, COPY.charges);
+assert.deepStrictEqual(chargesReply.interactive.action, { name: 'cta_url', parameters: { display_text: 'View Prices/Services', url: 'https://ireadspace.com/links.html' } });
+assert(!chargesReply.interactive.action.buttons, 'prices step has no Book/Chat reply buttons');
 
 
 // Payment Links show UPI, Cards and Wallets only.
@@ -110,6 +110,8 @@ assert.deepStrictEqual(deps.sent.at(-1).interactive.action.buttons.map((b) => b.
   ['Book a Session', 'View Prices/Services', 'Chat with Saumyaa'], 'greeting sends main menu, no FAQ flow');
 await say('', { buttonId: 'intent:charges' });
 assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.charges, 'prices only from button action');
+assert.strictEqual(deps.sent.at(-1).interactive.type, 'cta_url');
+assert.strictEqual(deps.sent.at(-1).interactive.action.parameters.display_text, 'View Prices/Services');
 await say('', { listId: 'intent:chat' });
 assert.strictEqual(deps.sent.at(-1).text.body, COPY.bookChat);
 assert.strictEqual(deps.state.handedOff, true);
