@@ -376,7 +376,7 @@ async function askDetail(deps, waId, state, field) {
     await deps.send(listMsg(waId, 'What is the primary area for this session?', 'Choose Area',
       [...AREAS.map((a) => ['bk:area:' + a, a, '']), ['bk:area:Other', 'Other', 'Tell us in your words']]));
   } else if (field === 'unclear') {
-    await deps.send(buttonsMsg(waId, 'Please do add a note on what feels most unclear right now. Saumyaa personally reads every note before your session, and it helps her prepare for you.',
+    await deps.send(buttonsMsg(waId, 'If you would like, please add a note on what feels most unclear right now. It is optional. Saumyaa personally reads every note before your session, and it helps her prepare for you.',
       [['bk:add_unclear', 'Add a Note'], ['bk:skip', 'Skip']]));
   } else if (field === 'additional') {
     await deps.send(buttonsMsg(waId, 'Would you like to add one more chart to this session?',
