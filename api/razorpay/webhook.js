@@ -2,6 +2,7 @@
 // Safety net for paid-but-tab-closed. Raw-body HMAC with the webhook secret,
 // then the same idempotent fulfilment as verify.
 import { hmacHex, safeEqual, fulfil, appsScript, json } from '../_razorpay.js';
+import { sendBookingConfirmation } from '../_whatsapp.js';
 
 export const config = { api: { bodyParser: false } };
 
@@ -26,12 +27,24 @@ export default async function handler(req, res) {
   try { event = JSON.parse(raw); } catch (e) { return json(res, 400, { error: 'Invalid JSON' }); }
   const entity = event.payload && event.payload.payment && event.payload.payment.entity;
   const orderEntity = event.payload && event.payload.order && event.payload.order.entity;
+  const linkEntity = event.payload && event.payload.payment_link && event.payload.payment_link.entity;
   const paymentId = entity && entity.id;
-  const orderId = (entity && entity.order_id) || (orderEntity && orderEntity.id);
+  // WhatsApp bookings pre-create an order and carry its id in the payment
+  // link notes, so fulfilment finds the pending sheet row by that id.
+  const notes = (entity && entity.notes) || (linkEntity && linkEntity.notes) || {};
+  const orderId = notes.irs_order_id || (entity && entity.order_id) ||
+    (orderEntity && orderEntity.id) || (linkEntity && linkEntity.order_id);
+  const fromWhatsApp = notes.channel === 'whatsapp';
 
   try {
-    if ((event.event === 'payment.captured' || event.event === 'order.paid') && orderId && paymentId) {
-      await fulfil(orderId, paymentId);
+    if ((event.event === 'payment.captured' || event.event === 'order.paid' ||
+         event.event === 'payment_link.paid') && orderId && paymentId) {
+      const result = await fulfil(orderId, paymentId);
+      if (fromWhatsApp && result && result.success && !result.alreadyPaid && result.phone) {
+        // Best effort: confirmation inside the 24 hour window. Failure
+        // here must not make Razorpay retry fulfilment.
+        await sendBookingConfirmation(result.phone, result.slotStart).catch(() => null);
+      }
     } else if (event.event === 'payment.failed' && orderId) {
       await appsScript({ action: 'markStatus', orderId, paymentId: paymentId || '', status: 'Payment Failed', onlyIfPending: true });
     }
