@@ -543,7 +543,8 @@ function doPost(e) {
 
     if (action === 'pendingBooking' || action === 'pendingMentorship' ||
         action === 'fulfilPaid' || action === 'markStatus' ||
-        action === 'heldSlots' || action === 'slotHold') {
+        action === 'heldSlots' || action === 'slotHold' ||
+        action === 'cancelCalBooking') {
       if (!isSharedSecretValid_(data)) {
         return jsonResponse_({ success: false, error: 'Not authorised' });
       }
@@ -551,6 +552,7 @@ function doPost(e) {
       if (action === 'pendingMentorship') return jsonResponse_(savePendingMentorship_(data));
       if (action === 'fulfilPaid') return jsonResponse_(fulfilPaid_(data));
       if (action === 'heldSlots') return jsonResponse_({ success: true, slots: heldSlotStarts_() });
+      if (action === 'cancelCalBooking') return jsonResponse_(cancelCalBooking_(data));
       if (action === 'slotHold') {
         return jsonResponse_({ success: true, held: slotHeldFor_(data.slotStart, data.email) });
       }
@@ -790,6 +792,40 @@ function fulfilPaid_(data) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// Authorised cleanup/ops action: cancel a Cal.com booking by UID using the
+// CAL_API_KEY script property, so no dashboard login is needed. Gated by the
+// shared secret like the other Razorpay actions above.
+function cancelCalBooking_(data) {
+  var uid = String((data && data.bookingUid) || '').trim();
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(uid)) {
+    return { success: false, error: 'Invalid booking UID' };
+  }
+  var apiKey = getCalApiKey_();
+  if (!apiKey) return { success: false, error: 'CAL_API_KEY not set' };
+  var response = UrlFetchApp.fetch(
+    'https://api.cal.com/v2/bookings/' + encodeURIComponent(uid) + '/cancel',
+    {
+      method: 'post',
+      headers: {
+        'cal-api-version': '2024-08-13',
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + apiKey
+      },
+      payload: JSON.stringify({ cancellationReason: String((data && data.reason) || 'Cancelled by I Read Space').slice(0, 200) }),
+      muteHttpExceptions: true
+    });
+  var status = response.getResponseCode();
+  var parsed = null;
+  try { parsed = JSON.parse(response.getContentText()); } catch (e) {}
+  if (status >= 200 && status < 300) {
+    return { success: true, bookingUid: uid, status: status };
+  }
+  var message = parsed && parsed.error && parsed.error.message
+    ? String(parsed.error.message).slice(0, 300) : 'Cal.com cancel failed';
+  console.error('Cal cancel failed', status, message);
+  return { success: false, bookingUid: uid, status: status, error: message };
 }
 
 function markStatus_(data) {

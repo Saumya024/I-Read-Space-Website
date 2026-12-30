@@ -165,7 +165,7 @@ try{
   const result=await window.IRSRazorpay.pay(
     Object.assign({kind:"mentorship",country:forced?forced.toUpperCase():null},application),
     {name:application.name,email:application.email,contact:application.whatsapp});
-  if(!result.fallback){window.location.replace(result.slotLost?"booking-confirmed.html?kind=slotlost":(result.fulfilmentPending?"booking-confirmed.html?kind=pending":"booking-confirmed.html?kind=mentorship"));return;}
+  if(!result.fallback){window.location.replace(result.slotLost?"booking-confirmed.html?kind=slotlost":(result.fulfilmentPending?"booking-confirmed.html?kind=pending":"booking-confirmed.html?kind=mentorship&tz="+encodeURIComponent((Intl.DateTimeFormat().resolvedOptions().timeZone)||"Asia/Kolkata")));return;}
 }catch(err){
   if(btn){btn.disabled=false;btn.textContent=original;}
   alert(err.message||"Payment was not completed. Please try again.");

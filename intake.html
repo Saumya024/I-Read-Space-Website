@@ -1032,7 +1032,9 @@
               ? 'booking-confirmed.html?kind=slotlost'
               : (payResult.fulfilmentPending
                 ? 'booking-confirmed.html?kind=pending'
-                : 'booking-confirmed.html?kind=session&slot=' + encodeURIComponent(slotText)));
+                : 'booking-confirmed.html?kind=session&slot=' + encodeURIComponent(slotText)
+                  + '&tz=' + encodeURIComponent(bookingState.timeZone || 'Asia/Kolkata')
+                  + '&start=' + encodeURIComponent(bookingState.slotStart || '')));
             return;
           }
         } catch (payError) {
