@@ -1259,8 +1259,8 @@
 
       if (regionResolved !== 'in' && !isPackage) {
         try {
-          const startRes = await fetch('/api/payment/start', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
-            returning: returningMode, returningName: returningMode ? name : '', name: returningMode ? '' : name,
+          const startRes = await fetch('/api/payment', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+            action: 'start', returning: returningMode, returningName: returningMode ? name : '', name: returningMode ? '' : name,
             phone: phone, dob: dob, tob: tob || '', pob: pob || '', area: area || '', unclear: unclear || '',
             sessionType: sessionType, duration: duration, slotStart: bookingState.slotStart,
             timeZone: bookingState.timeZone || 'Asia/Kolkata', website: formData.get('website') || '',
