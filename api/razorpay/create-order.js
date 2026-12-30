@@ -5,6 +5,21 @@
 import { priceFor, isIndia, razorpay, appsScript, json, mentorshipGeo } from '../_razorpay.js';
 
 export default async function handler(req, res) {
+
+  if (req.method === 'GET' && req.query && req.query.diag) {
+    const id = (process.env.RAZORPAY_KEY_ID || '');
+    const out = {
+      keyIdPresent: !!id.trim(), keyIdLen: id.length, keyIdTrimLen: id.trim().length,
+      keyIdMode: id.trim().startsWith('rzp_test_') ? 'test' : id.trim().startsWith('rzp_live_') ? 'live' : 'unknown',
+      secretPresent: !!(process.env.RAZORPAY_KEY_SECRET || '').trim(),
+      secretLen: (process.env.RAZORPAY_KEY_SECRET || '').length,
+      secretTrimLen: (process.env.RAZORPAY_KEY_SECRET || '').trim().length,
+      sharedSecretPresent: !!(process.env.APPS_SCRIPT_SHARED_SECRET || '').trim()
+    };
+    try { await razorpay('/orders?count=1'); out.razorpayAuth = 'ok'; }
+    catch (e) { out.razorpayAuth = 'failed: ' + e.message; }
+    return json(res, 200, out);
+  }
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
   const body = req.body || {};
   const kind = body.kind === 'mentorship' ? 'mentorship' : 'session';
@@ -35,6 +50,7 @@ export default async function handler(req, res) {
       }
     });
   } catch (e) {
+    console.error('create-order Razorpay failure:', e.message);
     return json(res, 502, { error: 'Payment could not be started. Please try again or message on WhatsApp.' });
   }
 
@@ -54,7 +70,7 @@ export default async function handler(req, res) {
 
   return json(res, 200, {
     orderId: order.id,
-    keyId: process.env.RAZORPAY_KEY_ID,
+    keyId: (process.env.RAZORPAY_KEY_ID || '').trim(),
     amount: order.amount,
     currency: order.currency,
     name: 'I Read Space',

@@ -8,7 +8,7 @@ export default async function handler(req, res) {
   const { orderId, paymentId, signature } = req.body || {};
   if (!orderId || !paymentId || !signature) return json(res, 400, { error: 'Missing payment details.' });
 
-  const secret = process.env.RAZORPAY_KEY_SECRET;
+  const secret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
   if (!secret) return json(res, 500, { error: 'Payments are not configured yet.' });
   const expected = hmacHex(secret, orderId + '|' + paymentId);
   if (!safeEqual(expected, signature)) return json(res, 400, { error: 'Payment could not be verified.' });

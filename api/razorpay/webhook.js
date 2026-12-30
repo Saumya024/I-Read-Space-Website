@@ -16,7 +16,7 @@ function readRaw(req) {
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
-  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  const secret = (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();
   if (!secret) return json(res, 500, { error: 'Webhook not configured' });
   const raw = await readRaw(req);
   const signature = req.headers['x-razorpay-signature'] || '';

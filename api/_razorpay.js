@@ -53,8 +53,8 @@ export function isIndia(req, body) {
 }
 
 export function razorpayAuth() {
-  const id = process.env.RAZORPAY_KEY_ID;
-  const secret = process.env.RAZORPAY_KEY_SECRET;
+  const id = (process.env.RAZORPAY_KEY_ID || '').trim();
+  const secret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
   if (!id || !secret) return null;
   return 'Basic ' + Buffer.from(id + ':' + secret).toString('base64');
 }
@@ -70,6 +70,7 @@ export async function razorpay(path, options = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg = (data.error && data.error.description) || ('Razorpay error ' + res.status);
+    console.error('Razorpay API error', res.status, msg);
     throw new Error(msg);
   }
   return data;
@@ -89,7 +90,7 @@ export async function appsScript(payload) {
   const res = await fetch(APPS_SCRIPT_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain' },
-    body: JSON.stringify({ ...payload, sharedSecret: process.env.APPS_SCRIPT_SHARED_SECRET || '' }),
+    body: JSON.stringify({ ...payload, sharedSecret: (process.env.APPS_SCRIPT_SHARED_SECRET || '').trim() }),
     redirect: 'follow'
   });
   const text = await res.text();
