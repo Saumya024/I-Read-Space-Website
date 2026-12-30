@@ -15,7 +15,7 @@ global.fetch=async(url,opts={})=>{
    return{ok:true,text:async()=>JSON.stringify({success:true,slots:[]})};}
  throw new Error('unexpected fetch '+u);
 };
-const mockRes=()=>({statusCode:0,body:null,setHeader(){},status(c){this.statusCode=c;return this},json(b){this.body=b;return this}});
+const mockRes=()=>({statusCode:0,body:null,headers:{},setHeader(k,v){this.headers[k]=v},status(c){this.statusCode=c;return this},json(b){this.body=b;return this},send(b){this.body=b;return this}});
 const {default:createOrder}=await import('../api/razorpay/create-order.js');
 const {default:paymentApi}=await import('../api/payment.js');
 const paySession=(req,res)=>paymentApi({...req,body:{...req.body,action:'session'}},res);
@@ -67,14 +67,26 @@ pass('geo UK INR Payment Link reused for same token');
 appsCalls=[];res=mockRes();await payManual({method:'POST',headers:{'x-vercel-ip-country':'GB'},body:{token}},res);
 assert.strictEqual(res.body.geo.amount,40);assert(appsCalls.some(c=>c.action==='waHandoff'&&c.details.includes('GBP 40')));pass('geo UK international manual + alert');
 // Slot hold start + taken slot
-res=mockRes();await payStart({method:'POST',headers:{},body:booking},res);assert(res.body.url.startsWith('/payment.html?t='));pass('slot hold + payment link start');
+res=mockRes();await payStart({method:'POST',headers:{},body:booking},res);assert(res.body.url.startsWith('/api/payment?t='));pass('slot hold + payment link start');
 slotHeld=true;res=mockRes();await createOrder({method:'POST',headers:{'x-vercel-ip-country':'IN'},body:booking},res);
 assert.strictEqual(res.statusCode,409);slotHeld=false;pass('slot taken/hold blocks payment');
 // Static real-user surfaces
 const intake=fs.readFileSync(new URL('../intake.html',import.meta.url),'utf8');
 assert(intake.includes('Checking your saved details'));assert(intake.includes("'/api/payment'")&&intake.includes("action: 'start'"));pass('website returning immediate check + non-India payment route');
 const payment=fs.readFileSync(new URL('../payment.html',import.meta.url),'utf8');
-assert(payment.includes("action:'session'")&&payment.includes("action:'link'")&&payment.includes("action:'manual'"));assert(!fs.existsSync(new URL('../api/payment/start.js',import.meta.url)));assert(!payment.includes('filled everything in for you')&&!payment.includes('Your session details are saved')&&!payment.includes('id="intro"'));assert(!payment.includes('session is confirmed'));assert(!payment.includes('razorpay-checkout.js')&&!payment.includes('IRSRazorpay'));assert(payment.includes('if(d.redirectUrl){redirectToPayment(d.redirectUrl);return}'));assert(payment.includes('location.replace(url)'));assert(payment.includes('setTimeout(()=>{actions.innerHTML=\'<a class="pay-btn" href="\'+url+\'">Open Secure Payment</a>\'},2500)'));assert(!payment.includes('showIndiaFallback'));assert(payment.includes('Pay in INR')&&payment.includes('International Card'));assert(!payment.includes('title.hidden=false'));assert(payment.includes('function showExpired(){title.hidden=true'));assert(payment.includes('https://wa.me/919217679635')&&payment.includes('Chat on WhatsApp'));assert(payment.includes('align-items:center')&&payment.includes('#actions:empty,#status:empty{display:none}'));pass('payment instant Razorpay link redirect, fallback only if redirect fails, non-India instrument choice, expired WhatsApp state centred');
+assert(payment.includes("location.replace('/api/payment'+location.search)"));assert(!payment.includes('Loading your session'));pass('old payment.html is blank redirect shim, no loading page');
+// GET /api/payment: India 302 straight to Razorpay, no intermediate page
+res=mockRes();await paymentApi({method:'GET',headers:{'x-vercel-ip-country':'IN'},query:{t:token}},res);
+assert.strictEqual(res.statusCode,302);assert.strictEqual(res.headers.Location,'https://rzp.io/rzp/test123');assert.strictEqual(res.body,'');pass('GET India geo 302 direct to Razorpay, no page');
+// GET non-India: minimal instrument choice only
+res=mockRes();await paymentApi({method:'GET',headers:{'x-vercel-ip-country':'GB'},query:{t:token}},res);
+assert.strictEqual(res.statusCode,200);assert(res.body.includes('Pay in INR'));assert(res.body.includes('International Card'));assert(res.body.includes('GBP 40'));assert(!res.body.includes('Loading'));pass('GET UK minimal instrument choice');
+// GET non-India Pay in INR: 302 to INR-equivalent link
+res=mockRes();await paymentApi({method:'GET',headers:{'x-vercel-ip-country':'GB'},query:{t:token,instrument:'inr_equivalent'}},res);
+assert.strictEqual(res.statusCode,302);assert.strictEqual(res.headers.Location,'https://rzp.io/rzp/test123');pass('GET UK Pay in INR 302 direct to Razorpay');
+// GET expired/invalid: simple expired + WhatsApp
+res=mockRes();await paymentApi({method:'GET',headers:{'x-vercel-ip-country':'IN'},query:{t:'bad.token'}},res);
+assert.strictEqual(res.statusCode,410);assert(res.body.includes('This payment link has expired'));assert(res.body.includes('https://wa.me/919217679635'));pass('GET expired simple page + WhatsApp');
 const checkout=fs.readFileSync(new URL('../js/razorpay-checkout.js',import.meta.url),'utf8');
 assert(checkout.includes("sequence: ['upi', 'card', 'wallet']"));assert(checkout.includes("{ method: 'netbanking' }"));pass('Razorpay UPI/card/wallet only');
 const home=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
@@ -88,5 +100,5 @@ const rz=await import('../api/_razorpay.js');
 assert.strictEqual(rz.validRazorpayPaymentLink({short_url:'https://rzp.io/i/abc',status:'created',amount:240000,currency:'INR',reference_id:'irs_x',expire_by:Math.floor(Date.now()/1000)+1800},{amount:240000,currency:'INR',reference_id:'irs_x'}),true);
 assert.strictEqual(rz.validRazorpayPaymentLink({short_url:'https://rzp.io/i/abc',status:'expired',amount:240000,currency:'INR',expire_by:Math.floor(Date.now()/1000)-10}),false);
 assert.strictEqual(rz.validRazorpayPaymentLink({status:'created'}),false);
-assert(payment.includes('checkoutFallback')&&payment.includes('checkout.razorpay.com/v1/checkout.js'));
+assert(fs.readFileSync(new URL('../api/payment.js',import.meta.url),'utf8').includes('checkoutFallback'));
 pass('Razorpay link validation + checkout fallback, no broken redirect');

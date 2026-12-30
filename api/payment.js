@@ -9,9 +9,9 @@ import { lookupReturning, mergeReturning, bookingEmail } from './_returning.js';
 // limit. No price/country is accepted or stored as pricing authority; the
 // payment page request's geo header decides the regional price.
 //
-// India geo and non-India "Pay in INR" both redirect straight to a
-// server-created Razorpay Payment Link. There is no intermediate checkout
-// modal to auto-open: payment.html location.replace()s to the link URL.
+// The WhatsApp Complete Payment CTA points straight at GET /api/payment?t=…
+// India geo gets a 302 to a server-created Razorpay Payment Link with no
+// intermediate page at all. Non-India gets only the instrument choice.
 // Fulfilment stays with the Razorpay webhook, which reads irs_order_id from
 // the payment link notes and fulfils the pending sheet row keyed by it.
 
@@ -29,7 +29,7 @@ async function start(req, res) {
   delete booking.country; delete booking.region; delete booking.investment; delete booking.price;
   const pending = await appsScript({ action: 'pendingBooking', orderId: holdId, amount: null, currency: null, data: booking }).catch(() => null);
   if (!pending || !pending.success) return json(res, 502, { error: 'Your details could not be saved. Please try again.' });
-  return json(res, 200, { url: '/payment.html?t=' + encodeURIComponent(makeBookingToken(booking)), holdId });
+  return json(res, 200, { url: '/api/payment?t=' + encodeURIComponent(makeBookingToken(booking)), holdId });
 }
 
 function publicBooking(booking) {
@@ -262,7 +262,76 @@ async function manual(req, res) {
   return json(res, 200, { success: true, manualId, geo: price });
 }
 
+
+function html(res, status, body) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  return res.status(status).send(body);
+}
+function redirect(res, url) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Location', url);
+  return res.status(302).send('');
+}
+function esc(v) { return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function page(inner) {
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Complete Payment | I Read Space</title><meta name="robots" content="noindex,nofollow"><style>body{margin:0;min-height:100vh;display:flex;align-items:center;background:#f8f6f2;color:#431039;font-family:system-ui,sans-serif}.w{width:100%;max-width:560px;margin:auto;padding:20px;box-sizing:border-box}.c{background:#fff;border:1px solid #e5ddd2;border-radius:24px;padding:32px;text-align:center;line-height:1.6}.b{display:block;margin:14px 0;padding:16px;border-radius:999px;background:#40c0c5;color:#431039;font-weight:700;text-decoration:none}.b.s{background:#fff;border:1px solid #ba9751}small{font-weight:400}</style></head><body><main class="w"><section class="c">' + inner + '</section></main></body></html>';
+}
+function expiredPage(res) {
+  return html(res, 410, page('<p>This payment link has expired. Please message on WhatsApp to book again.</p><a class="b" href="https://wa.me/919217679635">Chat on WhatsApp</a>'));
+}
+function checkoutFallbackPage(res, c) {
+  // Only reached if Razorpay would not mint a valid Payment Link. Blank page
+  // that opens Razorpay Checkout directly; no loading copy.
+  const cfg = JSON.stringify(c).replace(/</g, '\\u003c');
+  return html(res, 200, '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Complete Payment | I Read Space</title><meta name="robots" content="noindex,nofollow"></head><body><script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>const c=' + cfg + ';new Razorpay({key:c.key,order_id:c.orderId,amount:c.amount,currency:c.currency,name:c.name,description:c.description,prefill:c.prefill,method:{upi:true,card:true,wallet:true,netbanking:false,emi:false,paylater:false},handler:function(){location.replace("/booking-confirmed.html?kind=session")}}).open();</script></body></html>');
+}
+
+// GET entry point for the WhatsApp CTA and website start redirect.
+// Geo header on THIS request is the sole pricing authority.
+async function go(req, res) {
+  const q = req.query || {};
+  const token = q.t || q.token || '';
+  const booking = parseBookingToken(token);
+  if (!booking) return expiredPage(res);
+  const country = geoCountry(req);
+  const price = sessionGeoPrice(country, booking.duration, booking.sessionType);
+  try {
+    if (country === 'IN' && price) {
+      const link = await createLink(booking, country, price, 'inr');
+      if (link.redirectUrl) return redirect(res, link.redirectUrl);
+      if (link.checkoutFallback) return checkoutFallbackPage(res, link.checkoutFallback);
+      throw new Error('Payment could not be started. Please try again or message on WhatsApp.');
+    }
+    if (price && q.instrument === 'inr_equivalent') {
+      const link = await createLink(booking, country, price, 'inr_equivalent');
+      if (link.redirectUrl) return redirect(res, link.redirectUrl);
+      if (link.checkoutFallback) return checkoutFallbackPage(res, link.checkoutFallback);
+      throw new Error('Payment could not be started. Please try again or message on WhatsApp.');
+    }
+    if (q.instrument === 'international_card') {
+      // Reuse manual flow, then a simple confirmation page.
+      const capture = { statusCode: 200, body: null, setHeader() {}, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; } };
+      await manual({ ...req, body: { token } }, capture);
+      if (capture.statusCode >= 400) return html(res, capture.statusCode, page('<p>' + esc((capture.body && capture.body.error) || 'That did not go through. Please try again.') + '</p><a class="b" href="https://wa.me/919217679635">Chat on WhatsApp</a>'));
+      return html(res, 200, page('<p>Thank you. Saumyaa will send your payment details shortly. Your selected time is held while payment is completed.</p>'));
+    }
+    // Non-India (or geo unknown): minimal instrument choice only.
+    let inr = null;
+    if (price) { try { inr = await inrEquivalent(price); } catch (e) {} }
+    const when = new Date(booking.slotStart).toLocaleString('en-IN', { timeZone: booking.timeZone || 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+    const summary = booking.duration + ' minutes, ' + (booking.sessionType === 'video' ? 'Video' : 'Audio') + ' · ' + when + (price ? ' · ' + price.currency + ' ' + price.amount : '');
+    const base = '/api/payment?t=' + encodeURIComponent(token);
+    return html(res, 200, page('<p>' + esc(summary) + '</p>' +
+      (inr ? '<a class="b" href="' + base + '&instrument=inr_equivalent">Pay in INR · ₹' + inr.amountInr.toLocaleString('en-IN') + '<br><small>Indian card or UPI</small></a>' : '') +
+      '<a class="b s" href="' + base + '&instrument=international_card">International Card<br><small>Saumyaa will send payment details</small></a>'));
+  } catch (e) {
+    return html(res, e.status || 502, page('<p>' + esc(e.message) + '</p><a class="b" href="https://wa.me/919217679635">Chat on WhatsApp</a>'));
+  }
+}
+
 export default async function handler(req, res) {
+  if (req.method === 'GET') return go(req, res);
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
   const action = (req.body && req.body.action) || (req.query && req.query.action) || '';
   if (action === 'start') return start(req, res);

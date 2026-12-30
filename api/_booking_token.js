@@ -19,4 +19,4 @@ export function parseBookingToken(token,now=Date.now()){
   if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return null;
   try{const data=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));return data.exp>now?data:null;}catch{return null;}
 }
-export function paymentUrl(booking){return 'https://ireadspace.com/payment.html?t='+encodeURIComponent(makeBookingToken(booking));}
+export function paymentUrl(booking){return 'https://ireadspace.com/api/payment?t='+encodeURIComponent(makeBookingToken(booking));}
