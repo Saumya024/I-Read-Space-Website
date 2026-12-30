@@ -25,7 +25,7 @@ export const COPY = {
   bookChoice: 'Sure! Just pick your booking option:\n🌐 Book via Website (Fastest)\n💬 Book Here in Chat',
   bookWebsite: 'Here’s the link to view all services, see pricing in your currency, pick your slot, and complete your booking in one go: 👉 ' + LINKS_URL,
   bookChat: 'Sure! Please share a brief note on what you\'d like to discuss. Saumyaa will connect with you shortly to help set this up.',
-  internationalPayment: 'Thank you. Saumyaa will send your payment details here shortly. Your selected time is held for 24 hours while payment is completed.',
+  internationalPayment: 'Thank you. Saumyaa will send your payment details here shortly. Your selected time is held while payment is completed.',
   slots: 'See live slots in your timezone here: ' + LINKS_URL,
   mentorship: 'Four-Week Mentorship: four 60-minute one-to-one sessions, See, Decide, Act, Shift. Details and charges: ' + MENTORSHIP_URL,
   handoff: 'Please write your question in one message. Saumyaa will reply here herself.',
