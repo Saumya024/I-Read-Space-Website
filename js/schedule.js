@@ -345,6 +345,23 @@
         B.toISODate(start),
         B.toISODate(end)
       );
+      // Hide slots held by a checkout in progress or already paid, so a
+      // taken slot is never selectable. Best effort: Cal.com availability
+      // already excludes paid bookings.
+      try {
+        var heldRes = await fetch('/api/razorpay/held-slots');
+        if (heldRes.ok) {
+          var held = ((await heldRes.json()).slots || []).map(function (x) { return new Date(x).getTime(); });
+          if (held.length) {
+            Object.keys(slotsByDate).forEach(function (d) {
+              slotsByDate[d] = slotsByDate[d].filter(function (slot) {
+                return held.indexOf(new Date(slot.start).getTime()) === -1;
+              });
+              if (!slotsByDate[d].length) delete slotsByDate[d];
+            });
+          }
+        }
+      } catch (e) { /* availability alone still applies */ }
       availableDates = Object.keys(slotsByDate).sort();
       if (!availableDates.length) {
         showError('No open slots in the next 30 days. Try another time zone or check back soon.');

@@ -2,7 +2,7 @@
 // India-first: INR orders only. Non-India visitors get { fallback: 'whatsapp' }
 // and the client runs the existing WhatsApp payment-link flow until
 // International Payments is approved.
-import { priceFor, isIndia, razorpay, appsScript, json, mentorshipGeo } from '../_razorpay.js';
+import { priceFor, isIndia, razorpay, appsScript, json, mentorshipGeo, calSlotAvailable } from '../_razorpay.js';
 
 export default async function handler(req, res) {
 
@@ -31,6 +31,20 @@ export default async function handler(req, res) {
   if (!amountRupees) return json(res, 400, { error: 'Invalid session selection.' });
   if (!body.name || !body.email) return json(res, 400, { error: 'Name and email are required.' });
   if (kind === 'session' && !body.slotStart) return json(res, 400, { error: 'Please choose a time slot.' });
+
+  if (kind === 'session') {
+    // Recheck before payment: Cal.com availability (paid bookings vanish
+    // from it) plus sheet holds (a checkout already in progress).
+    const available = await calSlotAvailable(body.duration, body.slotStart);
+    if (available === false) {
+      return json(res, 409, { error: 'That time was just taken. Please choose another time, or message on WhatsApp.' });
+    }
+    const hold = await appsScript({ action: 'slotHold', slotStart: body.slotStart, duration: body.duration, email: body.email })
+      .catch(() => null);
+    if (hold && hold.held) {
+      return json(res, 409, { error: 'That time is being booked by someone else right now. Please choose another time, or try again in a few minutes.' });
+    }
+  }
 
   const receipt = 'irs_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   let order;

@@ -124,3 +124,31 @@ export function json(res, status, body) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.status(status).json(body);
 }
+
+// A taken slot must never reach payment. Paid bookings exist in Cal.com, so
+// its availability no longer lists them; recheck the exact slot server-side
+// immediately before creating the Razorpay order. Returns true/false, or
+// null when Cal.com cannot be reached (caller decides; sheet holds still
+// apply and slotLost+refund remains the last resort).
+const CAL_SLUGS = { 30: '30min', 60: '60min', 90: '90min' };
+export async function calSlotAvailable(duration, slotStart) {
+  const target = new Date(slotStart).getTime();
+  if (!target || !CAL_SLUGS[duration]) return null;
+  const day = 86400000;
+  const start = new Date(target - day).toISOString().slice(0, 10);
+  const end = new Date(target + day).toISOString().slice(0, 10);
+  try {
+    const url = 'https://api.cal.com/v2/slots?username=i-read-space' +
+      '&eventTypeSlug=' + CAL_SLUGS[duration] +
+      '&start=' + start + '&end=' + end + '&timeZone=Asia%2FKolkata';
+    const res = await fetch(url, { headers: { 'cal-api-version': '2024-09-04' } });
+    if (!res.ok) return null;
+    const data = (await res.json()).data || {};
+    for (const slots of Object.values(data)) {
+      for (const slot of slots || []) {
+        if (new Date(slot.start).getTime() === target) return true;
+      }
+    }
+    return false;
+  } catch (e) { return null; }
+}

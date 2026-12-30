@@ -496,7 +496,7 @@ function buildRowData_(headers, data) {
     if (normalizedHeader === 'status') return data.status || '';
     if (normalizedHeader.includes('razorpay order')) return data.orderId || '';
     if (normalizedHeader.includes('razorpay payment')) return data.paymentId || '';
-    if (normalizedHeader.includes('timestamp') || normalizedHeader.includes('submitted')) return new Date();
+    if (normalizedHeader.includes('timestamp') || normalizedHeader.includes('time stamp') || normalizedHeader.includes('submitted')) return new Date();
     return '';
   });
 }
@@ -520,13 +520,18 @@ function doPost(e) {
     }
 
     if (action === 'pendingBooking' || action === 'pendingMentorship' ||
-        action === 'fulfilPaid' || action === 'markStatus') {
+        action === 'fulfilPaid' || action === 'markStatus' ||
+        action === 'heldSlots' || action === 'slotHold') {
       if (!isSharedSecretValid_(data)) {
         return jsonResponse_({ success: false, error: 'Not authorised' });
       }
       if (action === 'pendingBooking') return jsonResponse_(savePendingBooking_(data));
       if (action === 'pendingMentorship') return jsonResponse_(savePendingMentorship_(data));
       if (action === 'fulfilPaid') return jsonResponse_(fulfilPaid_(data));
+      if (action === 'heldSlots') return jsonResponse_({ success: true, slots: heldSlotStarts_() });
+      if (action === 'slotHold') {
+        return jsonResponse_({ success: true, held: slotHeldFor_(data.slotStart, data.email) });
+      }
       return jsonResponse_(markStatus_(data));
     }
 
@@ -772,4 +777,73 @@ function markStatus_(data) {
     return { success: true };
   }
   return { success: false, error: 'Order not found in sheet' };
+}
+
+
+// Slots a new checkout must not take: Paid rows, plus Pending Payment rows
+// from the last 30 minutes (a checkout in progress; older pendings are
+// abandoned and free the slot again).
+function heldSlotStarts_() {
+  var spreadsheet = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
+  var sheet = spreadsheet.getSheetByName(SHEET_NAME);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var statusCol = headers.indexOf('Status');
+  var slotCol = headers.indexOf('Slot Start ISO');
+  var tsCol = headers.indexOf('Time Stamp');
+  if (statusCol === -1 || slotCol === -1) return [];
+  var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues();
+  var cutoff = Date.now() - 30 * 60 * 1000;
+  var out = [];
+  values.forEach(function (row) {
+    var status = String(row[statusCol] || '');
+    var slot = row[slotCol];
+    if (!slot) return;
+    var iso = slot instanceof Date ? slot.toISOString() : String(slot);
+    if (isNaN(new Date(iso).getTime())) return;
+    if (status === 'Paid') { out.push(iso); return; }
+    if (status === 'Pending Payment') {
+      var ts = tsCol === -1 ? null : row[tsCol];
+      var tsMs = ts instanceof Date ? ts.getTime() : new Date(ts).getTime();
+      if (!tsMs || isNaN(tsMs) || tsMs >= cutoff) out.push(iso);
+    }
+  });
+  return out;
+}
+
+
+// Like heldSlotStarts_ for one slot, but a customer's own pending checkout
+// does not block their retry. A Paid row for the slot blocks everyone.
+function slotHeldFor_(slotStart, email) {
+  var target = new Date(slotStart).getTime();
+  if (!target) return false;
+  var spreadsheet = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
+  var sheet = spreadsheet.getSheetByName(SHEET_NAME);
+  if (!sheet || sheet.getLastRow() < 2) return false;
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var statusCol = headers.indexOf('Status');
+  var slotCol = headers.indexOf('Slot Start ISO');
+  var emailCol = headers.indexOf('Email');
+  var tsCol = headers.indexOf('Time Stamp');
+  if (statusCol === -1 || slotCol === -1) return false;
+  var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues();
+  var cutoff = Date.now() - 30 * 60 * 1000;
+  var mine = String(email || '').trim().toLowerCase();
+  for (var i = 0; i < values.length; i++) {
+    var row = values[i];
+    var slot = row[slotCol];
+    if (!slot) continue;
+    var iso = slot instanceof Date ? slot.toISOString() : String(slot);
+    if (new Date(iso).getTime() !== target) continue;
+    var status = String(row[statusCol] || '');
+    if (status === 'Paid') return true;
+    if (status !== 'Pending Payment') continue;
+    var ts = tsCol === -1 ? null : row[tsCol];
+    var tsMs = ts instanceof Date ? ts.getTime() : new Date(ts).getTime();
+    if (tsMs && !isNaN(tsMs) && tsMs < cutoff) continue;
+    var rowEmail = emailCol === -1 ? '' : String(row[emailCol] || '').trim().toLowerCase();
+    if (mine && rowEmail === mine) continue;
+    return true;
+  }
+  return false;
 }
