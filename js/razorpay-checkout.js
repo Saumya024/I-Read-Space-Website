@@ -4,6 +4,19 @@
 (function (global) {
   'use strict';
   var scriptPromise = null;
+  // Keep Checkout focused: UPI, Cards and Wallets only.
+  var PAYMENT_METHODS_CONFIG = {
+    display: {
+      sequence: ['upi', 'card', 'wallet'],
+      preferences: { show_default_blocks: false },
+      hide: [
+        { method: 'netbanking' },
+        { method: 'emi' },
+        { method: 'cardless_emi' },
+        { method: 'paylater' }
+      ]
+    }
+  };
   function loadCheckout() {
     if (global.Razorpay) return Promise.resolve();
     if (!scriptPromise) {
@@ -95,6 +108,7 @@
             name: order.name,
             description: order.description,
             prefill: cleanPrefill,
+            config: PAYMENT_METHODS_CONFIG,
             readonly: { email: !!cleanPrefill.email },
             theme: { color: '#431039' },
             modal: { ondismiss: function () { reject(new Error('Payment was not completed. Your slot is not booked yet. You can try again when ready.')); } },
@@ -125,5 +139,5 @@
     });
   }
 
-  global.IRSRazorpay = { pay: pay };
+  global.IRSRazorpay = { pay: pay, paymentMethodsConfig: PAYMENT_METHODS_CONFIG };
 })(window);

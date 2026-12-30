@@ -133,6 +133,26 @@ export function slotLabel(iso) {
   return date + ', ' + time + ' IST';
 }
 
+// Razorpay Payment Links use the same focused method set as website
+// Checkout: UPI, Cards and Wallets only.
+export const RAZORPAY_PAYMENT_LINK_OPTIONS = {
+  checkout: {
+    method: { netbanking: false, upi: true, card: true, wallet: true },
+    config: {
+      display: {
+        sequence: ['upi', 'card', 'wallet'],
+        preferences: { show_default_blocks: false },
+        hide: [
+          { method: 'netbanking' },
+          { method: 'emi' },
+          { method: 'cardless_emi' },
+          { method: 'paylater' }
+        ]
+      }
+    }
+  }
+};
+
 // --- Conversation state (Apps Script sheet, shared-secret gated) -----------
 // State shape: { step, duration, format, slotStart, name, email, dob, tob,
 // pob, area, fallbackCount, pausedUntil, lastMsgId, seen }
@@ -181,6 +201,7 @@ export const defaultDeps = {
         customer: { name: booking.name, email: booking.email, contact: '+' + booking.phone },
         notify: { sms: false, email: false },
         reminder_enable: false,
+        options: RAZORPAY_PAYMENT_LINK_OPTIONS,
         expire_by: Math.floor(Date.now() / 1000) + 30 * 60,
         notes: { irs_order_id: order.id, kind: 'session', channel: 'whatsapp' }
       }

@@ -65,6 +65,23 @@ assert.strictEqual(normaliseContact('(98765) 43210'), '+919876543210');
 assert.strictEqual(normaliseContact(''), '');
 assert(checkoutJs.includes('readonly: { email:'), 'email prefill must be readonly in Checkout');
 assert(!checkoutJs.includes('contact: !!cleanPrefill.contact'), 'contact must not be readonly: it rendered blank in preview test');
+
+assert(checkoutJs.includes('config: PAYMENT_METHODS_CONFIG'), 'website Checkout must pass payment methods config');
+const configMatch = checkoutJs.match(/var PAYMENT_METHODS_CONFIG = (\{[\s\S]*?\n  \});/);
+assert(configMatch, 'PAYMENT_METHODS_CONFIG not found');
+const paymentMethodsConfig = new Function('return ' + configMatch[1])();
+assert.deepStrictEqual(paymentMethodsConfig, {
+  display: {
+    sequence: ['upi', 'card', 'wallet'],
+    preferences: { show_default_blocks: false },
+    hide: [
+      { method: 'netbanking' },
+      { method: 'emi' },
+      { method: 'cardless_emi' },
+      { method: 'paylater' }
+    ]
+  }
+});
 const createOrder = fs.readFileSync(new URL('../api/razorpay/create-order.js', import.meta.url), 'utf8');
 assert(!createOrder.includes('diag'), 'temporary diag endpoint must be removed before main');
 

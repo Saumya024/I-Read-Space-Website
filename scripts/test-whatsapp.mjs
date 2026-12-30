@@ -2,7 +2,7 @@
 import fs from 'fs';
 import assert from 'assert';
 import crypto from 'crypto';
-import { verifySignature, handleMessage, replyForIntent, COPY, slotLabel, isGreeting, HANDOVER_SILENCE_MS } from '../api/_whatsapp.js';
+import { verifySignature, handleMessage, replyForIntent, COPY, slotLabel, isGreeting, HANDOVER_SILENCE_MS, RAZORPAY_PAYMENT_LINK_OPTIONS } from '../api/_whatsapp.js';
 import { extractMessages } from '../api/whatsapp/webhook.js';
 
 // 1. No keyword routing: only exact greetings start automation
@@ -21,6 +21,26 @@ assert.deepStrictEqual(
   chargesReply.interactive.action.buttons.map((b) => [b.reply.id, b.reply.title]),
   [['intent:book', 'Book a Session'], ['intent:chat', 'Chat with Saumyaa']]
 );
+
+
+// Payment Links show UPI, Cards and Wallets only.
+assert.deepStrictEqual(RAZORPAY_PAYMENT_LINK_OPTIONS, {
+  checkout: {
+    method: { netbanking: false, upi: true, card: true, wallet: true },
+    config: {
+      display: {
+        sequence: ['upi', 'card', 'wallet'],
+        preferences: { show_default_blocks: false },
+        hide: [
+          { method: 'netbanking' },
+          { method: 'emi' },
+          { method: 'cardless_emi' },
+          { method: 'paylater' }
+        ]
+      }
+    }
+  }
+});
 
 // 3. Webhook HMAC verification
 const raw = JSON.stringify({ entry: [] });
