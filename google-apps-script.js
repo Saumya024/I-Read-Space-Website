@@ -459,12 +459,13 @@ function saveIntake_(data) {
   const lastRow = sheet.getLastRow();
   let headers = [];
   let rowData = [];
+  if (lastRow > 0) ensureColumns_(sheet, ['Client Type']);
 
   if (lastRow === 0) {
     headers = [
       'Name', 'Email', 'Phone', 'Date of Birth', 'Time of Birth', 'Place of Birth',
       'Primary Area', 'Unclear Question', 'Session Type', 'Duration', 'Investment', 'Package',
-      'Session Slot', 'Booking UID', 'Timezone', 'Timestamp'
+      'Session Slot', 'Booking UID', 'Timezone', 'Timestamp', 'Client Type'
     ];
     rowData = buildRowData_(headers, data);
     sheet.appendRow(headers);
@@ -485,6 +486,15 @@ function buildRowData_(headers, data) {
   return headers.map(function(header) {
     const normalizedHeader = header.toString().toLowerCase().trim();
 
+    if (normalizedHeader === 'client type') return data.clientType || '';
+    if ((normalizedHeader.includes('chart2') || normalizedHeader.includes('chart 2')) && normalizedHeader.includes('name')) return data.chart2_name || '';
+    if ((normalizedHeader.includes('chart2') || normalizedHeader.includes('chart 2')) && (normalizedHeader.includes('date of birth') || normalizedHeader.includes('dob'))) return data.chart2_dob || '';
+    if ((normalizedHeader.includes('chart2') || normalizedHeader.includes('chart 2')) && (normalizedHeader.includes('time of birth') || normalizedHeader.includes('tob'))) return data.chart2_tob || '';
+    if ((normalizedHeader.includes('chart2') || normalizedHeader.includes('chart 2')) && (normalizedHeader.includes('place of birth') || normalizedHeader.includes('pob'))) return data.chart2_pob || '';
+    if ((normalizedHeader.includes('chart3') || normalizedHeader.includes('chart 3')) && normalizedHeader.includes('name')) return data.chart3_name || '';
+    if ((normalizedHeader.includes('chart3') || normalizedHeader.includes('chart 3')) && (normalizedHeader.includes('date of birth') || normalizedHeader.includes('dob'))) return data.chart3_dob || '';
+    if ((normalizedHeader.includes('chart3') || normalizedHeader.includes('chart 3')) && (normalizedHeader.includes('time of birth') || normalizedHeader.includes('tob'))) return data.chart3_tob || '';
+    if ((normalizedHeader.includes('chart3') || normalizedHeader.includes('chart 3')) && (normalizedHeader.includes('place of birth') || normalizedHeader.includes('pob'))) return data.chart3_pob || '';
     if (normalizedHeader.includes('name') && !normalizedHeader.includes('phone') && !normalizedHeader.includes('chart')) {
       return data.name || '';
     }
@@ -545,7 +555,8 @@ function doPost(e) {
         action === 'fulfilPaid' || action === 'markStatus' ||
         action === 'heldSlots' || action === 'slotHold' ||
         action === 'cancelCalBooking' ||
-        action === 'waGetState' || action === 'waSetState' || action === 'waHandoff' || action === 'waClientLookup') {
+        action === 'waGetState' || action === 'waSetState' || action === 'waHandoff' || action === 'waClientLookup' ||
+        action === 'returningClientLookup' || action === 'returningBooking') {
       if (!isSharedSecretValid_(data)) {
         return jsonResponse_({ success: false, error: 'Not authorised' });
       }
@@ -553,6 +564,8 @@ function doPost(e) {
       if (action === 'waSetState') return jsonResponse_(waSetState_(data.waId, data.state));
       if (action === 'waHandoff') return jsonResponse_(waHandoff_(data));
       if (action === 'waClientLookup') return jsonResponse_({ success: true, client: waClientLookup_(data.waId) });
+      if (action === 'returningClientLookup') return jsonResponse_(returningClientLookup_(data));
+      if (action === 'returningBooking') return jsonResponse_(returningBooking_(data.data || {}));
       if (action === 'pendingBooking') return jsonResponse_(savePendingBooking_(data));
       if (action === 'pendingMentorship') return jsonResponse_(savePendingMentorship_(data));
       if (action === 'fulfilPaid') return jsonResponse_(fulfilPaid_(data));
@@ -704,13 +717,16 @@ function savePendingBooking_(data) {
   var sheet = spreadsheet.getSheetByName(SHEET_NAME);
   if (!sheet) return { success: false, error: 'Sheet not found' };
   if (findRowByOrderId_(sheet, data.orderId)) return { success: true, duplicate: true };
-  var headers = ensureColumns_(sheet, ['Status', 'Razorpay Order ID', 'Razorpay Payment ID', 'Slot Start ISO', 'Booking UID', 'Timezone']);
+  var headers = ensureColumns_(sheet, ['Status', 'Razorpay Order ID', 'Razorpay Payment ID', 'Slot Start ISO', 'Booking UID', 'Timezone', 'Client Type']);
   var rowData = buildRowData_(headers, {
     name: d.name, email: d.email, phone: d.phone, dob: d.dob, tob: d.tob,
     pob: d.pob, area: d.area, unclear: d.unclear, sessionType: d.sessionType,
     duration: d.duration, investment: d.investment, amount: data.amount,
     currency: data.currency, slotLabel: d.slotLabel, slotStart: d.slotStart,
     bookingUid: '', timeZone: d.timeZone, status: 'Pending Payment',
+    clientType: d.clientType || (d.returning ? 'returning_client' : ''),
+    chart2_name: d.chart2_name, chart2_dob: d.chart2_dob, chart2_tob: d.chart2_tob, chart2_pob: d.chart2_pob,
+    chart3_name: d.chart3_name, chart3_dob: d.chart3_dob, chart3_tob: d.chart3_tob, chart3_pob: d.chart3_pob,
     orderId: data.orderId, paymentId: ''
   });
   writeRowAfterData_(sheet, rowData);
@@ -1005,6 +1021,128 @@ function waClientLookup_(waId) {
   }
   return null;
 }
+
+function returningPhoneKey_(phone) {
+  var digits = String(phone || '').replace(/\D/g, '');
+  return digits.length >= 10 ? digits.slice(-10) : '';
+}
+function returningNameKey_(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function returningCellText_(value, kind) {
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    return Utilities.formatDate(value, 'Asia/Kolkata', kind === 'time' ? 'HH:mm' : 'yyyy-MM-dd');
+  }
+  return String(value == null ? '' : value).trim();
+}
+
+// Shared-secret only. The Vercel check endpoint strips client and returns
+// status alone; create-order and returningBooking use client server-side.
+function returningClientLookup_(data) {
+  var target = returningPhoneKey_(data && data.phone);
+  if (!target) return { success: true, status: 'not_found' };
+  var ss = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
+  var sources = [
+    { sheet: ss.getSheetByName(SHEET_NAME), phone: 'Phone', rank: 2 },
+    { sheet: ss.getSheetByName('Mentorship Applications'), phone: 'WhatsApp', rank: 1 }
+  ];
+  var byIdentity = {};
+  sources.forEach(function(source) {
+    var sheet = source.sheet;
+    if (!sheet || sheet.getLastRow() < 2) return;
+    var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(String);
+    var phoneCol = headers.indexOf(source.phone);
+    if (phoneCol < 0) return;
+    var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues();
+    values.forEach(function(cells, index) {
+      if (returningPhoneKey_(cells[phoneCol]) !== target) return;
+      var row = {};
+      headers.forEach(function(h, j) { row[h] = cells[j]; });
+      var name = String(row.Name || '').trim();
+      var status = String(row.Status || '').toLowerCase();
+      if (!name || /test/.test(name.toLowerCase())) return;
+      if (/pending|failed|cancel|refund|slot lost/.test(status)) return;
+      var identity = returningNameKey_(name);
+      if (!identity) return;
+      var tob = returningCellText_(row['Time of Birth'], 'time');
+      var unknownTob = /don'?t know|not known|unknown/i.test(tob) ||
+        /no|don'?t know|not known/i.test(String(row['Knows Birth Time'] || ''));
+      var candidate = {
+        name: name,
+        email: normalizeEmail_(row.Email),
+        dob: returningCellText_(row['Date of Birth'], 'date'),
+        tob: unknownTob ? '' : tob,
+        pob: returningCellText_(row['Place of Birth']),
+        timeOfBirthAccuracy: unknownTob ? "Don't know time of birth" : 'Provided time of birth',
+        rank: source.rank,
+        rowIndex: index
+      };
+      var existing = byIdentity[identity];
+      if (!existing) { byIdentity[identity] = candidate; return; }
+      // Latest booking row wins; fill gaps from older or Mentorship rows.
+      var newer = candidate.rank > existing.rank ||
+        (candidate.rank === existing.rank && candidate.rowIndex > existing.rowIndex);
+      var primary = newer ? candidate : existing;
+      var fallback = newer ? existing : candidate;
+      ['name', 'email', 'dob', 'tob', 'pob', 'timeOfBirthAccuracy'].forEach(function(key) {
+        if (!primary[key] && fallback[key]) primary[key] = fallback[key];
+      });
+      byIdentity[identity] = primary;
+    });
+  });
+  var clients = Object.keys(byIdentity).map(function(key) { return byIdentity[key]; });
+  if (!clients.length) return { success: true, status: 'not_found' };
+  var suppliedName = returningNameKey_(data.returningName || data.name);
+  if (suppliedName) {
+    clients = clients.filter(function(client) {
+      var key = returningNameKey_(client.name);
+      return key === suppliedName || key.indexOf(suppliedName) !== -1 || suppliedName.indexOf(key) !== -1;
+    });
+    if (!clients.length) return { success: true, status: 'not_found' };
+  }
+  if (clients.length > 1) return { success: true, status: 'name_required' };
+  var client = clients[0];
+  var suppliedEmail = normalizeEmail_(data.returningEmail || data.email);
+  if (!isValidEmail_(client.email)) {
+    if (!isValidEmail_(suppliedEmail)) return { success: true, status: 'email_required' };
+    client.email = suppliedEmail;
+  }
+  delete client.rank;
+  delete client.rowIndex;
+  return { success: true, status: 'matched', client: client };
+}
+
+function returningBooking_(data) {
+  if (isHoneypotTriggered_(data)) return { success: true, status: 'not_found' };
+  var recaptcha = verifyRecaptcha_(data.recaptchaToken, 'booking');
+  if (!recaptcha.valid) return { success: false, status: 'matched', error: recaptcha.error };
+  var lookup = returningClientLookup_(data);
+  if (lookup.status !== 'matched') return { success: false, status: lookup.status };
+  var merged = {};
+  Object.keys(data).forEach(function(key) { merged[key] = data[key]; });
+  merged.name = lookup.client.name;
+  merged.email = lookup.client.email;
+  merged.dob = lookup.client.dob;
+  merged.tob = lookup.client.tob;
+  merged.pob = lookup.client.pob;
+  merged.timeOfBirthAccuracy = lookup.client.timeOfBirthAccuracy;
+  merged.clientType = 'returning_client';
+  merged.start = data.slotStart;
+  if (!isValidDuration_(merged.duration) || !isValidSlotStart_(merged.start) || !merged.area) {
+    return { success: false, status: 'matched', error: 'Please choose a valid upcoming time slot.' };
+  }
+  var rateLimit = checkRateLimit_(merged.email, 'createBooking');
+  if (!rateLimit.allowed) return { success: false, status: 'matched', error: rateLimit.error };
+  var cal = createBookingWithIdempotency_(merged);
+  if (!cal.success) {
+    return { success: false, status: 'matched', error: cal.error || 'That time is no longer available. Please choose another slot.' };
+  }
+  merged.bookingUid = cal.data && cal.data.uid ? cal.data.uid : '';
+  var saved = saveIntake_(merged);
+  if (!saved.success) console.error('Returning intake save failed after Cal booking');
+  return { success: true, status: 'matched', uid: merged.bookingUid };
+}
+
 
 function waHandoff_(data) {
   try {

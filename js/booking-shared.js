@@ -406,6 +406,9 @@
     if (booking.sessionType === 'audio' || booking.sessionType === 'video') {
       params.set('format', booking.sessionType);
     }
+    if (booking.returning || new URLSearchParams(window.location.search).get('returning') === '1') {
+      params.set('returning', '1');
+    }
     return 'intake.html?' + params.toString();
   }
 

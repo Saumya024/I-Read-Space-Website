@@ -11,6 +11,7 @@ import crypto from 'crypto';
 import { appsScript, razorpay, priceFor, calSlotAvailable } from './_razorpay.js';
 
 export const LINKS_URL = 'https://ireadspace.com/links.html';
+export const RETURNING_LINKS_URL = LINKS_URL + '?returning=1';
 export const MENTORSHIP_URL = 'https://ireadspace.com/mentorship.html';
 export const REGIONAL_LINE = 'Regional pricing applies. International bookings use global rates.';
 
@@ -351,9 +352,10 @@ export async function handleMessage(msg, deps = defaultDeps) {
     return;
   }
   if (actionId === 'book:website') {
+    const existing = await identify();
     state.step = null;
     await deps.setState(waId, state);
-    await deps.send(ctaUrlMsg(waId, COPY.bookWebsite, 'Open Booking', LINKS_URL));
+    await deps.send(ctaUrlMsg(waId, COPY.bookWebsite, 'Open Booking', existing ? RETURNING_LINKS_URL : LINKS_URL));
     return;
   }
   if (actionId === 'book:chat') {

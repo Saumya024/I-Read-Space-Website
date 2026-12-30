@@ -72,8 +72,19 @@
     return fetchJson('/api/razorpay/create-order', payload, 25000)
     .then(function (out) {
       if (out.d && out.d.fallback === 'whatsapp') return { fallback: true };
-      if (!out.ok || !out.d || !out.d.orderId) throw new Error((out.d && out.d.error) || 'Payment could not be started (error ' + out.status + '). Please try again or message on WhatsApp.');
+      if (!out.ok || !out.d || !out.d.orderId) {
+        var orderError = new Error((out.d && out.d.error) || 'Payment could not be started (error ' + out.status + '). Please try again or message on WhatsApp.');
+        orderError.returningStatus = out.d && out.d.status;
+        throw orderError;
+      }
       var order = out.d;
+      if (order.prefill) {
+        cleanPrefill = {
+          name: order.prefill.name || cleanPrefill.name,
+          email: String(order.prefill.email || cleanPrefill.email || '').trim(),
+          contact: normaliseContact(order.prefill.contact || cleanPrefill.contact)
+        };
+      }
       return loadCheckout().then(function () {
         return new Promise(function (resolve, reject) {
           var rzp = new global.Razorpay({

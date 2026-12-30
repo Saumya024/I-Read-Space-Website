@@ -3,11 +3,12 @@
 // and the client runs the existing WhatsApp payment-link flow until
 // International Payments is approved.
 import { priceFor, isIndia, razorpay, appsScript, json, mentorshipGeo, calSlotAvailable } from '../_razorpay.js';
+import { lookupReturning, mergeReturning } from '../_returning.js';
 
 export default async function handler(req, res) {
 
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
-  const body = req.body || {};
+  let body = req.body || {};
   const kind = body.kind === 'mentorship' ? 'mentorship' : 'session';
   if (body.website) return json(res, 200, { fallback: 'whatsapp' }); // honeypot
 
@@ -15,6 +16,13 @@ export default async function handler(req, res) {
 
   const amountRupees = priceFor(kind, body);
   if (!amountRupees) return json(res, 400, { error: 'Invalid session selection.' });
+  if (kind === 'session' && body.returning) {
+    const lookup = await lookupReturning(body);
+    if (lookup.status !== 'matched' || !lookup.client) {
+      return json(res, 422, { status: lookup.status, error: 'We could not match those details. Please complete the form, or message on WhatsApp.' });
+    }
+    body = mergeReturning(body, lookup.client);
+  }
   if (!body.name || !body.email) return json(res, 400, { error: 'Name and email are required.' });
   if (kind === 'session' && !body.slotStart) return json(res, 400, { error: 'Please choose a time slot.' });
 
@@ -74,6 +82,7 @@ export default async function handler(req, res) {
     amount: order.amount,
     currency: order.currency,
     name: 'I Read Space',
-    description: kind === 'mentorship' ? 'Four-Week Mentorship' : 'Clarity Session'
+    description: kind === 'mentorship' ? 'Four-Week Mentorship' : 'Clarity Session',
+    prefill: { name: body.name || '', email: body.email || '', contact: body.phone || body.whatsapp || '' }
   });
 }
