@@ -63,6 +63,9 @@ assert.strictEqual(normaliseContact('09876543210'), '+919876543210');
 assert.strictEqual(normaliseContact('919876543210'), '+919876543210');
 assert.strictEqual(normaliseContact('(98765) 43210'), '+919876543210');
 assert.strictEqual(normaliseContact(''), '');
-assert(checkoutJs.includes('readonly: { email:'), 'prefill must be readonly in Checkout');
+assert(checkoutJs.includes('readonly: { email:'), 'email prefill must be readonly in Checkout');
+assert(!checkoutJs.includes('contact: !!cleanPrefill.contact'), 'contact must not be readonly: it rendered blank in preview test');
+const createOrder = fs.readFileSync(new URL('../api/razorpay/create-order.js', import.meta.url), 'utf8');
+assert(!createOrder.includes('diag'), 'temporary diag endpoint must be removed before main');
 
 console.log('All Razorpay checkout tests passed.');

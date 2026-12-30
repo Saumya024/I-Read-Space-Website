@@ -45,10 +45,13 @@
     });
   }
 
-  // Razorpay expects contact as +<country code><number>. Intake and
-  // Mentorship forms already collected name, email and phone, so normalise
-  // here and mark email/contact readonly in Checkout: the customer never
-  // re-enters them.
+  // Razorpay docs: prefill.contact format is +<country code><number>
+  // (example +919000090000). Intake and Mentorship forms already collected
+  // name, email and phone, so normalise here. Email stays readonly.
+  // Contact is deliberately NOT readonly: in the 30 Dec 2026 preview test
+  // a correctly formatted +91 contact rendered blank under readonly, which
+  // forces re-entry; prefilled-but-editable shows the number and still
+  // never asks the customer to type it from scratch.
   function normaliseContact(raw) {
     var v = String(raw || '').trim().replace(/[\s\-()]/g, '');
     if (!v) return '';
@@ -81,7 +84,7 @@
             name: order.name,
             description: order.description,
             prefill: cleanPrefill,
-            readonly: { email: !!cleanPrefill.email, contact: !!cleanPrefill.contact },
+            readonly: { email: !!cleanPrefill.email },
             theme: { color: '#431039' },
             modal: { ondismiss: function () { reject(new Error('Payment was not completed. Your slot is not booked yet. You can try again when ready.')); } },
             handler: function (response) {
