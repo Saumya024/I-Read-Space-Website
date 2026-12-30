@@ -210,14 +210,19 @@ export const defaultDeps = {
   }
 };
 
+// Name comes from the WhatsApp profile and phone from the chat itself,
+// so neither is asked. Birth details are collected one by one.
 const DETAIL_STEPS = [
-  ['name', 'Your full name, please.'],
-  ['email', 'Your email address, please. The booking confirmation goes there.'],
   ['dob', 'Your date of birth, for example 14 Aug 1992.'],
   ['tob', 'Your time of birth, as exact as you know it. If you do not know it, write what you do know, for example morning or evening.'],
   ['pob', 'Your place of birth, city and country.'],
   ['area', 'Which area would you like to look at: Career, Business, Money, Relationships or Health? You can add your main question in the same message.']
 ];
+
+// Internal placeholder only: Cal.com attendee and sheet rows need an email
+// value, WhatsApp clients are never asked for one. Never shown to client.
+function placeholderEmail(waId) { return 'wa-' + waId + '@ireadspace.com'; }
+function msgName(state) { return state.name || ''; }
 
 async function startHandoff(deps, waId, state, name, lastText, reason) {
   state.step = null;
@@ -291,6 +296,7 @@ export async function handleMessage(msg, deps = defaultDeps) {
   }
   if (actionId.startsWith('slot:')) {
     state.slotStart = actionId.slice(5);
+    if (msg.name) state.name = msg.name;
     state.step = 'detail:0';
     await deps.setState(waId, state);
     await deps.send(textMsg(waId, 'Good choice: ' + slotLabel(state.slotStart) + '.\n\n' + DETAIL_STEPS[0][1]));
@@ -307,11 +313,6 @@ export async function handleMessage(msg, deps = defaultDeps) {
     const idx = Number(state.step.slice(7));
     const [field] = DETAIL_STEPS[idx];
     const value = rawText.trim();
-    if (field === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-      await deps.setState(waId, state);
-      await deps.send(textMsg(waId, 'That email looks incomplete. Please check it and send it again.'));
-      return;
-    }
     state[field] = value;
     if (idx + 1 < DETAIL_STEPS.length) {
       state.step = 'detail:' + (idx + 1);
@@ -322,7 +323,7 @@ export async function handleMessage(msg, deps = defaultDeps) {
     state.step = 'pay_choice';
     await deps.setState(waId, state);
     await deps.send(buttonsMsg(waId,
-      'Thank you, ' + state.name + '. Your ' + state.duration + ' minute ' + state.format + ' session is held for ' + slotLabel(state.slotStart) + ' while you pay.\n\nAll charges are listed here: ' + LINKS_URL + '\n' + REGIONAL_LINE + '\n\nPay here in INR, or use the page for pricing in your country currency.',
+      'Thank you' + (state.name ? ', ' + state.name : '') + '. Your ' + state.duration + ' minute ' + state.format + ' session is held for ' + slotLabel(state.slotStart) + ' while you pay.\n\nAll charges are listed here: ' + LINKS_URL + '\n' + REGIONAL_LINE + '\n\nPay here in INR, or use the page for pricing in your country currency.',
       [['pay:inr', 'Pay in INR'], ['pay:other', 'Other Currency'], ['intent:handoff', 'Talk to Saumyaa']]));
     return;
   }
@@ -377,7 +378,7 @@ async function createPayment(deps, waId, state) {
   // Recheck before payment: Cal availability plus sheet holds, same as
   // website checkout. A taken slot never reaches payment.
   const available = await deps.slotAvailable(state.duration, state.slotStart).catch(() => null);
-  const held = available === false ? true : await deps.slotHold(state.slotStart, state.email).catch(() => false);
+  const held = available === false ? true : await deps.slotHold(state.slotStart, placeholderEmail(waId)).catch(() => false);
   if (available === false || held) {
     state.step = 'slot';
     await deps.setState(waId, state);
@@ -388,13 +389,13 @@ async function createPayment(deps, waId, state) {
   let result;
   try {
     result = await deps.createOrderAndLink({
-      name: state.name, email: state.email, phone: waId, dob: state.dob, tob: state.tob,
+      name: state.name || 'WhatsApp client', email: placeholderEmail(waId), phone: waId, dob: state.dob, tob: state.tob,
       pob: state.pob, area: state.area, sessionType: state.format, duration: state.duration,
       slotStart: state.slotStart
     });
   } catch (e) {
     console.error('WhatsApp payment creation failed:', e.message);
-    await startHandoff(deps, waId, state, state.name, 'Payment link creation failed', 'payment_failure');
+    await startHandoff(deps, waId, state, state.name || msgName(state), 'Payment link creation failed', 'payment_failure');
     return;
   }
   state.step = null; state.orderId = result.orderId;
