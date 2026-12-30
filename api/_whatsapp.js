@@ -25,6 +25,7 @@ export const COPY = {
   bookChoice: 'Sure! Just pick your booking option:\n🌐 Book via Website (Fastest)\n💬 Book Here in Chat',
   bookWebsite: 'Here’s the link to view all services, see pricing in your currency, pick your slot, and complete your booking in one go: 👉 ' + LINKS_URL,
   bookChat: 'Sure! Please share a brief note on what you\'d like to discuss. Saumyaa will connect with you shortly to help set this up.',
+  internationalPayment: 'Thank you. Saumyaa will send your payment details here shortly. Your selected time is held for 24 hours while payment is completed.',
   slots: 'See live slots in your timezone here: ' + LINKS_URL,
   mentorship: 'Four-Week Mentorship: four 60-minute one-to-one sessions, See, Decide, Act, Shift. Details and charges: ' + MENTORSHIP_URL,
   handoff: 'Please write your question in one message. Saumyaa will reply here herself.',
@@ -232,15 +233,25 @@ export const defaultDeps = {
       }
     });
     return { orderId: order.id, paymentUrl: link.short_url };
+  },
+  createInternationalPending: async (booking) => {
+    const manualId = 'irs_intl_' + String(booking.phone).replace(/\D/g, '') + '_' + new Date(booking.slotStart).getTime();
+    const pending = await appsScript({
+      action: 'pendingBooking', orderId: manualId, amount: null, currency: null,
+      status: 'Pending International Payment',
+      data: { ...booking, investment: 'International manual', slotLabel: slotLabel(booking.slotStart), timeZone: 'Asia/Kolkata' }
+    });
+    if (!pending || !pending.success) throw new Error('Pending international row failed');
+    return { manualId };
   }
 };
 
-async function startHandoff(deps, waId, state, name, lastText, reason, replyText = COPY.handoff) {
+async function startHandoff(deps, waId, state, name, lastText, reason, replyText = COPY.handoff, details = '') {
   state.step = null;
   state.handedOff = true;
   state.pausedUntil = Date.now() + 24 * 3600000;
   await deps.setState(waId, state);
-  await deps.handoffAlert({ waId, name: name || '', reason, lastMessage: String(lastText || '').slice(0, 500) });
+  await deps.handoffAlert({ waId, name: name || '', reason, lastMessage: String(lastText || '').slice(0, 500), details: String(details || '').slice(0, 1000) });
   const alertNumber = (process.env.WHATSAPP_ALERT_NUMBER || '').replace(/\D/g, '');
   if (alertNumber && alertNumber !== waId) {
     await deps.send(textMsg(alertNumber, 'I Read Space WhatsApp handoff (' + reason + ') from ' + (name || waId) + ': ' + String(lastText || '').slice(0, 300))).catch(() => null);
@@ -386,9 +397,13 @@ async function sendSummary(deps, waId, state) {
   ];
   if (b.mode === 'returning') lines.push('Your saved details will be used, nothing to re-enter.');
   if (b.chart2_name) lines.push('Additional chart: ' + b.chart2_name);
-  lines.push('', 'The payment page will show the amount before you pay. Shall I hold this slot and send it?');
-  await deps.send(buttonsMsg(waId, lines.join('\n'),
-    [['bk:confirm', 'Confirm and Pay'], ['bk:change', 'Change'], ['bk:cancel', 'Cancel Booking']]));
+  lines.push('', 'How would you like to pay?');
+  await deps.send(listMsg(waId, lines.join('\n'), 'Choose Payment', [
+    ['bk:pay_inr', 'Pay in INR', 'Automatic secure payment link'],
+    ['bk:pay_international', 'International Payment', 'Saumyaa will send payment details'],
+    ['bk:change', 'Change', 'Change time or session'],
+    ['bk:cancel', 'Cancel Booking', '']
+  ]));
 }
 
 async function handleBooking(deps, waId, state, actionId, rawText, profileName) {
@@ -537,14 +552,15 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
     await deps.send(buttonsMsg(waId, 'No trouble, I have cancelled that booking attempt. How may we help you today?', MAIN_BUTTONS));
     return;
   }
-  if (actionId === 'bk:confirm') return confirmBooking(deps, waId, state, profileName);
+  if (actionId === 'bk:confirm' || actionId === 'bk:pay_inr') return confirmBooking(deps, waId, state, profileName, 'inr');
+  if (actionId === 'bk:pay_international') return confirmBooking(deps, waId, state, profileName, 'international');
 
   // Unrecognised input mid-booking: gently re-ask the current step.
   await save(deps, waId, state);
   await deps.send(textMsg(waId, 'Please use the options above, or tap Chat with Saumyaa from the menu if you would rather write to her.'));
 }
 
-async function confirmBooking(deps, waId, state, profileName) {
+async function confirmBooking(deps, waId, state, profileName, paymentMethod = 'inr') {
   const b = bk(state);
   let payload;
   if (b.mode === 'returning') {
@@ -587,6 +603,28 @@ async function confirmBooking(deps, waId, state, profileName) {
     return sendSlotDates(deps, waId, state);
   }
 
+  if (paymentMethod === 'international') {
+    try {
+      const manual = await deps.createInternationalPending(payload);
+      if (!manual || !manual.manualId) throw new Error('No manual pending id');
+    } catch (e) {
+      console.error('International pending creation failed:', e.message);
+      await startHandoff(deps, waId, state, payload.name || profileName, 'International pending creation failed', 'payment_failure', COPY.bookChat);
+      return;
+    }
+    state.booking = {};
+    const details = [
+      'Name: ' + payload.name,
+      'Session: ' + payload.duration + ' minutes, ' + (payload.sessionType === 'video' ? 'Video' : 'Audio'),
+      'Slot: ' + slotLabel(payload.slotStart),
+      'Phone: +' + payload.phone,
+      'Email: ' + payload.email,
+      'Area: ' + payload.area
+    ].join('\n');
+    await startHandoff(deps, waId, state, payload.name || profileName,
+      'International manual payment requested', 'international_payment', COPY.internationalPayment, details);
+    return;
+  }
   let result;
   try {
     result = await deps.createOrderAndLink(payload);
@@ -632,7 +670,13 @@ export async function handleMessage(msg, deps = defaultDeps) {
 
   if (msg.flowResponse) {
     const r = msg.flowResponse;
-    if (r.payment_url && state.lastFlowOrderId !== r.order_id) {
+    if (r.payment_method === 'international' && state.lastFlowManualId !== r.manual_id) {
+      state.lastFlowManualId = r.manual_id || r.slot_start;
+      state.step = null; state.handedOff = true;
+      state.pausedUntil = Date.now() + 24 * 3600000;
+      await deps.setState(waId, state);
+      await deps.send(textMsg(waId, COPY.internationalPayment));
+    } else if (r.payment_url && state.lastFlowOrderId !== r.order_id) {
       state.lastFlowOrderId = r.order_id || r.payment_url;
       state.step = null;
       await deps.setState(waId, state);

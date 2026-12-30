@@ -83,7 +83,9 @@ function fakeDeps() {
     heldSlots: async () => ['2027-01-27T16:00:00.000Z'],
     slotAvailable: async () => true,
     slotHold: async () => false,
-    createOrderAndLink: async (b) => { depsRef.lastBooking = b; return { orderId: 'order_test', paymentUrl: 'https://rzp.io/rzp/test' }; }
+    createOrderAndLink: async (b) => { depsRef.lastBooking = b; return { orderId: 'order_test', paymentUrl: 'https://rzp.io/rzp/test' }; },
+    lastInternational: null,
+    createInternationalPending: async (b) => { depsRef.lastInternational = b; return { manualId: 'irs_intl_test' }; }
   };
   return depsRef;
 }
@@ -202,9 +204,10 @@ await drive(dn, [lst('bk:area:Career'), btn('bk:add_unclear'), 'Career change ti
 assert(bodyOf(dn).includes('add one more chart'));
 await drive(dn, [btn('bk:add_chart'), 'Partner Name', '1 Jan 1990', btn('bk:tob_unknown'), 'Pune, India']);
 assert(bodyOf(dn).includes('Here is your session'));
-assert(bodyOf(dn).includes('Confirm and Pay'));
-assert(!/₹|\$\d|india or outside|pay in inr|other currency/i.test(JSON.stringify(dn.sent)), 'no price or country in chat booking');
-await drive(dn, [btn('bk:confirm')]);
+assert(bodyOf(dn).includes('Pay in INR'));
+assert(bodyOf(dn).includes('International Payment'));
+assert(!/₹|\$\d|india or outside|other currency/i.test(JSON.stringify(dn.sent)), 'no price or country in chat booking');
+await drive(dn, [btn('bk:pay_inr')]);
 assert.strictEqual(dn.sent.at(-1).interactive.type, 'cta_url');
 assert.strictEqual(dn.sent.at(-1).interactive.action.parameters.display_text, 'Pay Securely');
 assert.strictEqual(dn.lastBooking.name, 'New Client');
@@ -238,7 +241,7 @@ await drive(dr, [btn('bk:returning_yes'), btn('bk:duration:60'), btn('bk:format:
   lst('bk:slotdate:2027-01-27'), lst('bk:slot:2027-01-27T15:00:00.000Z')]);
 assert(bodyOf(dr).includes('primary area'), 'returning skips name/email/birth');
 assert(!JSON.stringify(dr.sent).includes('1990-01-01'), 'stored birth details never sent to chat');
-await drive(dr, [lst('bk:area:Money'), btn('bk:skip'), btn('bk:skip'), btn('bk:confirm')]);
+await drive(dr, [lst('bk:area:Money'), btn('bk:skip'), btn('bk:skip'), btn('bk:pay_inr')]);
 assert.strictEqual(dr.lastBooking.clientType, 'returning_client');
 assert.strictEqual(dr.lastBooking.email, 'old@example.com');
 assert.strictEqual(dr.lastBooking.dob, '1990-01-01');
@@ -283,7 +286,7 @@ dt.slotAvailable = async () => false;
 await drive(dt, [btn('book:chat'), btn('bk:first_time'), btn('bk:duration:60'), btn('bk:format:audio'),
   lst('bk:slotdate:2027-01-27'), lst('bk:slot:2027-01-27T15:00:00.000Z'),
   'T Client', 't@example.com', '3 Mar 1993', '7 am', 'Surat, India', lst('bk:area:Business'),
-  btn('bk:skip'), btn('bk:skip'), btn('bk:confirm')]);
+  btn('bk:skip'), btn('bk:skip'), btn('bk:pay_international')]);
 assert(JSON.stringify(dt.sent).includes('just taken'));
 assert.strictEqual(dt.lastBooking, null);
 
@@ -293,12 +296,29 @@ df.createOrderAndLink = async () => { throw new Error('Razorpay unavailable'); }
 await drive(df, [btn('book:chat'), btn('bk:first_time'), btn('bk:duration:60'), btn('bk:format:audio'),
   lst('bk:slotdate:2027-01-27'), lst('bk:slot:2027-01-27T15:00:00.000Z'),
   'F Client', 'f@example.com', '4 Apr 1994', '6 am', 'Indore, India', lst('bk:area:Relationships'),
-  btn('bk:skip'), btn('bk:skip'), btn('bk:confirm')]);
+  btn('bk:skip'), btn('bk:skip'), btn('bk:pay_inr')]);
 assert.strictEqual(df.sent.at(-1).text.body, COPY.bookChat);
 assert.strictEqual(df.state.handedOff, true);
 assert.strictEqual(df.alerts.at(-1).reason, 'payment_failure');
 const dfCount = df.sent.length;
 await drive(df, ['hi']);
 assert.strictEqual(df.sent.length, dfCount, 'automation stays stopped after payment handover');
+
+// International manual: no Razorpay, exact copy, alert details, handover stops
+const di = fakeDeps();
+di.returningLookup = async () => ({ status: 'matched', client: { name: 'Old Client', email: 'old@example.com', dob: '1990-01-01', tob: '09:00', pob: 'Pune, India' } });
+di.createOrderAndLink = async () => { throw new Error('Razorpay must not be called'); };
+await drive(di, [btn('book:chat'), btn('bk:returning_yes'), btn('bk:duration:60'), btn('bk:format:video'),
+  lst('bk:slotdate:2027-01-27'), lst('bk:slot:2027-01-27T15:00:00.000Z'),
+  lst('bk:area:Money'), btn('bk:skip'), btn('bk:skip'), btn('bk:pay_international')]);
+assert.strictEqual(di.sent.at(-1).text.body, COPY.internationalPayment);
+assert.strictEqual(di.lastInternational.clientType, 'returning_client');
+assert.strictEqual(di.lastInternational.dob, '1990-01-01');
+assert.strictEqual(di.state.handedOff, true);
+assert.strictEqual(di.alerts.at(-1).reason, 'international_payment');
+for (const bit of ['Old Client','60 minutes, Video','IST','+'+from,'old@example.com','Area: Money']) assert(di.alerts.at(-1).details.includes(bit), bit);
+const diCount = di.sent.length;
+await drive(di, ['hi']);
+assert.strictEqual(di.sent.length, diCount);
 
 console.log('All WhatsApp automation tests passed.');

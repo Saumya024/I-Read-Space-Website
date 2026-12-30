@@ -508,11 +508,13 @@ function buildRowData_(headers, data) {
     if (normalizedHeader.includes('session type')) return data.sessionType || '';
     if (normalizedHeader.includes('duration') || normalizedHeader.includes('minutes')) return data.duration || '';
     if (normalizedHeader === 'amount') {
+      if (data.amount === null) return '';
       const raw = String(data.amount != null && data.amount !== '' ? data.amount : (data.investment || data.price || ''));
       const num = parseFloat(raw.replace(/[^0-9.]/g, ''));
       return isNaN(num) ? '' : num;
     }
     if (normalizedHeader === 'currency') {
+      if (data.currency === null) return '';
       if (data.currency) return data.currency;
       const raw = String(data.investment || data.price || data.amount || '');
       return raw.replace(/[0-9,.\s]/g, '') || 'INR';
@@ -723,7 +725,7 @@ function savePendingBooking_(data) {
     pob: d.pob, area: d.area, unclear: d.unclear, sessionType: d.sessionType,
     duration: d.duration, investment: d.investment, amount: data.amount,
     currency: data.currency, slotLabel: d.slotLabel, slotStart: d.slotStart,
-    bookingUid: '', timeZone: d.timeZone, status: 'Pending Payment',
+    bookingUid: '', timeZone: d.timeZone, status: data.status || 'Pending Payment',
     clientType: d.clientType || (d.returning ? 'returning_client' : ''),
     chart2_name: d.chart2_name, chart2_dob: d.chart2_dob, chart2_tob: d.chart2_tob, chart2_pob: d.chart2_pob,
     chart3_name: d.chart3_name, chart3_dob: d.chart3_dob, chart3_tob: d.chart3_tob, chart3_pob: d.chart3_pob,
@@ -888,10 +890,11 @@ function heldSlotStarts_() {
     var iso = slot instanceof Date ? slot.toISOString() : String(slot);
     if (isNaN(new Date(iso).getTime())) return;
     if (status === 'Paid') { out.push(iso); return; }
-    if (status === 'Pending Payment') {
+    if (status === 'Pending Payment' || status === 'Pending International Payment') {
       var ts = tsCol === -1 ? null : row[tsCol];
       var tsMs = ts instanceof Date ? ts.getTime() : new Date(ts).getTime();
-      if (!tsMs || isNaN(tsMs) || tsMs >= cutoff) out.push(iso);
+      var holdCutoff = status === 'Pending International Payment' ? Date.now() - 24 * 60 * 60 * 1000 : cutoff;
+      if (!tsMs || isNaN(tsMs) || tsMs >= holdCutoff) out.push(iso);
     }
   });
   return out;
@@ -923,10 +926,11 @@ function slotHeldFor_(slotStart, email) {
     if (new Date(iso).getTime() !== target) continue;
     var status = String(row[statusCol] || '');
     if (status === 'Paid') return true;
-    if (status !== 'Pending Payment') continue;
+    if (status !== 'Pending Payment' && status !== 'Pending International Payment') continue;
     var ts = tsCol === -1 ? null : row[tsCol];
     var tsMs = ts instanceof Date ? ts.getTime() : new Date(ts).getTime();
-    if (tsMs && !isNaN(tsMs) && tsMs < cutoff) continue;
+    var holdCutoff = status === 'Pending International Payment' ? Date.now() - 24 * 60 * 60 * 1000 : cutoff;
+    if (tsMs && !isNaN(tsMs) && tsMs < holdCutoff) continue;
     var rowEmail = emailCol === -1 ? '' : String(row[emailCol] || '').trim().toLowerCase();
     if (mine && rowEmail === mine) continue;
     return true;
@@ -1154,7 +1158,8 @@ function waHandoff_(data) {
         'Name: ' + (data.name || '(not given)') + '\n' +
         'WhatsApp: +' + (data.waId || '') + '\n' +
         'Reason: ' + (data.reason || '') + '\n' +
-        'Last message: ' + (data.lastMessage || '') + '\n\n' +
+        'Last message: ' + (data.lastMessage || '') + '\n' +
+        (data.details ? '\n' + data.details + '\n' : '') + '\n' +
         'Automation is paused for this conversation for 24 hours.');
     }
   } catch (e) {

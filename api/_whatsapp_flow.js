@@ -72,7 +72,7 @@ export function flowMsg(to, flowId, flowToken, recognized = false) {
 }
 
 const CARRY = ['client_type','returning_name','duration','format','appointment_date','slot_start',
-  'name','email','dob','knows_tob','tob','pob','area','unclear'];
+  'name','email','dob','knows_tob','tob','pob','area','unclear','payment_method'];
 function carry(data = {}) {
   const out = {};
   for (const key of CARRY) out[key] = data[key] == null ? '' : String(data[key]);
@@ -96,7 +96,9 @@ export const flowDeps = {
     const out = await appsScript({ action: 'slotHold', slotStart, email }).catch(() => null);
     return !!(out && out.held);
   },
-  createOrderAndLink: null
+  createOrderAndLink: null,
+  createInternationalPending: null,
+  handoffAlert: async () => null
 };
 
 export async function handleFlowPayload(payload, deps) {
@@ -221,6 +223,27 @@ export async function handleFlowPayload(payload, deps) {
           min_date: new Date().toISOString().slice(0, 10),
           max_date: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
           error_message: 'That time was just taken. Please pick another date.' } };
+      }
+      if (data.payment_method === 'international') {
+        const manual = await deps.createInternationalPending(booking);
+        const details = [
+          'Name: ' + booking.name,
+          'Session: ' + booking.duration + ' minutes, ' + (booking.sessionType === 'video' ? 'Video' : 'Audio'),
+          'Slot: ' + new Date(booking.slotStart).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) + ' IST',
+          'Phone: +' + booking.phone,
+          'Email: ' + booking.email,
+          'Area: ' + booking.area
+        ].join('\n');
+        await deps.handoffAlert({ waId, name: booking.name, reason: 'international_payment',
+          lastMessage: 'International manual payment requested', details }).catch(() => null);
+        return { screen: 'SUCCESS', data: { extension_message_response: { params: {
+          flow_token: payload.flow_token, payment_method: 'international',
+          manual_id: manual.manualId, slot_start: booking.slotStart,
+          duration: String(booking.duration), format: booking.sessionType
+        } } } };
+      }
+      if (data.payment_method !== 'inr') {
+        return { screen: 'SUMMARY', data: { ...data, error_message: 'Please choose how you would like to pay.' } };
       }
       const result = await deps.createOrderAndLink(booking);
       return { screen: 'SUCCESS', data: { extension_message_response: { params: {

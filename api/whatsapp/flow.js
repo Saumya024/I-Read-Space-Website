@@ -44,7 +44,9 @@ export default async function handler(req, res) {
       ...flowDeps,
       fetchSlots: (duration) => fetchCalSlots(duration),
       slotAvailable: (duration, slotStart) => calSlotAvailable(duration, slotStart),
-      createOrderAndLink: defaultDeps.createOrderAndLink
+      createOrderAndLink: defaultDeps.createOrderAndLink,
+      createInternationalPending: defaultDeps.createInternationalPending,
+      handoffAlert: defaultDeps.handoffAlert
     });
     res.setHeader('Content-Type', 'text/plain');
     return res.status(200).send(encryptFlowResponse(response, decrypted.aesKey, decrypted.iv));

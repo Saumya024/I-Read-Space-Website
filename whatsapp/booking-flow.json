@@ -726,6 +726,14 @@
         "summary_text": {
           "type": "string",
           "__example__": ""
+        },
+        "payment_method": {
+          "type": "string",
+          "__example__": "inr"
+        },
+        "error_message": {
+          "type": "string",
+          "__example__": ""
         }
       },
       "layout": {
@@ -741,11 +749,27 @@
               },
               {
                 "type": "TextCaption",
-                "text": "Your slot is held while you complete secure payment."
+                "text": "Choose how you would like to pay."
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "payment_method",
+                "label": "Payment",
+                "required": true,
+                "data-source": [
+                  {
+                    "id": "inr",
+                    "title": "Pay in INR"
+                  },
+                  {
+                    "id": "international",
+                    "title": "International Payment"
+                  }
+                ]
               },
               {
                 "type": "Footer",
-                "label": "Hold My Slot",
+                "label": "Confirm Booking",
                 "on-click-action": {
                   "name": "data_exchange",
                   "payload": {
@@ -762,7 +786,8 @@
                     "pob": "${data.pob}",
                     "returning_name": "${data.returning_name}",
                     "area": "${data.area}",
-                    "unclear": "${data.unclear}"
+                    "unclear": "${data.unclear}",
+                    "payment_method": "${form.payment_method}"
                   }
                 }
               }

@@ -24,6 +24,7 @@ assert.strictEqual(flow.screens.at(-1).terminal, true);
 const flowText = JSON.stringify(flow);
 assert(!/₹|Rs\.?\s?\d|\$\d/.test(flowText), 'no prices in Flow');
 assert(!flowText.includes('—'), 'no em dash in Flow');
+assert(flowText.includes('Pay in INR') && flowText.includes('International Payment'));
 
 // Crypto roundtrip exactly as Meta client does it
 const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -77,7 +78,10 @@ const deps = {
     assert.strictEqual(booking.clientType, 'returning_client');
     assert.strictEqual(booking.duration, 60);
     return { orderId: 'order_flow', paymentUrl: 'https://rzp.io/rzp/flow' };
-  }
+  },
+  lastInternational: null, alerts: [],
+  createInternationalPending: async (booking) => { deps.lastInternational = booking; return { manualId: 'irs_intl_flow' }; },
+  handoffAlert: async (info) => { deps.alerts.push(info); }
 };
 const call = (screen, data, action = 'data_exchange') =>
   handleFlowPayload({ version: '4.0', action, screen, data, flow_token: token }, deps);
@@ -109,9 +113,16 @@ assert.strictEqual(out.screen, 'AREA');
 out = await call('AREA', { ...base, email: 'old@example.com', area: 'Career & Finances', unclear: '' });
 assert.strictEqual(out.screen, 'SUMMARY');
 assert(out.data.summary_text.includes('60 minutes'));
-out = await call('SUMMARY', { ...base, email: 'old@example.com', area: 'Career & Finances', unclear: '' });
+out = await call('SUMMARY', { ...base, email: 'old@example.com', area: 'Career & Finances', unclear: '', payment_method: 'inr' });
 assert.strictEqual(out.screen, 'SUCCESS');
 assert.strictEqual(out.data.extension_message_response.params.payment_url, 'https://rzp.io/rzp/flow');
+out = await call('SUMMARY', { ...base, email: 'old@example.com', area: 'Career & Finances', unclear: '', payment_method: 'international' });
+assert.strictEqual(out.screen, 'SUCCESS');
+assert.strictEqual(out.data.extension_message_response.params.payment_method, 'international');
+assert.strictEqual(out.data.extension_message_response.params.manual_id, 'irs_intl_flow');
+assert.strictEqual(deps.lastInternational.clientType, 'returning_client');
+assert.strictEqual(deps.alerts.at(-1).reason, 'international_payment');
+for (const bit of ['Old Client','60 minutes, Audio','IST','+'+waId,'old@example.com','Area: Career & Finances']) assert(deps.alerts.at(-1).details.includes(bit), bit);
 assert.strictEqual(out.data.extension_message_response.params.flow_token, token);
 
 // New client validation: email required once
@@ -166,6 +177,16 @@ assert.strictEqual(sent.at(-1).interactive.action.parameters.url, 'https://rzp.i
 const count = sent.length;
 await handleMessage({ ...extracted[0], id: 'nfm2' }, waDeps);
 assert.strictEqual(sent.length, count);
+// International Flow completion: exact copy, handed off, duplicate suppressed
+state = null; sent.length = 0;
+const manualMsg = { from: waId, id: 'nfm3', name: 'Old', text: '', flowResponse: {
+  payment_method: 'international', manual_id: 'irs_intl_flow', slot_start: '2027-01-27T15:00:00.000Z' } };
+await handleMessage(manualMsg, waDeps);
+assert.strictEqual(sent.at(-1).text.body, COPY.internationalPayment);
+assert.strictEqual(state.handedOff, true);
+const manualCount = sent.length;
+await handleMessage({ ...manualMsg, id: 'nfm4' }, waDeps);
+assert.strictEqual(sent.length, manualCount);
 
 // No secrets in new files
 for (const f of ['api/_whatsapp_flow.js', 'api/whatsapp/flow.js', 'whatsapp/booking-flow.json']) {
