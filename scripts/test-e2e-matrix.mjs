@@ -20,7 +20,7 @@ const paySession=(req,res)=>paymentApi({...req,body:{...req.body,action:'session
 const payManual=(req,res)=>paymentApi({...req,body:{...req.body,action:'manual'}},res);
 const payStart=(req,res)=>paymentApi({...req,body:{...req.body,action:'start'}},res);
 const {makeBookingToken}=await import('../api/_booking_token.js');
-const booking={name:'Test Client',phone:'919876543210',duration:60,sessionType:'audio',slotStart:'2027-01-27T15:00:00.000Z',timeZone:'Europe/London',area:'Career',dob:'1990-01-01',tob:'9 am',pob:'Pune, India'};
+const booking={name:'Test Client',phone:'919876543210',duration:60,sessionType:'audio',slotStart:'2027-01-27T15:00:00.000Z',timeZone:'Europe/London',area:'Career & Wealth',dob:'1990-01-01',tob:'9 am',pob:'Pune, India'};
 const token=makeBookingToken(booking);
 // Geo India: body tries GB, header IN wins, India price
 let res=mockRes();await createOrder({method:'POST',headers:{'x-vercel-ip-country':'IN'},body:{...booking,country:'GB',region:'gb'}},res);

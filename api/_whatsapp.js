@@ -285,7 +285,9 @@ async function startHandoff(deps, waId, state, name, lastText, reason, replyText
 // email the client typed to disambiguate, and payment re-looks-up the
 // profile to merge into the pending row. No prices, predictions, remedies,
 // or country questions/inference in chat.
-const AREAS = ['Career', 'Business', 'Money', 'Relationships', 'Health'];
+const AREAS = ['Career & Wealth', 'Relationships', 'Health & Wellbeing', 'Open Session'];
+const AREA_ALIASES = { Career:'Career & Wealth', Business:'Career & Wealth', Money:'Career & Wealth', 'Career & Finances':'Career & Wealth', 'Marriage & Relationships':'Relationships', Health:'Health & Wellbeing', 'Family & Children':'Relationships', 'Personal / Spiritual Growth':'Open Session', 'Open session':'Open Session', Other:'Open Session' };
+function normalizeArea(a){ return AREAS.includes(a) ? a : (AREA_ALIASES[a] || 'Open Session'); }
 
 async function returningLookup(deps, waId, name) {
   if (deps.returningLookup) {
@@ -374,7 +376,7 @@ async function askDetail(deps, waId, state, field) {
   await save(deps, waId, state);
   if (field === 'area') {
     await deps.send(listMsg(waId, 'What is the primary area for this session?', 'Choose Area',
-      [...AREAS.map((a) => ['bk:area:' + a, a, '']), ['bk:area:Other', 'Other', 'Tell us in your words']]));
+      AREAS.map((a) => ['bk:area:' + a, a, ''])));
   } else if (field === 'unclear') {
     await deps.send(buttonsMsg(waId, 'If you would like, please add a note on what feels most unclear right now. It is optional. Saumyaa personally reads every note before your session, and it helps her prepare for you.',
       [['bk:add_unclear', 'Add a Note'], ['bk:skip', 'Skip']]));
@@ -528,12 +530,7 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
 
   if (actionId.startsWith('bk:area:')) {
     const area = actionId.slice(8);
-    if (area === 'Other') {
-      state.step = 'bk:detail:area_text';
-      await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'Tell me the primary area in your words.'))]);
-      return;
-    }
-    b.area = area;
+    b.area = normalizeArea(area);
     return nextDetail(deps, waId, state, 'area');
   }
   if (actionId === 'bk:add_unclear') {
@@ -645,7 +642,7 @@ async function confirmBooking(deps, waId, state, profileName) {
     };
   }
   Object.assign(payload, {
-    area: b.area || '', unclear: b.unclear || '',
+    area: b.area ? normalizeArea(b.area) : '', unclear: b.unclear || '',
     sessionType: b.format, duration: b.duration, slotStart: b.slotStart, timeZone: b.timeZone || 'Asia/Kolkata',
     chart2_name: b.chart2_name || '', chart2_dob: b.chart2_dob || '',
     chart2_tob: b.chart2_tob || '', chart2_pob: b.chart2_pob || ''

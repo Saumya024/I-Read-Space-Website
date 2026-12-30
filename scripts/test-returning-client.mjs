@@ -18,7 +18,7 @@ const matchedApps = async (payload) => {
 };
 const lookup = await lookupReturning({ phone: '+919876543210' }, matchedApps);
 assert.strictEqual(lookup.status, 'matched');
-const merged = mergeReturning({ phone: '+919876543210', area: 'Career & Finances', name: 'Spoof', email: 'spoof@example.com' }, lookup.client);
+const merged = mergeReturning({ phone: '+919876543210', area: 'Career & Wealth', name: 'Spoof', email: 'spoof@example.com' }, lookup.client);
 assert.strictEqual(merged.name, 'Old Client');
 assert.strictEqual(merged.email, 'old@example.com');
 assert.strictEqual(merged.clientType, 'returning_client');

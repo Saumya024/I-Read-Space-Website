@@ -579,28 +579,20 @@
                 "required": true,
                 "data-source": [
                   {
-                    "id": "Career & Finances",
-                    "title": "Career & Finances"
+                    "id": "Career & Wealth",
+                    "title": "Career & Wealth"
                   },
                   {
-                    "id": "Marriage & Relationships",
-                    "title": "Marriage & Relationships"
+                    "id": "Relationships",
+                    "title": "Relationships"
                   },
                   {
                     "id": "Health & Wellbeing",
                     "title": "Health & Wellbeing"
                   },
                   {
-                    "id": "Family & Children",
-                    "title": "Family & Children"
-                  },
-                  {
-                    "id": "Personal / Spiritual Growth",
-                    "title": "Personal / Spiritual Growth"
-                  },
-                  {
-                    "id": "Open session",
-                    "title": "Open session"
+                    "id": "Open Session",
+                    "title": "Open Session"
                   }
                 ]
               },

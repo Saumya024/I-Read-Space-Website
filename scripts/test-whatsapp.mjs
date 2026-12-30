@@ -211,7 +211,7 @@ await drive(dn, [btn('bk:tob_unknown')]);
 assert(bodyOf(dn).includes('No worries. Just share your date of birth.'));
 await drive(dn, ['14 Aug 1992']);
 assert(bodyOf(dn).includes('primary area'));
-await drive(dn, [lst('bk:area:Career'), btn('bk:add_unclear'), 'Career change timing is unclear']);
+await drive(dn, [lst('bk:area:Career & Wealth'), btn('bk:add_unclear'), 'Career change timing is unclear']);
 assert(bodyOf(dn).includes('add one more chart'));
 await drive(dn, [btn('bk:add_chart'), btn('bk:tob_unknown')]);
 assert(bodyOf(dn).includes('No worries. Just share their full name and date of birth.'));
@@ -226,7 +226,7 @@ assert.strictEqual(dn.lastBooking.name, 'New Client');
 assert.strictEqual(dn.lastBooking.email, 'booking+919876543210@ireadspace.com');
 assert.strictEqual(dn.lastBooking.pob, '');
 assert.strictEqual(dn.lastBooking.tob, 'Exact time not known');
-assert.strictEqual(dn.lastBooking.area, 'Career');
+assert.strictEqual(dn.lastBooking.area, 'Career & Wealth');
 assert.strictEqual(dn.lastBooking.unclear, 'Career change timing is unclear');
 assert.strictEqual(dn.lastBooking.chart2_name, 'Partner Name');
 assert.strictEqual(dn.lastBooking.chart2_tob, 'Exact time not known');
@@ -238,7 +238,7 @@ assert.strictEqual(dn.lastBooking.phone, from);
 const dc = fakeDeps();
 await drive(dc, [btn('book:chat'), btn('bk:first_time'), btn('bk:duration:30'), btn('bk:format:video'), btn('bk:tz:ist'),
   lst('bk:slotdate:2027-01-27'), lst('bk:slot:2027-01-27T15:00:00.000Z'),
-  'C Client', '2 Feb 1991, 9:40 am, Jaipur, India', lst('bk:area:Health'), btn('bk:skip')]);
+  'C Client', '2 Feb 1991, 9:40 am, Jaipur, India', lst('bk:area:Health & Wellbeing'), btn('bk:skip')]);
 assert(bodyOf(dc).includes('Here is your session'), '30 min skips additional chart');
 assert(!bodyOf(dc).includes('Change Time') && !bodyOf(dc).includes('Cancel Booking'));
 assert.strictEqual(dc.sent.at(-1).interactive.action.parameters.display_text, 'Complete Payment');
@@ -254,7 +254,7 @@ await drive(dr, [btn('bk:returning_yes'), btn('bk:duration:60'), btn('bk:format:
   lst('bk:slotdate:2027-01-27'), lst('bk:slot:2027-01-27T15:00:00.000Z')]);
 assert(bodyOf(dr).includes('primary area'), 'returning skips name/email/birth');
 assert(!JSON.stringify(dr.sent).includes('1990-01-01'), 'stored birth details never sent to chat');
-await drive(dr, [lst('bk:area:Money'), btn('bk:skip'), btn('bk:skip')]);
+await drive(dr, [lst('bk:area:Career & Wealth'), btn('bk:skip'), btn('bk:skip')]);
 assert.strictEqual(dr.lastBooking.clientType, 'returning_client');
 assert.strictEqual(dr.lastBooking.email, 'old@example.com');
 assert.strictEqual(dr.lastBooking.dob, '1990-01-01');
@@ -267,7 +267,7 @@ await drive(dm, [btn('book:chat'), btn('bk:returning_yes')]);
 assert(bodyOf(dm).includes('How long'));
 assert(!JSON.stringify(dm.sent).toLowerCase().includes('your email'));
 await drive(dm, [btn('bk:duration:60'), btn('bk:format:audio'), btn('bk:tz:ist'), lst('bk:slotdate:2027-01-27'),
-  lst('bk:slot:2027-01-27T15:00:00.000Z'), lst('bk:area:Career'), btn('bk:skip'), btn('bk:skip')]);
+  lst('bk:slot:2027-01-27T15:00:00.000Z'), lst('bk:area:Career & Wealth'), btn('bk:skip'), btn('bk:skip')]);
 assert.strictEqual(dm.lastBooking.email, 'booking+919876543210@ireadspace.com');
 
 // Ambiguous phone: name check, then duration
@@ -294,7 +294,7 @@ const dt = fakeDeps();
 dt.slotAvailable = async () => false;
 await drive(dt, [btn('book:chat'), btn('bk:first_time'), btn('bk:duration:60'), btn('bk:format:audio'), btn('bk:tz:ist'),
   lst('bk:slotdate:2027-01-27'), lst('bk:slot:2027-01-27T15:00:00.000Z'),
-  'T Client', '3 Mar 1993\n7 am\nSurat, India', lst('bk:area:Business'),
+  'T Client', '3 Mar 1993\n7 am\nSurat, India', lst('bk:area:Career & Wealth'),
   btn('bk:skip'), btn('bk:skip')]);
 assert(JSON.stringify(dt.sent).includes('just taken'));
 assert.strictEqual(dt.lastBooking, null);
@@ -320,7 +320,7 @@ const di = fakeDeps();
 di.returningLookup = async () => ({ status: 'matched', client: { name: 'Old Client', email: 'old@example.com', dob: '1990-01-01', tob: '09:00', pob: 'Pune, India' } });
 await drive(di, [btn('book:chat'), btn('bk:returning_yes'), btn('bk:duration:60'), btn('bk:format:video'), btn('bk:tz:ist'),
   lst('bk:slotdate:2027-01-27'), lst('bk:slot:2027-01-27T15:00:00.000Z'),
-  lst('bk:area:Money'), btn('bk:skip'), btn('bk:skip')]);
+  lst('bk:area:Career & Wealth'), btn('bk:skip'), btn('bk:skip')]);
 assert.strictEqual(di.sent.at(-1).interactive.action.parameters.display_text, 'Complete Payment');
 assert.strictEqual(di.lastBooking.clientType, 'returning_client');
 await drive(di, [btn('bk:pay_inr')]);
@@ -467,7 +467,7 @@ assert(JSON.stringify(dtz.sent).includes('Showing times in London time'));
 const tzDateRows=dtz.sent.at(-1).interactive.action.sections[0].rows;
 await drive(dtz,[lst(tzDateRows[0].id)]);
 assert(bodyOf(dtz).includes('IST'), 'local slot shows IST in brackets');
-await drive(dtz,[lst(dtz.sent.at(-1).interactive.action.sections[0].rows[0].id),'TZ Client','1 Jan 1990, 9 am, London, UK',lst('bk:area:Career'),btn('bk:skip'),btn('bk:skip')]);
+await drive(dtz,[lst(dtz.sent.at(-1).interactive.action.sections[0].rows[0].id),'TZ Client','1 Jan 1990, 9 am, London, UK',lst('bk:area:Career & Wealth'),btn('bk:skip'),btn('bk:skip')]);
 assert.strictEqual(dtz.lastBooking.timeZone,'Europe/London');
 assert(bodyOf(dtz).includes('IST') && bodyOf(dtz).includes('filled everything in for you'));
 assert.strictEqual(dtz.sent.at(-1).interactive.action.parameters.display_text,'Complete Payment');
