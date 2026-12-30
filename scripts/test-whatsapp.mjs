@@ -30,16 +30,16 @@ for (const g of ['hi','hello','hey','namaste','good morning','good evening','hi 
 
 // 2. Charges copy: exact short reply, links page only, no regional line,
 // no duration explanation, no quoted price, no country question
-assert.strictEqual(COPY.charges, 'Hello, thank you for writing to I Read Space. All charges are listed here: https://ireadspace.com/links.html Which one would you like to book?');
+assert(COPY.charges.startsWith('You can explore all our session formats')); assert(COPY.charges.includes('reply CHAT'));
 assert(!/regional|international bookings|30 minutes|60 minutes|90 minutes/i.test(COPY.charges));
 assert(!/₹|Rs\.?\s?\d|\$\d/.test(COPY.charges + COPY.mentorship + COPY.discount));
 assert(!/india or outside/i.test(COPY.charges + COPY.mentorship));
 assert(COPY.discount.includes('we do not offer discounts'));
-assert.strictEqual(COPY.welcome, 'Hello! Welcome to I Read Space. How can we help you today?');
+assert.strictEqual(COPY.welcome, 'Hello! Welcome to I Read Space. How may we help you today?');
 const chargesReply = replyForIntent('919876543210', 'charges');
 assert.deepStrictEqual(
   chargesReply.interactive.action.buttons.map((b) => [b.reply.id, b.reply.title]),
-  [['intent:book', 'Book a Session'], ['intent:ask', 'Further Questions']]
+  [['intent:book', 'Book a Session'], ['intent:faqs', 'FAQs']]
 );
 
 // 3. Webhook HMAC verification
@@ -96,46 +96,42 @@ const say = (text, extra = {}) => handleMessage({ from, id: 'm' + (++n), name: '
 
 await say('hi saumyaa');
 assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.welcome);
-assert.deepStrictEqual(deps.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title), ['Book a Session', 'Prices & Services', 'Ask a Quick Question']);
+assert.deepStrictEqual(deps.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title), ['Book a Session', 'Prices & Services', 'FAQs']);
 await say('', { buttonId: 'intent:book' });
-assert.strictEqual(deps.sent.at(-1).interactive.body.text, 'Sure! Just pick your booking option.');
-assert.deepStrictEqual(deps.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title), ['Book on Website', 'Book Here in Chat']);
+assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.bookChoice);
+assert.deepStrictEqual(deps.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title), ['Website (Fastest)', 'Book Here in Chat']);
+await say('', { buttonId: 'book:website' });
+assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.bookWebsite);
+await say('', { buttonId: 'intent:faqs' });
+assert.strictEqual(deps.sent.at(-1).interactive.action.sections[0].rows.length, 5);
+await say('', { listId: 'faq:birth_time' });
+assert(deps.sent.at(-1).interactive.body.text.includes('Ready to book?'));
+await say('charges');
+assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.charges);
 await say('', { buttonId: 'book:chat' });
-assert(deps.sent.at(-1).text.body.includes('full name'));
-await say('Test Client');
-await say('14 Aug 1992');
-assert(deps.sent.at(-1).interactive.action.buttons[0].reply.id === 'tob:unknown');
-await say('', { buttonId: 'tob:unknown' });
-await say('Delhi, India');
-await say('Career, job change timing');
-assert(deps.sent.at(-1).interactive.body.text.includes('How long'));
-await say('', { buttonId: 'duration:60' });
-assert(deps.sent.at(-1).interactive.body.text.includes('Audio or Video'));
-await say('', { buttonId: 'format:audio' });
-const dates = deps.sent.at(-1);
-assert.strictEqual(dates.interactive.type, 'list');
-assert.strictEqual(dates.interactive.action.sections[0].rows.length, 1);
-await say('', { listId: dates.interactive.action.sections[0].rows[0].id });
-const times = deps.sent.at(-1);
-assert.strictEqual(times.interactive.action.sections[0].rows.length, 1, 'held slot filtered out');
-assert(times.interactive.action.sections[0].rows[0].title.includes('8:30 PM IST'), 'actual time shown');
-await say('', { listId: 'slot:2027-01-27T15:00:00.000Z' });
-assert(deps.sent.at(-1).interactive.body.text.includes('8:30 pm IST'));
-assert(!/₹|Rs\.?\s?\d/.test(deps.sent.at(-1).interactive.body.text), 'no price quoted before payment');
-await say('', { buttonId: 'pay:inr' });
-assert(deps.sent.at(-1).text.body.includes('https://rzp.io/rzp/test'));
-assert(deps.sent.at(-1).text.body.includes('Held for 30 minutes'));
-assert.strictEqual(deps.state.step, null);
+assert.strictEqual(deps.sent.at(-1).text.body, COPY.bookChat);
+assert.strictEqual(deps.state.handedOff, true);
+const stoppedAt = deps.sent.length;
+await say('hi');
+await say('charges');
+assert.strictEqual(deps.sent.length, stoppedAt, 'handover stops automation completely');
 
-// Existing client: tagged, welcome back, birth details skipped
+// Existing client: tagged and welcome back
 const de = fakeDeps();
 de.clientLookup = async () => ({ tags: ['existing_client'], name: 'Old Client', dob: '1 Jan 1990', tob: '9 am', pob: 'Pune, India' });
 await handleMessage({ from, id: 'e1', name: 'Old', text: 'hello' }, de);
 assert.strictEqual(de.sent.at(-1).interactive.body.text, COPY.welcomeBack);
 assert(de.state.tags.includes('existing_client'));
-await handleMessage({ from, id: 'e2', name: 'Old', text: '', buttonId: 'intent:book' }, de);
-await handleMessage({ from, id: 'e3', name: 'Old', text: '', buttonId: 'book:chat' }, de);
-assert(de.sent.at(-1).text.body.includes('key themes'));
+
+// Personal question and Saumyaa echo both hand over
+const dp = fakeDeps();
+await handleMessage({ from, id: 'p1', name: 'T', text: 'Will my marriage happen next year?' }, dp);
+assert.strictEqual(dp.sent.at(-1).text.body, COPY.bookChat);
+assert.strictEqual(dp.state.handedOff, true);
+const dx = fakeDeps();
+await handleMessage({ from, id: 'x1', name: '', text: '', echo: true }, dx);
+assert.strictEqual(dx.sent.length, 0);
+assert.strictEqual(dx.state.handedOff, true);
 
 // 6. Discount: fixed reply, no handoff, no pause
 const d2 = fakeDeps();
@@ -152,7 +148,7 @@ const sentCount = d3.sent.length;
 await handleMessage({ from, id: 'h2', name: 'T', text: 'charges?' }, d3);
 assert.strictEqual(d3.sent.length, sentCount, 'paused conversation stays silent');
 await handleMessage({ from, id: 'h3', name: 'T', text: 'menu' }, d3);
-assert.strictEqual(d3.sent.at(-1).interactive.body.text, COPY.welcome);
+assert.strictEqual(d3.sent.length, sentCount, 'handover does not resume');
 
 // 8. Slot label carries IST
 assert(slotLabel('2027-01-27T15:00:00.000Z').includes('IST'));

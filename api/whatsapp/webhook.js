@@ -25,6 +25,9 @@ export function extractMessages(payload) {
       const value = change.value || {};
       const names = {};
       for (const c of value.contacts || []) names[c.wa_id] = c.profile && c.profile.name;
+      for (const m of value.message_echoes || []) {
+        out.push({ from: m.to, id: m.id, name: '', text: '', buttonId: '', listId: '', echo: true });
+      }
       for (const m of value.messages || []) {
         const msg = { from: m.from, id: m.id, name: names[m.from] || '', text: '', buttonId: '', listId: '' };
         if (m.type === 'text') msg.text = (m.text && m.text.body) || '';

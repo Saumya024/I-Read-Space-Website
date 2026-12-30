@@ -15,11 +15,13 @@ export const MENTORSHIP_URL = 'https://ireadspace.com/mentorship.html';
 export const REGIONAL_LINE = 'Regional pricing applies. International bookings use global rates.';
 
 export const COPY = {
-  welcome: 'Hello! Welcome to I Read Space. How can we help you today?',
-  welcomeBack: 'Welcome back. Lovely to hear from you again. How can I help you today?',
-  charges: 'Hello, thank you for writing to I Read Space. All charges are listed here: ' + LINKS_URL + ' Which one would you like to book?',
+  welcome: 'Hello! Welcome to I Read Space. How may we help you today?',
+  welcomeBack: 'Welcome back. Lovely to hear from you again. How may we help you today?',
+  charges: 'You can explore all our session formats, mentorship options, and pricing in your local currency right here: 👉 ' + LINKS_URL + ', or reply CHAT if you\'d like Saumyaa to connect with you directly.',
   discount: 'Prices are fixed for everyone, and we do not offer discounts. See all charges here: ' + LINKS_URL,
-  bookChoice: 'Sure! Just pick your booking option.',
+  bookChoice: 'Sure! Just pick your booking option:\n🌐 Book via Website (Fastest)\n💬 Book Here in Chat',
+  bookWebsite: 'Here’s the link to view all services, see pricing in your currency, pick your slot, and complete your booking in one go: 👉 ' + LINKS_URL,
+  bookChat: 'Sure! Please share a brief note on what you\'d like to discuss. Saumyaa will connect with you shortly to help set this up.',
   slots: 'See live slots in your timezone here: ' + LINKS_URL,
   mentorship: 'Four-Week Mentorship: four 60-minute one-to-one sessions, See, Decide, Act, Shift. Details and charges: ' + MENTORSHIP_URL,
   handoff: 'Please write your question in one message. Saumyaa will reply here herself.',
@@ -130,18 +132,35 @@ export function ctaUrlMsg(to, body, title, url) {
   return { to, type: 'interactive', interactive: { type: 'cta_url', body: { text: body }, action: { name: 'cta_url', parameters: { display_text: title.slice(0, 20), url } } } };
 }
 
-const MAIN_BUTTONS = [['intent:book', 'Book a Session'], ['intent:charges', 'Prices & Services'], ['intent:ask', 'Ask a Quick Question']];
-const EXISTING_BUTTONS = [['intent:book', 'Book a Session'], ['intent:ask', 'Ask a Quick Question']];
+const MAIN_BUTTONS = [['intent:book', 'Book a Session'], ['intent:charges', 'Prices & Services'], ['intent:faqs', 'FAQs']];
+const EXISTING_BUTTONS = MAIN_BUTTONS;
 
+export const FAQ_ANSWERS = {
+  birth_time: 'An exact birth time allows deeper chart analysis. If you do not know it, you can still book. Share what you know, and Tarot or numerology may support the reading.',
+  session_length: 'Sessions are 30, 60 or 90 minutes, Audio or Video. Choose by how much you would like to cover.',
+  online: 'All Consultations are online, over WhatsApp phone or Google Meet, in Hindi, English or Hinglish.',
+  booking: 'Choose your session, share your birth details, pick a live slot and pay on the website. Your booking confirms on payment.',
+  mentorship: 'Four-Week Mentorship has four 60-minute one-to-one sessions, one each week: See, Decide, Act, Shift.'
+};
+export function faqListMsg(to) {
+  return listMsg(to, 'Choose a question.', 'View FAQs', [
+    ['faq:birth_time', 'Exact birth time?', 'What if I do not know it?'],
+    ['faq:session_length', 'Session lengths', '30, 60 or 90 minutes'],
+    ['faq:online', 'Online and language', 'Where and how sessions happen'],
+    ['faq:booking', 'How booking works', 'Slots, details and payment'],
+    ['faq:mentorship', 'Mentorship', 'Four weeks, four sessions']
+  ]);
+}
 export function replyForIntent(to, intent, existing = false) {
   switch (intent) {
-    case 'charges': return buttonsMsg(to, COPY.charges, [['intent:book', 'Book a Session'], ['intent:ask', 'Further Questions']]);
+    case 'charges': return buttonsMsg(to, COPY.charges, [['intent:book', 'Book a Session'], ['intent:faqs', 'FAQs']]);
     case 'discount': return buttonsMsg(to, COPY.discount, [['intent:book', 'Book a Session'], ['intent:mentorship', 'Mentorship']]);
-    case 'slots': return buttonsMsg(to, COPY.slots, [['intent:book', 'Book a Session'], ['intent:ask', 'Ask a Quick Question']]);
-    case 'mentorship': return buttonsMsg(to, COPY.mentorship, [['intent:book', 'Book a Session'], ['intent:ask', 'Ask a Quick Question']]);
+    case 'slots': return buttonsMsg(to, COPY.slots, [['intent:book', 'Book a Session'], ['intent:faqs', 'FAQs']]);
+    case 'mentorship': return buttonsMsg(to, COPY.mentorship, [['intent:book', 'Book a Session'], ['intent:faqs', 'FAQs']]);
     case 'online': return buttonsMsg(to, COPY.online, MAIN_BUTTONS);
     case 'language': return buttonsMsg(to, COPY.language, MAIN_BUTTONS);
-    case 'details': return buttonsMsg(to, COPY.details, [['intent:book', 'Book a Session'], ['intent:ask', 'Ask a Quick Question']]);
+    case 'details': return buttonsMsg(to, COPY.details, [['intent:book', 'Book a Session'], ['intent:faqs', 'FAQs']]);
+    case 'faqs': return faqListMsg(to);
     case 'welcome': return existing ? buttonsMsg(to, COPY.welcomeBack, EXISTING_BUTTONS) : buttonsMsg(to, COPY.welcome, MAIN_BUTTONS);
     default: return existing ? buttonsMsg(to, COPY.welcomeBack, EXISTING_BUTTONS) : buttonsMsg(to, COPY.fallback, MAIN_BUTTONS);
   }
@@ -240,8 +259,9 @@ const DETAIL_STEPS = [
 function placeholderEmail(waId) { return 'wa-' + waId + '@ireadspace.com'; }
 function msgName(state) { return state.name || ''; }
 
-async function startHandoff(deps, waId, state, name, lastText, reason) {
+async function startHandoff(deps, waId, state, name, lastText, reason, replyText = COPY.handoff) {
   state.step = null;
+  state.handedOff = true;
   state.pausedUntil = Date.now() + 24 * 3600000;
   await deps.setState(waId, state);
   await deps.handoffAlert({ waId, name: name || '', reason, lastMessage: String(lastText || '').slice(0, 500) });
@@ -251,7 +271,7 @@ async function startHandoff(deps, waId, state, name, lastText, reason) {
     // window or an approved utility template. Email alert always fires.
     await deps.send(textMsg(alertNumber, 'I Read Space WhatsApp handoff (' + reason + ') from ' + (name || waId) + ': ' + String(lastText || '').slice(0, 300))).catch(() => null);
   }
-  await deps.send(textMsg(waId, COPY.handoff));
+  if (replyText) await deps.send(textMsg(waId, replyText));
 }
 
 // Handles one inbound message. msg: { from, id, text, buttonId, listId, name }
@@ -267,6 +287,15 @@ export async function handleMessage(msg, deps = defaultDeps) {
   const actionId = msg.buttonId || msg.listId || '';
   const intent = actionId.startsWith('intent:') ? actionId.slice(7) : matchIntent(rawText);
   const greeting = !actionId && isGreeting(rawText);
+  if (msg.echo) {
+    state.handedOff = true; state.step = null;
+    await deps.setState(waId, state);
+    return;
+  }
+  if (state.handedOff) {
+    await deps.setState(waId, state);
+    return;
+  }
 
   async function identify() {
     if (state.clientChecked) return !!state.existingClient;
@@ -313,24 +342,31 @@ export async function handleMessage(msg, deps = defaultDeps) {
     return;
   }
 
+  if (!actionId && normalise(rawText).trim() === 'chat') {
+    await startHandoff(deps, waId, state, msg.name, rawText, 'chat_request', COPY.bookChat);
+    return;
+  }
+  if (!actionId && !intent && /\b(career|job|business|money|marriage|relationship|partner|health|kundli|chart|prediction|remedy|remedies|gemstone|mantra|future|divorce|pregnancy|child|children)\b/i.test(rawText)) {
+    await startHandoff(deps, waId, state, msg.name, rawText, 'personal_question', COPY.bookChat);
+    return;
+  }
   if (actionId === 'book:website') {
     state.step = null;
     await deps.setState(waId, state);
-    await deps.send(ctaUrlMsg(waId, 'Book here. It opens inside WhatsApp, with live slots in your timezone.', 'Open Booking', LINKS_URL));
+    await deps.send(ctaUrlMsg(waId, COPY.bookWebsite, 'Open Booking', LINKS_URL));
     return;
   }
   if (actionId === 'book:chat') {
-    const existing = await identify();
-    if (existing && state.name && state.dob && state.pob) {
-      state.step = 'themes';
-      await deps.setState(waId, state);
-      await deps.send(textMsg(waId, 'Happy to set it up here. What would you like to discuss? Share the key themes.'));
-    } else {
-      state.step = 'detail:0';
-      await deps.setState(waId, state);
-      await deps.send(textMsg(waId, DETAIL_STEPS[0][1]));
-    }
+    await startHandoff(deps, waId, state, msg.name, 'Book Here in Chat', 'book_in_chat', COPY.bookChat);
     return;
+  }
+  if (actionId.startsWith('faq:')) {
+    const answer = FAQ_ANSWERS[actionId.slice(4)];
+    if (answer) {
+      await deps.setState(waId, state);
+      await deps.send(ctaUrlMsg(waId, answer + '\n\nReady to book? Tap here: 👉 ' + LINKS_URL, 'Open Booking', LINKS_URL));
+      return;
+    }
   }
   if (actionId === 'tob:unknown') {
     state.tob = 'Exact time not known';
@@ -406,7 +442,7 @@ export async function handleMessage(msg, deps = defaultDeps) {
   if (intent === 'book') {
     state.step = null; state.fallbackCount = 0;
     await deps.setState(waId, state);
-    await deps.send(buttonsMsg(waId, COPY.bookChoice, [['book:website', 'Book on Website'], ['book:chat', 'Book Here in Chat']]));
+    await deps.send(buttonsMsg(waId, COPY.bookChoice, [['book:website', 'Website (Fastest)'], ['book:chat', 'Book Here in Chat']]));
     return;
   }
   if (intent) {
