@@ -118,6 +118,12 @@
   }
 
   function getToken(action) {
+    // Site key is registered for production only. On preview/staging
+    // domains Google returns invalid-domain and can stall; skip fast.
+    var host = (global.location && global.location.hostname) || '';
+    if (host !== 'ireadspace.com' && host !== 'www.ireadspace.com') {
+      return Promise.resolve('');
+    }
     // No retry on failure: the callers treat the token as best-effort, so a
     // second full load+execute attempt only adds latency to the redirect.
     return loadRecaptcha().then(function () {

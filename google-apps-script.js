@@ -360,10 +360,12 @@ function getEventSlug_(duration) {
 }
 
 function createCalBooking_(data) {
+  // Cal.com expects a UTC ISO start; slots arrive with a +05:30 offset.
+  var startDate = new Date(data.start);
   const payload = {
     eventTypeSlug: getEventSlug_(data.duration),
     username: CAL_USERNAME,
-    start: data.start,
+    start: isNaN(startDate.getTime()) ? data.start : startDate.toISOString(),
     attendee: {
       name: data.name || '',
       email: data.email || '',
@@ -371,8 +373,11 @@ function createCalBooking_(data) {
     }
   };
 
-  if (data.phone) {
-    payload.attendee.phoneNumber = data.phone;
+  // Only send a clean E.164 phone; a malformed number must never fail the
+  // whole booking (phone is not a required booking field).
+  var phone = String(data.phone || '').replace(/[\s\-()]/g, '');
+  if (/^\+\d{7,15}$/.test(phone)) {
+    payload.attendee.phoneNumber = phone;
   }
 
   const headers = {
@@ -416,9 +421,26 @@ function createCalBooking_(data) {
     ? parsed.error.message
     : 'Cal.com booking failed';
 
+  // Log status + sanitised message (no attendee PII) so the real cause is
+  // visible in Executions and in Vercel logs, instead of every failure
+  // looking like a taken slot.
+  var safeMessage = String(message)
+    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[email]')
+    .replace(/\+?\d[\d\s\-]{6,}\d/g, '[phone]')
+    .slice(0, 300);
+  console.error('Cal.com booking failed: HTTP ' + status + ' ' + safeMessage);
+
+  // Only a genuine availability conflict is a lost slot (refund path).
+  // Auth, validation or server errors keep the payment and flag the row
+  // for manual confirmation.
+  var slotLost = status === 409 ||
+    /no available|not available|already booked|slot.*(taken|unavailable)|busy at|conflict/i.test(message);
+
   return {
     success: false,
-    error: message
+    slotLost: slotLost,
+    error: message,
+    errorDetail: { status: status, message: safeMessage }
   };
 }
 
@@ -450,7 +472,7 @@ function saveIntake_(data) {
   } else {
     headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
     rowData = buildRowData_(headers, data);
-    sheet.appendRow(rowData);
+    writeRowAfterData_(sheet, rowData);
   }
 
   return {
@@ -476,11 +498,12 @@ function buildRowData_(headers, data) {
     if (normalizedHeader.includes('session type')) return data.sessionType || '';
     if (normalizedHeader.includes('duration') || normalizedHeader.includes('minutes')) return data.duration || '';
     if (normalizedHeader === 'amount') {
-      const raw = String(data.investment || data.price || data.amount || '');
+      const raw = String(data.amount != null && data.amount !== '' ? data.amount : (data.investment || data.price || ''));
       const num = parseFloat(raw.replace(/[^0-9.]/g, ''));
       return isNaN(num) ? '' : num;
     }
     if (normalizedHeader === 'currency') {
+      if (data.currency) return data.currency;
       const raw = String(data.investment || data.price || data.amount || '');
       return raw.replace(/[0-9,.\s]/g, '') || 'INR';
     }
@@ -488,10 +511,14 @@ function buildRowData_(headers, data) {
       return data.investment || data.price || data.amount || '';
     }
     if (normalizedHeader.includes('package')) return data.isPackage ? 'Yes' : 'No';
+    if (normalizedHeader.includes('slot start iso')) return data.slotStart || '';
     if (normalizedHeader.includes('session slot') || normalizedHeader.includes('slot')) return data.slotLabel || data.slotStart || '';
     if (normalizedHeader.includes('booking uid') || normalizedHeader.includes('booking id')) return data.bookingUid || '';
     if (normalizedHeader.includes('timezone') || normalizedHeader.includes('time zone')) return data.timeZone || '';
-    if (normalizedHeader.includes('timestamp') || normalizedHeader.includes('submitted')) return new Date();
+    if (normalizedHeader === 'status') return data.status || '';
+    if (normalizedHeader.includes('razorpay order')) return data.orderId || '';
+    if (normalizedHeader.includes('razorpay payment')) return data.paymentId || '';
+    if (normalizedHeader.includes('timestamp') || normalizedHeader.includes('time stamp') || normalizedHeader.includes('submitted')) return new Date();
     return '';
   });
 }
@@ -512,6 +539,24 @@ function doPost(e) {
 
     if (action === 'mentorship') {
       return jsonResponse_(saveMentorship_(data));
+    }
+
+    if (action === 'pendingBooking' || action === 'pendingMentorship' ||
+        action === 'fulfilPaid' || action === 'markStatus' ||
+        action === 'heldSlots' || action === 'slotHold' ||
+        action === 'cancelCalBooking') {
+      if (!isSharedSecretValid_(data)) {
+        return jsonResponse_({ success: false, error: 'Not authorised' });
+      }
+      if (action === 'pendingBooking') return jsonResponse_(savePendingBooking_(data));
+      if (action === 'pendingMentorship') return jsonResponse_(savePendingMentorship_(data));
+      if (action === 'fulfilPaid') return jsonResponse_(fulfilPaid_(data));
+      if (action === 'heldSlots') return jsonResponse_({ success: true, slots: heldSlotStarts_() });
+      if (action === 'cancelCalBooking') return jsonResponse_(cancelCalBooking_(data));
+      if (action === 'slotHold') {
+        return jsonResponse_({ success: true, held: slotHeldFor_(data.slotStart, data.email) });
+      }
+      return jsonResponse_(markStatus_(data));
     }
 
     if (data.email && !data.name && !data.dob) {
@@ -584,4 +629,286 @@ function saveMentorship_(data) {
   }
   sheet.appendRow([new Date(), data.name || '', data.email || '', data.whatsapp || '', data.dob || '', data.knowsTob || '', data.tob || '', data.pob || '', data.topic || '', data.other || '', data.story || '', data.questions || '', data.amount || 12000, data.currency || 'INR']);
   return { success: true, message: 'Mentorship application saved' };
+}
+
+// ---------------------------------------------------------------------------
+// Razorpay automated checkout (India-first, added 30 Dec 2026).
+// Server endpoints in api/razorpay/ call these actions with a shared secret
+// stored in Script Properties as APPS_SCRIPT_SHARED_SECRET. The Cal.com
+// booking is created here only after verified payment (fulfilPaid), never at
+// intake. Sheet columns Status, Razorpay Order ID, Razorpay Payment ID and
+// Slot Start ISO are created on first use if missing.
+// ---------------------------------------------------------------------------
+
+function isSharedSecretValid_(data) {
+  var expected = PropertiesService.getScriptProperties().getProperty('APPS_SCRIPT_SHARED_SECRET') || '';
+  return !!expected && !!data.sharedSecret && data.sharedSecret === expected;
+}
+
+function ensureColumns_(sheet, names) {
+  var headers = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 1)).getValues()[0];
+  names.forEach(function(name) {
+    if (headers.indexOf(name) === -1) {
+      sheet.getRange(1, headers.length + 1).setValue(name);
+      headers.push(name);
+    }
+  });
+  return headers;
+}
+
+function findRowByOrderId_(sheet, orderId) {
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var col = headers.indexOf('Razorpay Order ID');
+  if (col === -1 || sheet.getLastRow() < 2) return null;
+  var values = sheet.getRange(2, col + 1, sheet.getLastRow() - 1, 1).getValues();
+  for (var i = 0; i < values.length; i++) {
+    if (String(values[i][0]) === String(orderId)) {
+      return { row: i + 2, headers: headers };
+    }
+  }
+  return null;
+}
+
+function setCellByHeader_(sheet, found, header, value) {
+  var col = found.headers.indexOf(header);
+  if (col !== -1) sheet.getRange(found.row, col + 1).setValue(value);
+}
+
+function getCellByHeader_(sheet, found, header) {
+  var col = found.headers.indexOf(header);
+  return col === -1 ? '' : sheet.getRange(found.row, col + 1).getValue();
+}
+
+// Amount/Currency formula columns run to row 201, so appendRow lands new
+// bookings at row 202+, far below the real data. Write after the last row
+// that has a Name instead.
+function writeRowAfterData_(sheet, rowData) {
+  var last = Math.max(sheet.getLastRow(), 1);
+  var names = sheet.getRange(1, 1, last, 1).getValues();
+  var target = 2;
+  for (var i = names.length - 1; i >= 1; i--) {
+    if (String(names[i][0] || '').trim() !== '') { target = i + 2; break; }
+  }
+  sheet.getRange(target, 1, 1, rowData.length).setValues([rowData]);
+  return target;
+}
+
+function savePendingBooking_(data) {
+  var d = data.data || {};
+  var spreadsheet = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
+  var sheet = spreadsheet.getSheetByName(SHEET_NAME);
+  if (!sheet) return { success: false, error: 'Sheet not found' };
+  if (findRowByOrderId_(sheet, data.orderId)) return { success: true, duplicate: true };
+  var headers = ensureColumns_(sheet, ['Status', 'Razorpay Order ID', 'Razorpay Payment ID', 'Slot Start ISO', 'Booking UID', 'Timezone']);
+  var rowData = buildRowData_(headers, {
+    name: d.name, email: d.email, phone: d.phone, dob: d.dob, tob: d.tob,
+    pob: d.pob, area: d.area, unclear: d.unclear, sessionType: d.sessionType,
+    duration: d.duration, investment: d.investment, amount: data.amount,
+    currency: data.currency, slotLabel: d.slotLabel, slotStart: d.slotStart,
+    bookingUid: '', timeZone: d.timeZone, status: 'Pending Payment',
+    orderId: data.orderId, paymentId: ''
+  });
+  writeRowAfterData_(sheet, rowData);
+  return { success: true };
+}
+
+function savePendingMentorship_(data) {
+  var d = data.data || {};
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('Mentorship Applications');
+  if (!sheet) {
+    sheet = ss.insertSheet('Mentorship Applications');
+    sheet.appendRow(['Timestamp','Name','Email','WhatsApp','Date of Birth','Knows Birth Time','Time of Birth','Place of Birth','Topics','Other Topic','Where You Keep Getting Stuck','Questions Before We Begin','Amount','Currency']);
+  }
+  if (findRowByOrderId_(sheet, data.orderId)) return { success: true, duplicate: true };
+  var headers = ensureColumns_(sheet, ['Status', 'Razorpay Order ID', 'Razorpay Payment ID']);
+  var values = {
+    'Timestamp': new Date(), 'Name': d.name || '', 'Email': d.email || '',
+    'WhatsApp': d.whatsapp || '', 'Date of Birth': d.dob || '',
+    'Knows Birth Time': d.knowsTob || '', 'Time of Birth': d.tob || '',
+    'Place of Birth': d.pob || '', 'Topics': d.topic || '',
+    'Other Topic': d.other || '', 'Where You Keep Getting Stuck': d.story || '',
+    'Questions Before We Begin': d.questions || '',
+    'Amount': data.amount, 'Currency': data.currency,
+    'Status': 'Pending Payment', 'Razorpay Order ID': data.orderId,
+    'Razorpay Payment ID': ''
+  };
+  sheet.appendRow(headers.map(function(h) { return values[h] != null ? values[h] : ''; }));
+  return { success: true };
+}
+
+// Idempotent: a Paid row with a Booking UID (sessions) returns as-is, so
+// verify + webhook racing each other creates at most one Cal.com booking.
+function fulfilPaid_(data) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var spreadsheet = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
+
+    var bookings = spreadsheet.getSheetByName(SHEET_NAME);
+    var found = bookings ? findRowByOrderId_(bookings, data.orderId) : null;
+    if (found) {
+      var status = String(getCellByHeader_(bookings, found, 'Status') || '');
+      var existingUid = getCellByHeader_(bookings, found, 'Booking UID');
+      if (status === 'Paid' && existingUid) {
+        return { success: true, kind: 'session', bookingUid: existingUid, alreadyPaid: true };
+      }
+      var slotIso = getCellByHeader_(bookings, found, 'Slot Start ISO');
+      var cal = createCalBooking_({
+        duration: getCellByHeader_(bookings, found, 'Duration'),
+        start: slotIso instanceof Date ? slotIso.toISOString() : String(slotIso),
+        name: getCellByHeader_(bookings, found, 'Name'),
+        email: getCellByHeader_(bookings, found, 'Email'),
+        phone: getCellByHeader_(bookings, found, 'Phone'),
+        timeZone: getCellByHeader_(bookings, found, 'Timezone') || 'Asia/Kolkata'
+      });
+      if (!cal.success) {
+        setCellByHeader_(bookings, found, 'Razorpay Payment ID', data.paymentId || '');
+        if (cal.slotLost) {
+          return { success: false, slotLost: true, error: cal.error, errorDetail: cal.errorDetail || null };
+        }
+        // Paid, but Cal.com failed for a non-availability reason. Keep the
+        // payment, flag for manual confirmation; a later fulfilPaid call
+        // (webhook retry) tries the booking again.
+        setCellByHeader_(bookings, found, 'Status', 'Paid, booking needs manual confirmation');
+        return { success: false, bookingFailed: true, error: cal.error, errorDetail: cal.errorDetail || null };
+      }
+      var uid = cal.data && cal.data.uid ? cal.data.uid : '';
+      setCellByHeader_(bookings, found, 'Booking UID', uid);
+      setCellByHeader_(bookings, found, 'Status', 'Paid');
+      setCellByHeader_(bookings, found, 'Razorpay Payment ID', data.paymentId || '');
+      return { success: true, kind: 'session', bookingUid: uid };
+    }
+
+    var mentorship = spreadsheet.getSheetByName('Mentorship Applications');
+    var mFound = mentorship ? findRowByOrderId_(mentorship, data.orderId) : null;
+    if (mFound) {
+      setCellByHeader_(mentorship, mFound, 'Status', 'Paid');
+      setCellByHeader_(mentorship, mFound, 'Razorpay Payment ID', data.paymentId || '');
+      return { success: true, kind: 'mentorship' };
+    }
+
+    return { success: false, error: 'Order not found in sheet' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Authorised cleanup/ops action: cancel a Cal.com booking by UID using the
+// CAL_API_KEY script property, so no dashboard login is needed. Gated by the
+// shared secret like the other Razorpay actions above.
+function cancelCalBooking_(data) {
+  var uid = String((data && data.bookingUid) || '').trim();
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(uid)) {
+    return { success: false, error: 'Invalid booking UID' };
+  }
+  var apiKey = getCalApiKey_();
+  if (!apiKey) return { success: false, error: 'CAL_API_KEY not set' };
+  var response = UrlFetchApp.fetch(
+    'https://api.cal.com/v2/bookings/' + encodeURIComponent(uid) + '/cancel',
+    {
+      method: 'post',
+      headers: {
+        'cal-api-version': '2024-08-13',
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + apiKey
+      },
+      payload: JSON.stringify({ cancellationReason: String((data && data.reason) || 'Cancelled by I Read Space').slice(0, 200) }),
+      muteHttpExceptions: true
+    });
+  var status = response.getResponseCode();
+  var parsed = null;
+  try { parsed = JSON.parse(response.getContentText()); } catch (e) {}
+  if (status >= 200 && status < 300) {
+    return { success: true, bookingUid: uid, status: status };
+  }
+  var message = parsed && parsed.error && parsed.error.message
+    ? String(parsed.error.message).slice(0, 300) : 'Cal.com cancel failed';
+  console.error('Cal cancel failed', status, message);
+  return { success: false, bookingUid: uid, status: status, error: message };
+}
+
+function markStatus_(data) {
+  var spreadsheet = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
+  var sheets = [spreadsheet.getSheetByName(SHEET_NAME), spreadsheet.getSheetByName('Mentorship Applications')];
+  for (var i = 0; i < sheets.length; i++) {
+    if (!sheets[i]) continue;
+    var found = findRowByOrderId_(sheets[i], data.orderId);
+    if (!found) continue;
+    var current = String(getCellByHeader_(sheets[i], found, 'Status') || '');
+    if (data.onlyIfPending && current !== 'Pending Payment') return { success: true, skipped: true };
+    setCellByHeader_(sheets[i], found, 'Status', data.status || current);
+    if (data.paymentId) setCellByHeader_(sheets[i], found, 'Razorpay Payment ID', data.paymentId);
+    return { success: true };
+  }
+  return { success: false, error: 'Order not found in sheet' };
+}
+
+
+// Slots a new checkout must not take: Paid rows, plus Pending Payment rows
+// from the last 30 minutes (a checkout in progress; older pendings are
+// abandoned and free the slot again).
+function heldSlotStarts_() {
+  var spreadsheet = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
+  var sheet = spreadsheet.getSheetByName(SHEET_NAME);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var statusCol = headers.indexOf('Status');
+  var slotCol = headers.indexOf('Slot Start ISO');
+  var tsCol = headers.indexOf('Time Stamp');
+  if (statusCol === -1 || slotCol === -1) return [];
+  var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues();
+  var cutoff = Date.now() - 30 * 60 * 1000;
+  var out = [];
+  values.forEach(function (row) {
+    var status = String(row[statusCol] || '');
+    var slot = row[slotCol];
+    if (!slot) return;
+    var iso = slot instanceof Date ? slot.toISOString() : String(slot);
+    if (isNaN(new Date(iso).getTime())) return;
+    if (status === 'Paid') { out.push(iso); return; }
+    if (status === 'Pending Payment') {
+      var ts = tsCol === -1 ? null : row[tsCol];
+      var tsMs = ts instanceof Date ? ts.getTime() : new Date(ts).getTime();
+      if (!tsMs || isNaN(tsMs) || tsMs >= cutoff) out.push(iso);
+    }
+  });
+  return out;
+}
+
+
+// Like heldSlotStarts_ for one slot, but a customer's own pending checkout
+// does not block their retry. A Paid row for the slot blocks everyone.
+function slotHeldFor_(slotStart, email) {
+  var target = new Date(slotStart).getTime();
+  if (!target) return false;
+  var spreadsheet = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
+  var sheet = spreadsheet.getSheetByName(SHEET_NAME);
+  if (!sheet || sheet.getLastRow() < 2) return false;
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var statusCol = headers.indexOf('Status');
+  var slotCol = headers.indexOf('Slot Start ISO');
+  var emailCol = headers.indexOf('Email');
+  var tsCol = headers.indexOf('Time Stamp');
+  if (statusCol === -1 || slotCol === -1) return false;
+  var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues();
+  var cutoff = Date.now() - 30 * 60 * 1000;
+  var mine = String(email || '').trim().toLowerCase();
+  for (var i = 0; i < values.length; i++) {
+    var row = values[i];
+    var slot = row[slotCol];
+    if (!slot) continue;
+    var iso = slot instanceof Date ? slot.toISOString() : String(slot);
+    if (new Date(iso).getTime() !== target) continue;
+    var status = String(row[statusCol] || '');
+    if (status === 'Paid') return true;
+    if (status !== 'Pending Payment') continue;
+    var ts = tsCol === -1 ? null : row[tsCol];
+    var tsMs = ts instanceof Date ? ts.getTime() : new Date(ts).getTime();
+    if (tsMs && !isNaN(tsMs) && tsMs < cutoff) continue;
+    var rowEmail = emailCol === -1 ? '' : String(row[emailCol] || '').trim().toLowerCase();
+    if (mine && rowEmail === mine) continue;
+    return true;
+  }
+  return false;
 }
