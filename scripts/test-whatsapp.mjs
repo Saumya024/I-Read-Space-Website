@@ -2,7 +2,7 @@
 import fs from 'fs';
 import assert from 'assert';
 import crypto from 'crypto';
-import { matchIntent, verifySignature, handleMessage, COPY, slotLabel } from '../api/_whatsapp.js';
+import { matchIntent, verifySignature, handleMessage, replyForIntent, COPY, slotLabel } from '../api/_whatsapp.js';
 import { extractMessages } from '../api/whatsapp/webhook.js';
 
 // 1. Intent routing, incl Hinglish and priority rules
@@ -15,6 +15,11 @@ assert.strictEqual(matchIntent('I want to book a session'), 'book');
 assert.strictEqual(matchIntent('book karna hai'), 'book');
 assert.strictEqual(matchIntent('kab milega slot'), 'slots');
 assert.strictEqual(matchIntent('mentorship charges'), 'mentorship');
+assert.strictEqual(matchIntent('Saumyaa, mentorship charges please'), 'mentorship');
+assert.strictEqual(matchIntent('help me book a session'), 'book');
+assert.strictEqual(matchIntent('doubt about charges'), 'charges');
+assert.strictEqual(matchIntent('question hai, charges kya hai'), 'charges');
+assert.strictEqual(matchIntent('talk to saumyaa about charges'), 'handoff');
 assert.strictEqual(matchIntent('talk to saumyaa'), 'handoff');
 assert.strictEqual(matchIntent('payment failed, money deducted'), 'handoff');
 assert.strictEqual(matchIntent('need to reschedule my session'), 'reschedule');
@@ -22,12 +27,18 @@ assert.strictEqual(matchIntent('hindi me baat ho sakti hai'), 'language');
 assert.strictEqual(matchIntent('birth time nahi pata'), 'details');
 assert.strictEqual(matchIntent('random words here'), null);
 
-// 2. Charges copy: links page only, no quoted price, no country question
-assert(COPY.charges.includes('https://ireadspace.com/links.html'));
-assert(COPY.charges.includes('Regional pricing applies. International bookings use global rates.'));
+// 2. Charges copy: exact short reply, links page only, no regional line,
+// no duration explanation, no quoted price, no country question
+assert.strictEqual(COPY.charges, 'Hello, thank you for writing to I Read Space. All charges are listed here: https://ireadspace.com/links.html Which one would you like to book?');
+assert(!/regional|international bookings|30 minutes|60 minutes|90 minutes/i.test(COPY.charges));
 assert(!/₹|Rs\.?\s?\d|\$\d/.test(COPY.charges + COPY.mentorship + COPY.discount));
 assert(!/india or outside/i.test(COPY.charges + COPY.mentorship));
 assert(COPY.discount.includes('we do not offer discounts'));
+const chargesReply = replyForIntent('919876543210', 'charges');
+assert.deepStrictEqual(
+  chargesReply.interactive.action.buttons.map((b) => [b.reply.id, b.reply.title]),
+  [['intent:book', 'Book a Session'], ['intent:handoff', 'Further Questions']]
+);
 
 // 3. Webhook HMAC verification
 const raw = JSON.stringify({ entry: [] });
@@ -94,7 +105,8 @@ await say('14 Aug 1992');
 await say('10:30 am');
 await say('Delhi, India');
 await say('Career, job change timing');
-assert(deps.sent.at(-1).interactive.body.text.includes('held'));
+assert(deps.sent.at(-1).interactive.body.text.includes('This time is not held yet.'));
+assert(deps.sent.at(-1).interactive.body.text.includes('hold it for 30 minutes while you complete payment'));
 assert(!/₹|Rs\.?\s?\d/.test(deps.sent.at(-1).interactive.body.text), 'no price quoted before payment');
 await say('', { buttonId: 'pay:inr' });
 assert(deps.sent.at(-1).text.body.includes('https://rzp.io/rzp/test'));
@@ -121,7 +133,11 @@ assert(d3.sent.at(-1).interactive.body.text.includes('welcome to I Read Space'))
 // 8. Slot label carries IST
 assert(slotLabel('2027-01-27T15:00:00.000Z').includes('IST'));
 
-// 9. No secret-shaped strings, no em dashes in new code
+// 9. Apps Script manifest allows MailApp handoff alerts
+const manifest = JSON.parse(fs.readFileSync(new URL('../appsscript.json', import.meta.url), 'utf8'));
+assert(manifest.oauthScopes.includes('https://www.googleapis.com/auth/script.send_mail'));
+
+// 10. No secret-shaped strings, no em dashes in new code
 for (const f of ['api/_whatsapp.js', 'api/whatsapp/webhook.js', 'scripts/test-whatsapp.mjs']) {
   const text = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
   assert(!/rzp_(test|live)_[A-Za-z0-9]/.test(text), f + ' contains a Razorpay key');

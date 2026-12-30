@@ -16,7 +16,7 @@ export const REGIONAL_LINE = 'Regional pricing applies. International bookings u
 
 export const COPY = {
   welcome: 'Hello, welcome to I Read Space. Saumyaa S Singh is a Vedic Astrologer and Tarot Reader. Consultations are online, in English and Hindi, for Career, Business, Money, Relationships and Health.\n\nWhat would you like to do?',
-  charges: 'Hello, thank you for writing to I Read Space.\n\nAll charges are listed here, with open slots in your timezone: ' + LINKS_URL + '\n\n' + REGIONAL_LINE + '\n\n30 minutes suits one clear question. 60 minutes suits one area in depth. 90 minutes suits several connected questions. Sessions are online, in English or Hindi, wherever you are.',
+  charges: 'Hello, thank you for writing to I Read Space. All charges are listed here: ' + LINKS_URL + ' Which one would you like to book?',
   discount: 'Thank you for asking. Prices are fixed for everyone, and we do not offer discounts. This keeps pricing fair and sessions focused on your questions. You can choose 30, 60 or 90 minutes, Audio or Video, here: ' + LINKS_URL,
   bookIntro: 'Hello, thank you for writing to I Read Space. You can book a Clarity Session with Saumyaa here, with all charges listed and live slots in your timezone: ' + LINKS_URL + '\n\nChoose 30, 60 or 90 minutes, Audio or Video. Your booking confirms as soon as payment is done, and the slot is then blocked for you.\n\nOr book here in chat. How long would you like?',
   slots: 'Open slots are live here, shown in your timezone, with all charges listed: ' + LINKS_URL + '\n\nPick a time that suits you and the booking confirms on payment. If nothing there works for you, tell me the days and times that suit you and Saumyaa will check.',
@@ -29,20 +29,23 @@ export const COPY = {
   fallback: 'Hello, thank you for writing to I Read Space. Saumyaa offers Vedic Astrology and Tarot Consultations online, in English and Hindi.\n\nWhat would you like to do?'
 };
 
-// Priority order per keyword-flows.md, with Mentorship above Charges so
-// "mentorship charges" reaches Mentorship. Discount outranks Charges so
-// "discount on charges" gets the fixed-price reply and never hands off.
+// Priority order: explicit human requests and payment or complaint issues
+// hand off first. Specific Mentorship, charges and booking requests then
+// outrank broad handoff words, so "Saumyaa, mentorship charges", "help me
+// book" and "doubt about charges" reach the useful flow. Discount outranks
+// Charges so "discount on charges" gets the fixed-price reply.
 const INTENTS = [
-  ['handoff', ['talk to saumyaa', 'real person', 'call karna', 'question hai', 'saumyaa', 'human', 'person', 'directly', 'khud', 'owner', 'doubt', 'help', 'urgent', 'refund', 'complaint', 'payment failed', 'payment problem', 'paid but', 'money deducted']],
+  ['handoff', ['talk to saumyaa', 'speak to saumyaa', 'real person', 'call karna', 'refund', 'complaint', 'payment failed', 'payment problem', 'paid but', 'money deducted']],
   ['reschedule', ['reschedule', 'cancellation', 'cancel', 'change time', 'time change', 'date change', 'postpone', 'nahi aa paunga', 'nahi aa paungi', 'shift karna']],
   ['discount', ['discount', 'coupon', 'kam karo', 'kam kar do', 'sasta', 'too expensive', 'mehenga', 'price kam', 'concession', 'offer']],
-  ['book', ['book karna hai', 'book karna', 'session book', 'slot book', 'session chahiye', 'baat karni hai', 'milna hai', 'appointment', 'consultation', 'consult', 'booking', 'book', 'reserve']],
   ['mentorship', ['mentorship charges', 'mentorship price', 'four week', '4 week', 'guidance programme', 'weekly sessions', 'long term', 'mentorship', 'mentor', 'programme', 'program', 'course']],
   ['charges', ['charges kya hai', 'price kya hai', 'kitna lagega', 'payment kitna', 'session charges', 'consultation fees', 'how much', 'charges', 'charge', 'pricing', 'price', 'fees', 'fee', 'cost', 'kitna', 'kitne', 'paisa', 'paise', 'rate', 'rates', 'amount']],
+  ['book', ['book karna hai', 'book karna', 'session book', 'slot book', 'session chahiye', 'baat karni hai', 'milna hai', 'appointment', 'consultation', 'consult', 'booking', 'book', 'reserve']],
   ['slots', ['kab milega', 'kab available', 'next available', 'time kya hai', 'appointment kab', 'date milegi', 'this week', 'weekend', 'slots', 'slot', 'timings', 'timing', 'availability', 'available', 'earliest']],
   ['details', ['birth details', 'date of birth', 'birth time', 'time nahi pata', 'place of birth', 'birth place', 'kundli details', 'kya chahiye', 'what do you need', 'details', 'dob', 'janam']],
   ['online', ['in person', 'online', 'offline', 'location', 'kahan', 'address', 'city', 'delhi', 'mumbai', 'meet', 'personally', 'studio', 'office']],
-  ['language', ['hindi me', 'hindi mein', 'english me', 'bol sakti', 'hindi', 'english', 'hinglish', 'language', 'bhasha', 'samajh']]
+  ['language', ['hindi me', 'hindi mein', 'english me', 'bol sakti', 'hindi', 'english', 'hinglish', 'language', 'bhasha', 'samajh']],
+  ['handoff', ['question hai', 'saumyaa', 'human', 'person', 'directly', 'khud', 'owner', 'doubt', 'help', 'urgent']]
 ];
 
 export function normalise(text) {
@@ -120,7 +123,7 @@ const MAIN_BUTTONS = [['intent:charges', 'See Charges'], ['intent:book', 'Book a
 
 export function replyForIntent(to, intent) {
   switch (intent) {
-    case 'charges': return buttonsMsg(to, COPY.charges, [['intent:charges', 'See Charges'], ['intent:mentorship', 'Mentorship Details'], ['intent:handoff', 'Talk to Saumyaa']]);
+    case 'charges': return buttonsMsg(to, COPY.charges, [['intent:book', 'Book a Session'], ['intent:handoff', 'Further Questions']]);
     case 'discount': return buttonsMsg(to, COPY.discount, [['intent:book', 'Book a Session'], ['intent:mentorship', 'Mentorship Details']]);
     case 'slots': return buttonsMsg(to, COPY.slots, [['intent:slots', 'See Open Slots'], ['intent:book', 'Book a Session'], ['intent:handoff', 'Talk to Saumyaa']]);
     case 'mentorship': return buttonsMsg(to, COPY.mentorship, [['intent:mentorship', 'Mentorship Details'], ['intent:book', 'Book a Session'], ['intent:handoff', 'Talk to Saumyaa']]);
@@ -323,7 +326,7 @@ export async function handleMessage(msg, deps = defaultDeps) {
     state.step = 'pay_choice';
     await deps.setState(waId, state);
     await deps.send(buttonsMsg(waId,
-      'Thank you' + (state.name ? ', ' + state.name : '') + '. Your ' + state.duration + ' minute ' + state.format + ' session is held for ' + slotLabel(state.slotStart) + ' while you pay.\n\nAll charges are listed here: ' + LINKS_URL + '\n' + REGIONAL_LINE + '\n\nPay here in INR, or use the page for pricing in your country currency.',
+      'Thank you' + (state.name ? ', ' + state.name : '') + '. You selected a ' + state.duration + ' minute ' + state.format + ' session on ' + slotLabel(state.slotStart) + '. This time is not held yet.\n\nAll charges are listed here: ' + LINKS_URL + '\n' + REGIONAL_LINE + '\n\nChoose Pay in INR and we will recheck the time, then hold it for 30 minutes while you complete payment. Or use the page for pricing in your country currency.',
       [['pay:inr', 'Pay in INR'], ['pay:other', 'Other Currency'], ['intent:handoff', 'Talk to Saumyaa']]));
     return;
   }
