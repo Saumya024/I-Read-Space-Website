@@ -697,10 +697,6 @@
           "type": "string",
           "__example__": ""
         },
-        "payment_method": {
-          "type": "string",
-          "__example__": "inr"
-        },
         "error_message": {
           "type": "string",
           "__example__": ""
@@ -718,28 +714,12 @@
                 "text": "${data.summary_text}"
               },
               {
-                "type": "TextCaption",
-                "text": "Choose how you would like to pay."
-              },
-              {
-                "type": "RadioButtonsGroup",
-                "name": "payment_method",
-                "label": "Payment",
-                "required": true,
-                "data-source": [
-                  {
-                    "id": "inr",
-                    "title": "Pay in INR"
-                  },
-                  {
-                    "id": "international",
-                    "title": "International Payment"
-                  }
-                ]
+                "type": "TextBody",
+                "text": "Your session details are saved and your selected time is held. I have filled everything in for you. Please complete the payment to confirm your booking."
               },
               {
                 "type": "Footer",
-                "label": "Confirm Booking",
+                "label": "Complete Payment",
                 "on-click-action": {
                   "name": "data_exchange",
                   "payload": {
@@ -755,8 +735,7 @@
                     "pob": "${data.pob}",
                     "returning_name": "${data.returning_name}",
                     "area": "${data.area}",
-                    "unclear": "${data.unclear}",
-                    "payment_method": "${form.payment_method}"
+                    "unclear": "${data.unclear}"
                   }
                 }
               }

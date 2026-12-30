@@ -10,6 +10,8 @@ import crypto from 'crypto';
 import { appsScript, razorpay, priceFor, calSlotAvailable } from './_razorpay.js';
 import { flowMsg, makeFlowToken } from './_whatsapp_flow.js';
 import { lookupReturning, bookingEmail, dummyEmail } from './_returning.js';
+import { parseCityTimezone, timezoneLabel } from './_timezones.js';
+import { paymentUrl } from './_booking_token.js';
 
 export const LINKS_URL = 'https://ireadspace.com/links.html';
 export const RETURNING_LINKS_URL = LINKS_URL + '?returning=1';
@@ -23,7 +25,8 @@ export const COPY = {
   bookChoice: 'Sure! How would you like to book?',
   bookWebsite: 'Here you go.',
   bookChat: 'Sure! Please share a brief note on what you\'d like to discuss. Saumyaa will connect with you shortly to help set this up.',
-  internationalPayment: 'Thank you. Saumyaa will send your payment details here shortly. Your selected time is held while payment is completed.'
+  internationalPayment: 'Thank you. Saumyaa will send your payment details here shortly. Your selected time is held while payment is completed.',
+  paymentLink: 'Your session details are saved and your selected time is held. I have filled everything in for you. Please complete the payment to confirm your booking.'
 };
 
 
@@ -239,6 +242,13 @@ export const defaultDeps = {
     if (!link || !link.short_url) throw new Error('Payment link missing URL');
     return { orderId: order.id, paymentUrl: link.short_url };
   },
+  createPaymentLink: async (booking) => {
+    const holdId = 'irs_hold_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const pending = await appsScript({ action: 'pendingBooking', orderId: holdId, amount: null, currency: null,
+      data: { ...booking, holdId, slotLabel: slotLabel(booking.slotStart) } });
+    if (!pending || !pending.success) throw new Error('Pending hold failed');
+    return { paymentUrl: paymentUrl({ ...booking, holdId }), holdId };
+  },
   createInternationalPending: async (booking) => {
     const manualId = 'irs_intl_' + String(booking.phone).replace(/\D/g, '') + '_' + new Date(booking.slotStart).getTime();
     const pending = await appsScript({
@@ -302,6 +312,12 @@ async function sendFormat(deps, waId, state) {
   state.step = 'bk:format';
   await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId, 'Audio or Video?',
     [['bk:format:audio', 'Audio'], ['bk:format:video', 'Video']]))]);
+}
+async function sendTimezoneChoice(deps, waId, state) {
+  state.step = 'bk:timezone';
+  await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId,
+    'Would you like to see session times in India time, or in your local time?',
+    [['bk:tz:ist', 'India Time (IST)'], ['bk:tz:local', 'My Local Time']]))]);
 }
 async function sendNoMatch(deps, waId, state) {
   state.step = 'bk:no_match';
@@ -381,22 +397,9 @@ async function nextDetail(deps, waId, state, field) {
 async function sendSummary(deps, waId, state) {
   const b = bk(state);
   b.detailsDone = true;
-  delete b.paymentLock;
   state.step = 'bk:summary';
   await save(deps, waId, state);
-  const lines = [
-    'Here is your session:',
-    b.duration + ' minutes, ' + (b.format === 'video' ? 'Video' : 'Audio'),
-    slotLabel(b.slotStart),
-    'Primary area: ' + b.area
-  ];
-  if (b.mode === 'returning') lines.push('Your saved details will be used, nothing to re-enter.');
-  if (b.chart2_name) lines.push('Additional chart: ' + b.chart2_name);
-  lines.push('', 'How would you like to pay?');
-  await deps.send(listMsg(waId, lines.join('\n'), 'Choose Payment', [
-    ['bk:pay_inr', 'Pay in INR', 'Automatic secure payment link'],
-    ['bk:pay_international', 'International Payment', 'Saumyaa will send payment details']
-  ]));
+  return confirmBooking(deps, waId, state, state.profileName || '');
 }
 
 
@@ -475,9 +478,41 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
   }
   if (actionId.startsWith('bk:format:')) {
     b.format = actionId.slice(10);
-    state.step = 'bk:slot_date';
-    await save(deps, waId, state);
+    return sendTimezoneChoice(deps, waId, state);
+  }
+  if (actionId === 'bk:tz:ist') {
+    b.timeZone = 'Asia/Kolkata'; b.tzCity = 'India';
+    state.step = 'bk:slot_date'; await save(deps, waId, state);
     return sendSlotDates(deps, waId, state);
+  }
+  if (actionId === 'bk:tz:local') {
+    state.step = 'bk:tz_city';
+    await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'Which city are you in?'))]);
+    return;
+  }
+  if (actionId.startsWith('bk:tzpick:')) {
+    const pick = (b.tzMatches || []).find((m) => m.timezone === actionId.slice(10));
+    if (pick) { b.timeZone = pick.timezone; b.tzCity = pick.city; delete b.tzMatches;
+      state.step = 'bk:slot_date'; await save(deps, waId, state);
+      await deps.send(textMsg(waId, 'Showing times in ' + pick.city + ' time, with India time in brackets.'));
+      return sendSlotDates(deps, waId, state); }
+  }
+  if (state.step === 'bk:tz_city' && text) {
+    const parsed = parseCityTimezone(text);
+    if (parsed.status === 'matched') {
+      b.timeZone = parsed.timezone; b.tzCity = parsed.city;
+      state.step = 'bk:slot_date'; await save(deps, waId, state);
+      await deps.send(textMsg(waId, 'Showing times in ' + parsed.city + ' time, with India time in brackets.'));
+      return sendSlotDates(deps, waId, state);
+    }
+    if (parsed.status === 'ambiguous') {
+      b.tzMatches = parsed.matches; state.step = 'bk:tz_pick'; await save(deps, waId, state);
+      await deps.send(listMsg(waId, 'Which one did you mean?', 'Choose City',
+        parsed.matches.map((m) => ['bk:tzpick:' + m.timezone, m.city, m.country + ' · ' + m.timezone])));
+      return;
+    }
+    await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'I could not match that city. Please share your city and country, for example London, UK.'))]);
+    return;
   }
   if (actionId.startsWith('bk:slotdate:')) {
     b.slotDate = actionId.slice(12);
@@ -570,41 +605,29 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
     return nextDetail(deps, waId, state, field);
   }
 
-  if (actionId === 'bk:confirm' || actionId === 'bk:pay_inr' || actionId === 'bk:pay_international') {
-    const method = actionId === 'bk:pay_international' ? 'international' : 'inr';
-    if (b.paymentLock && b.paymentLock.method !== method) {
-      await deps.send(textMsg(waId, b.paymentLock.method === 'international'
-        ? 'You already chose International Payment for this session. Saumyaa will send your payment details here shortly.'
-        : 'You already chose Pay in INR for this session. Please use the secure payment link above.'));
-      return;
-    }
-    if (b.paymentLock && b.paymentLock.method === method && b.paymentLock.status === 'done') {
-      await deps.send(textMsg(waId, method === 'international'
-        ? 'You already chose International Payment for this session. Saumyaa will send your payment details here shortly.'
-        : 'Your secure payment link is already above. Please use that link to confirm.'));
-      return;
-    }
-    b.paymentLock = { method, status: 'processing', slotStart: b.slotStart, at: Date.now() };
-    await save(deps, waId, state);
-    return confirmBooking(deps, waId, state, profileName, method);
+  if (actionId === 'bk:complete_payment' || actionId === 'bk:confirm') {
+    return confirmBooking(deps, waId, state, profileName);
+  }
+  if (actionId === 'bk:pay_inr' || actionId === 'bk:pay_international') {
+    await deps.send(textMsg(waId, 'Please use the Complete Payment button above. Your details are filled in there.'));
+    return;
   }
 
   // Unrecognised input mid-booking: gently re-ask the current step.
   await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'Please use the options above, or tap Chat with Saumyaa from the menu if you would rather write to her.'))]);
 }
 
-async function confirmBooking(deps, waId, state, profileName, paymentMethod = 'inr') {
+async function confirmBooking(deps, waId, state, profileName) {
   const b = bk(state);
   let payload;
   const availablePromise = deps.slotAvailable(b.duration, b.slotStart).catch(() => null);
   if (b.mode === 'returning') {
     const out = await returningLookup(deps, waId, b.returningName);
     if (out.status !== 'matched' || !out.client) {
-      delete b.paymentLock;
       state.step = 'bk:summary';
       await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId,
         'We could not load your saved details just now. Please tap Try Again.',
-        [[paymentMethod === 'international' ? 'bk:pay_international' : 'bk:pay_inr', 'Try Again']]))]);
+        [['bk:complete_payment', 'Try Again']]))]);
       return;
     }
     const c = out.client;
@@ -623,7 +646,7 @@ async function confirmBooking(deps, waId, state, profileName, paymentMethod = 'i
   }
   Object.assign(payload, {
     area: b.area || '', unclear: b.unclear || '',
-    sessionType: b.format, duration: b.duration, slotStart: b.slotStart,
+    sessionType: b.format, duration: b.duration, slotStart: b.slotStart, timeZone: b.timeZone || 'Asia/Kolkata',
     chart2_name: b.chart2_name || '', chart2_dob: b.chart2_dob || '',
     chart2_tob: b.chart2_tob || '', chart2_pob: b.chart2_pob || ''
   });
@@ -635,59 +658,33 @@ async function confirmBooking(deps, waId, state, profileName, paymentMethod = 'i
     deps.slotHold(b.slotStart, payload.email).catch(() => false)
   ]);
   if (available === false || held) {
-    delete b.paymentLock;
     b.slotStart = '';
     state.step = 'bk:slot_date';
     await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'That time was just taken. Pick another date, your details are saved.'))]);
     return sendSlotDates(deps, waId, state);
   }
 
-  if (paymentMethod === 'international') {
-    try {
-      const manual = await deps.createInternationalPending(payload);
-      if (!manual || !manual.manualId) throw new Error('No manual pending id');
-    } catch (e) {
-      console.error('International pending creation failed:', e.message);
-      delete b.paymentLock;
-      await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId,
-        'That did not go through just now. Please tap Try Again, or choose Pay in INR.',
-        [['bk:pay_international', 'Try Again'], ['bk:pay_inr', 'Pay in INR']]))]);
-      return;
-    }
-    state.paymentLock = { method: 'international', status: 'done', slotStart: payload.slotStart, at: Date.now() };
-    state.booking = {};
-    const details = [
-      'Name: ' + payload.name,
-      'Session: ' + payload.duration + ' minutes, ' + (payload.sessionType === 'video' ? 'Video' : 'Audio'),
-      'Slot: ' + slotLabel(payload.slotStart),
-      'Phone: +' + payload.phone,
-      ...(payload.email && payload.email !== dummyEmail(payload.phone) ? ['Email: ' + payload.email] : []),
-      'Area: ' + payload.area
-    ].join('\n');
-    await startHandoff(deps, waId, state, payload.name || profileName,
-      'International manual payment requested', 'international_payment', COPY.internationalPayment, details);
-    return;
-  }
   let result;
   try {
-    result = await deps.createOrderAndLink(payload);
+    result = await deps.createPaymentLink(payload);
     if (!result || !result.paymentUrl) throw new Error('No payment link');
   } catch (e) {
-    console.error('WhatsApp payment creation failed:', e.message);
-    delete b.paymentLock;
+    console.error('WhatsApp payment link creation failed:', e.message);
     state.step = 'bk:summary';
     await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId,
       'Your payment link did not come through just now. Please tap Try Again.',
-      [['bk:pay_inr', 'Try Again'], ['bk:pay_international', 'Intl Payment']]))]);
+      [['bk:complete_payment', 'Try Again']]))]);
     return;
   }
   state.step = null;
-  state.orderId = result.orderId;
-  state.paymentLock = { method: 'inr', status: 'done', slotStart: payload.slotStart, orderId: result.orderId, at: Date.now() };
+  state.paymentLock = { method: 'website', status: 'done', slotStart: payload.slotStart, at: Date.now() };
   state.booking = {};
+  const when = payload.timeZone && payload.timeZone !== 'Asia/Kolkata'
+    ? timezoneLabel(payload.slotStart, payload.timeZone) + ' (' + slotLabel(payload.slotStart) + ')'
+    : slotLabel(payload.slotStart);
   await Promise.all([save(deps, waId, state), deps.send(ctaUrlMsg(waId,
-    'Your slot is held for 30 minutes: ' + slotLabel(payload.slotStart) + '.\nPay securely to confirm your session.',
-    'Pay Securely', result.paymentUrl))]);
+    'Here is your session:\n' + payload.duration + ' minutes, ' + (payload.sessionType === 'video' ? 'Video' : 'Audio') + '\n' + when + '\n\n' + COPY.paymentLink,
+    'Complete Payment', result.paymentUrl))]);
 }
 
 // Handles one inbound message. msg: { from, id, text, buttonId, listId, name }
@@ -745,9 +742,9 @@ export async function handleMessage(msg, deps = defaultDeps) {
         // Free text and human/echo handovers stay completely silent.
         const lock = state.paymentLock;
         const body = lock && lock.method === 'international'
-          ? 'You already chose International Payment for this session. Saumyaa will send your payment details here shortly.'
-          : lock && lock.method === 'inr'
-            ? 'Your secure payment link is already above. Please use that link to confirm.'
+          ? 'Saumyaa will send your payment details here shortly.'
+          : lock
+            ? 'Please use the Complete Payment button above. Your details are filled in there.'
             : 'Saumyaa has this conversation now. Please share your note here and she will reply.';
         await deps.send(textMsg(waId, body));
         return;
@@ -784,19 +781,13 @@ export async function handleMessage(msg, deps = defaultDeps) {
 
   if (msg.flowResponse) {
     const r = msg.flowResponse;
-    if (r.payment_method === 'international' && state.lastFlowManualId !== r.manual_id) {
-      state.lastFlowManualId = r.manual_id || r.slot_start;
-      state.step = null; state.handedOff = true;
-      touchHumanActivity(state);
-      await deps.setState(waId, state);
-      await deps.send(textMsg(waId, COPY.internationalPayment));
-    } else if (r.payment_url && state.lastFlowOrderId !== r.order_id) {
+    if (r.payment_url && state.lastFlowOrderId !== r.order_id) {
       state.lastFlowOrderId = r.order_id || r.payment_url;
       state.step = null;
       await deps.setState(waId, state);
       await deps.send(ctaUrlMsg(waId,
-        'Your slot is held for 30 minutes: ' + slotLabel(r.slot_start) + '.\nPay securely to confirm your session.',
-        'Pay Securely', r.payment_url));
+        COPY.paymentLink,
+        'Complete Payment', r.payment_url));
     } else {
       await deps.setState(waId, state);
     }
@@ -872,35 +863,27 @@ function istDateLabel(iso) {
 function istTimeLabel(iso) {
   return new Date(iso).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase() + ' IST';
 }
+function tzOf(state){return bk(state).timeZone||'Asia/Kolkata';}
+function dateKey(iso,tz){return new Date(iso).toLocaleDateString('en-CA',{timeZone:tz});}
+function dateLabel(iso,tz){return new Date(iso).toLocaleDateString('en-IN',{timeZone:tz,weekday:'short',day:'numeric',month:'short'});}
+function timeLabel(iso,tz){const local=new Date(iso).toLocaleTimeString('en-IN',{timeZone:tz,hour:'numeric',minute:'2-digit',hour12:true}).toUpperCase();return tz==='Asia/Kolkata'?local+' IST':local+' ('+istTimeLabel(iso)+')';}
 async function sendSlotDates(deps, waId, state) {
-  const open = await openSlots(deps, state);
+  const open = await openSlots(deps, state); const tz=tzOf(state);
   const byDate = new Map();
-  for (const slot of open) {
-    const key = istDateKey(slot);
-    if (!byDate.has(key)) byDate.set(key, []);
-    byDate.get(key).push(slot);
-  }
+  for (const slot of open) { const key=dateKey(slot,tz); if(!byDate.has(key))byDate.set(key,[]); byDate.get(key).push(slot); }
   const dates = Array.from(byDate.entries()).slice(0, 10);
-  if (!dates.length) {
-    state.step = null;
-    await deps.setState(waId, state);
-    await deps.send(ctaUrlMsg(waId, 'No open times here just now. See live slots on the website.', 'Open Booking', LINKS_URL));
-    return;
-  }
-  const rows = dates.map(([key, slots]) => ['bk:slotdate:' + key, istDateLabel(slots[0]), slots.length + ' open times, IST']);
-  await deps.send(listMsg(waId, 'Pick a date. Times are IST.', 'Pick Date', rows));
+  if (!dates.length) { state.step=null; await deps.setState(waId,state);
+    await deps.send(ctaUrlMsg(waId,'No open times here just now. See live slots on the website.','Open Booking',LINKS_URL)); return; }
+  const rows = dates.map(([key,slots])=>['bk:slotdate:'+key,dateLabel(slots[0],tz),slots.length+' open times'+(tz==='Asia/Kolkata'?', IST':'')]);
+  await deps.send(listMsg(waId,'Pick a date.'+(tz==='Asia/Kolkata'?' Times are IST.':' Times are '+(bk(state).tzCity||'local')+' time, India time in brackets.'),'Pick Date',rows));
 }
 async function sendSlotTimes(deps, waId, state) {
-  const open = (await openSlots(deps, state)).filter((slot) => istDateKey(slot) === bk(state).slotDate).slice(0, 10);
-  if (!open.length) {
-    state.step = 'bk:slot_date';
-    await deps.setState(waId, state);
-    await deps.send(textMsg(waId, 'Those times just filled. Pick another date.'));
-    await sendSlotDates(deps, waId, state);
-    return;
-  }
-  const rows = open.map((slot) => ['bk:slot:' + slot, istTimeLabel(slot), istDateLabel(slot) + ', ' + bk(state).duration + ' min ' + bk(state).format]);
-  await deps.send(listMsg(waId, istDateLabel(open[0]) + '. Pick a time, IST.', 'Pick Time', rows));
+  const tz=tzOf(state);
+  const open=(await openSlots(deps,state)).filter((slot)=>dateKey(slot,tz)===bk(state).slotDate).slice(0,10);
+  if(!open.length){state.step='bk:slot_date';await deps.setState(waId,state);
+    await deps.send(textMsg(waId,'Those times just filled. Pick another date.'));await sendSlotDates(deps,waId,state);return;}
+  const rows=open.map((slot)=>['bk:slot:'+slot,timeLabel(slot,tz),dateLabel(slot,tz)+', '+bk(state).duration+' min '+bk(state).format]);
+  await deps.send(listMsg(waId,dateLabel(open[0],tz)+'. Pick a time.','Pick Time',rows));
 }
 
 // Confirmation message after Razorpay fulfilment, called from the Razorpay

@@ -4,6 +4,8 @@
 // International Payments is approved.
 import { priceFor, isIndia, razorpay, appsScript, json, mentorshipGeo, calSlotAvailable } from '../_razorpay.js';
 import { lookupReturning, mergeReturning, bookingEmail } from '../_returning.js';
+import { geoCountry, sessionGeoPrice, inrEquivalent } from '../_geo_pricing.js';
+import { parseBookingToken } from '../_booking_token.js';
 
 export default async function handler(req, res) {
 
@@ -12,9 +14,27 @@ export default async function handler(req, res) {
   const kind = body.kind === 'mentorship' ? 'mentorship' : 'session';
   if (body.website) return json(res, 200, { fallback: 'whatsapp' }); // honeypot
 
-  if (!isIndia(req, body)) return json(res, 200, { fallback: 'whatsapp' });
-
-  const amountRupees = priceFor(kind, body);
+  // Geo pricing authority: IP country header only. Body country/region,
+  // timezone, phone and instrument choice are never pricing authority.
+  const country = geoCountry(req);
+  let geoPrice = null; let amountRupees = null;
+  if (kind === 'session' && body.token) {
+    const tokenBooking = parseBookingToken(body.token);
+    if (!tokenBooking) return json(res, 410, { error: 'This payment link has expired. Please message on WhatsApp to book again.' });
+    body = { ...tokenBooking, instrument: body.instrument };
+  }
+  if (kind === 'mentorship') {
+    if (country !== 'IN') return json(res, 200, { fallback: 'whatsapp' });
+    amountRupees = priceFor(kind, body);
+  } else {
+    geoPrice = sessionGeoPrice(country, Number(body.duration), body.sessionType);
+    if (!geoPrice) return json(res, 200, { fallback: 'manual', error: 'We could not confirm your location for pricing. Saumyaa will help you complete payment.' });
+    if (country === 'IN') amountRupees = geoPrice.amount;
+    else if (body.instrument === 'inr_equivalent') {
+      try { amountRupees = (await inrEquivalent(geoPrice)).amountInr; }
+      catch (e) { return json(res, 502, { error: 'INR payment could not be started just now. Please choose International Card or try again.' }); }
+    } else return json(res, 200, { needsInstrument: true, geo: geoPrice, instruments: ['inr_equivalent', 'international_card'] });
+  }
   if (!amountRupees) return json(res, 400, { error: 'Invalid session selection.' });
   if (kind === 'session' && body.returning) {
     const lookup = await lookupReturning(body);
@@ -71,7 +91,7 @@ export default async function handler(req, res) {
     orderId: order.id,
     amount: amountRupees,
     currency: 'INR',
-    geoAmount: kind === 'mentorship' ? (mentorshipGeo('IN') || {}).amount : amountRupees,
+    geoAmount: kind === 'mentorship' ? (mentorshipGeo('IN') || {}).amount : (geoPrice ? geoPrice.amount : amountRupees), geoCurrency: geoPrice ? geoPrice.currency : 'INR', geoCountry: country,
     data: body
   }).catch(() => ({ success: false }));
   if (!pending || !pending.success) {

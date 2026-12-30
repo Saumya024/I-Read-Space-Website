@@ -1257,6 +1257,28 @@
         }
       }
 
+      if (regionResolved !== 'in' && !isPackage) {
+        try {
+          const startRes = await fetch('/api/payment/start', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+            returning: returningMode, returningName: returningMode ? name : '', name: returningMode ? '' : name,
+            phone: phone, dob: dob, tob: tob || '', pob: pob || '', area: area || '', unclear: unclear || '',
+            sessionType: sessionType, duration: duration, slotStart: bookingState.slotStart,
+            timeZone: bookingState.timeZone || 'Asia/Kolkata', website: formData.get('website') || '',
+            chart2_name: formData.get('chart2_name') || '', chart2_dob: formData.get('chart2_dob') || '',
+            chart2_tob: formData.get('chart2_tob') || '', chart2_pob: formData.get('chart2_pob') || '',
+            chart3_name: formData.get('chart3_name') || '', chart3_dob: formData.get('chart3_dob') || '',
+            chart3_tob: formData.get('chart3_tob') || '', chart3_pob: formData.get('chart3_pob') || ''
+          })});
+          const startData = await startRes.json().catch(function(){return {}});
+          if (!startRes.ok || !startData.url) throw new Error(startData.error || 'Payment could not be started. Please try again.');
+          window.location.replace(startData.url); return;
+        } catch (startError) {
+          bookingSubmitInFlight = false; if (overlayTimer) clearTimeout(overlayTimer);
+          if (overlay) { overlay.style.display='none'; document.body.style.overflow=''; }
+          if (submitBtn) { submitBtn.disabled=false; submitBtn.removeAttribute('aria-disabled'); submitBtn.textContent=originalBtnText; }
+          showSubmitStatus(startError.message); return;
+        }
+      }
       let bookingResult;
       try {
         if (returningMode) {

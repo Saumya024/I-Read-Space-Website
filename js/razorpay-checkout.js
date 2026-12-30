@@ -85,6 +85,7 @@
     return fetchJson('/api/razorpay/create-order', payload, 25000)
     .then(function (out) {
       if (out.d && out.d.fallback === 'whatsapp') return { fallback: true };
+      if (out.d && out.d.needsInstrument) return { needsInstrument: true, geo: out.d.geo, instruments: out.d.instruments };
       if (!out.ok || !out.d || !out.d.orderId) {
         var orderError = new Error((out.d && out.d.error) || 'Payment could not be started (error ' + out.status + '). Please try again or message on WhatsApp.');
         orderError.returningStatus = out.d && out.d.status;
