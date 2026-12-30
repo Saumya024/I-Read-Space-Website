@@ -323,7 +323,7 @@ async function startChatBooking(deps, waId, state) {
   b.mode = 'new';
   state.step = 'bk:first_or_returning';
   await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId,
-    'Lovely. Is this your first session with Saumyaa, or have you booked before?',
+    'Is this your first session with Saumyaa, or have you booked before?',
     [['bk:first_time', 'First Time'], ['bk:booked_before', 'Booked Before']]))]);
 }
 

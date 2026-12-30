@@ -118,7 +118,7 @@ export async function handleFlowPayload(payload, deps) {
       recognized, client_type: recognized ? 'returning' : 'first',
       intro: recognized
         ? 'Welcome back. We have your saved details, so this will be quick.'
-        : 'Lovely. Is this your first session with Saumyaa, or have you booked with her before?'
+        : 'Is this your first session with Saumyaa, or have you booked with her before?'
     } };
   }
   if (action !== 'data_exchange') return { data: { acknowledged: true } };
@@ -232,6 +232,6 @@ export async function handleFlowPayload(payload, deps) {
     }
     default:
       return { screen: 'START', data: { recognized: false, client_type: 'first',
-        intro: 'Lovely. Is this your first session with Saumyaa, or have you booked with her before?' } };
+        intro: 'Is this your first session with Saumyaa, or have you booked with her before?' } };
   }
 }
