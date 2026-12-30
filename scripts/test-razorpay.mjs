@@ -49,4 +49,20 @@ const confirmed = fs.readFileSync(new URL('../booking-confirmed.html', import.me
 assert(confirmed.includes('You are in.'));
 assert(confirmed.includes('Saumyaa will message you on WhatsApp to schedule your first session.'));
 
+// 7. Phone prefill normalisation: valid-format numbers reach Razorpay as
+// +91 E.164, so Checkout never asks the customer to re-enter contact.
+// (+919999999999 is format-valid here; Razorpay blanked it in the test
+// because it is not a real subscriber number, not a format problem.)
+const checkoutJs = fs.readFileSync(new URL('../js/razorpay-checkout.js', import.meta.url), 'utf8');
+const fnMatch = checkoutJs.match(/function normaliseContact\(raw\) \{[\s\S]*?\n  \}/);
+assert(fnMatch, 'normaliseContact not found');
+const normaliseContact = new Function(fnMatch[0] + '; return normaliseContact;')();
+assert.strictEqual(normaliseContact('98765 43210'), '+919876543210');
+assert.strictEqual(normaliseContact('+91 98765-43210'), '+919876543210');
+assert.strictEqual(normaliseContact('09876543210'), '+919876543210');
+assert.strictEqual(normaliseContact('919876543210'), '+919876543210');
+assert.strictEqual(normaliseContact('(98765) 43210'), '+919876543210');
+assert.strictEqual(normaliseContact(''), '');
+assert(checkoutJs.includes('readonly: { email:'), 'prefill must be readonly in Checkout');
+
 console.log('All Razorpay checkout tests passed.');

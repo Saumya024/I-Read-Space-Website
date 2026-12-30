@@ -103,6 +103,14 @@ export async function appsScript(payload) {
 // same order returns alreadyPaid without creating a second booking.
 export async function fulfil(orderId, paymentId) {
   const result = await appsScript({ action: 'fulfilPaid', orderId, paymentId });
+  if (result && !result.success) {
+    // Sanitised Cal.com detail from Apps Script (status + message, no PII).
+    console.error('fulfilPaid failed', JSON.stringify({
+      slotLost: !!result.slotLost, bookingFailed: !!result.bookingFailed,
+      errorDetail: result.errorDetail || null,
+      error: result.errorDetail ? undefined : String(result.error || '').slice(0, 200)
+    }));
+  }
   if (result && result.slotLost) {
     // Paid but the slot was taken during checkout. Refund in full and mark
     // the row, per plan section 7.

@@ -360,10 +360,12 @@ function getEventSlug_(duration) {
 }
 
 function createCalBooking_(data) {
+  // Cal.com expects a UTC ISO start; slots arrive with a +05:30 offset.
+  var startDate = new Date(data.start);
   const payload = {
     eventTypeSlug: getEventSlug_(data.duration),
     username: CAL_USERNAME,
-    start: data.start,
+    start: isNaN(startDate.getTime()) ? data.start : startDate.toISOString(),
     attendee: {
       name: data.name || '',
       email: data.email || '',
@@ -371,8 +373,11 @@ function createCalBooking_(data) {
     }
   };
 
-  if (data.phone) {
-    payload.attendee.phoneNumber = data.phone;
+  // Only send a clean E.164 phone; a malformed number must never fail the
+  // whole booking (phone is not a required booking field).
+  var phone = String(data.phone || '').replace(/[\s\-()]/g, '');
+  if (/^\+\d{7,15}$/.test(phone)) {
+    payload.attendee.phoneNumber = phone;
   }
 
   const headers = {
@@ -416,9 +421,26 @@ function createCalBooking_(data) {
     ? parsed.error.message
     : 'Cal.com booking failed';
 
+  // Log status + sanitised message (no attendee PII) so the real cause is
+  // visible in Executions and in Vercel logs, instead of every failure
+  // looking like a taken slot.
+  var safeMessage = String(message)
+    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[email]')
+    .replace(/\+?\d[\d\s\-]{6,}\d/g, '[phone]')
+    .slice(0, 300);
+  console.error('Cal.com booking failed: HTTP ' + status + ' ' + safeMessage);
+
+  // Only a genuine availability conflict is a lost slot (refund path).
+  // Auth, validation or server errors keep the payment and flag the row
+  // for manual confirmation.
+  var slotLost = status === 409 ||
+    /no available|not available|already booked|slot.*(taken|unavailable)|busy at|conflict/i.test(message);
+
   return {
     success: false,
-    error: message
+    slotLost: slotLost,
+    error: message,
+    errorDetail: { status: status, message: safeMessage }
   };
 }
 
@@ -675,7 +697,7 @@ function savePendingBooking_(data) {
   var sheet = spreadsheet.getSheetByName(SHEET_NAME);
   if (!sheet) return { success: false, error: 'Sheet not found' };
   if (findRowByOrderId_(sheet, data.orderId)) return { success: true, duplicate: true };
-  var headers = ensureColumns_(sheet, ['Status', 'Razorpay Order ID', 'Razorpay Payment ID', 'Slot Start ISO']);
+  var headers = ensureColumns_(sheet, ['Status', 'Razorpay Order ID', 'Razorpay Payment ID', 'Slot Start ISO', 'Booking UID', 'Timezone']);
   var rowData = buildRowData_(headers, {
     name: d.name, email: d.email, phone: d.phone, dob: d.dob, tob: d.tob,
     pob: d.pob, area: d.area, unclear: d.unclear, sessionType: d.sessionType,
@@ -740,7 +762,14 @@ function fulfilPaid_(data) {
       });
       if (!cal.success) {
         setCellByHeader_(bookings, found, 'Razorpay Payment ID', data.paymentId || '');
-        return { success: false, slotLost: true, error: cal.error };
+        if (cal.slotLost) {
+          return { success: false, slotLost: true, error: cal.error, errorDetail: cal.errorDetail || null };
+        }
+        // Paid, but Cal.com failed for a non-availability reason. Keep the
+        // payment, flag for manual confirmation; a later fulfilPaid call
+        // (webhook retry) tries the booking again.
+        setCellByHeader_(bookings, found, 'Status', 'Paid, booking needs manual confirmation');
+        return { success: false, bookingFailed: true, error: cal.error, errorDetail: cal.errorDetail || null };
       }
       var uid = cal.data && cal.data.uid ? cal.data.uid : '';
       setCellByHeader_(bookings, found, 'Booking UID', uid);
