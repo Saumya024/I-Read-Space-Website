@@ -7,7 +7,7 @@ import {
   decryptFlowRequest, encryptFlowResponse, handleFlowPayload,
   makeFlowToken, parseFlowToken, flowMsg
 } from '../api/_whatsapp_flow.js';
-import { handleMessage, greetingMsg, COPY } from '../api/_whatsapp.js';
+import { handleMessage, greetingMsgs, COPY } from '../api/_whatsapp.js';
 import { extractMessages } from '../api/whatsapp/webhook.js';
 
 // Flow JSON structure
@@ -127,10 +127,13 @@ const sentFlow = flowMsg(waId, '123456', token, true);
 assert.strictEqual(sentFlow.interactive.type, 'flow');
 assert.strictEqual(sentFlow.interactive.action.parameters.flow_message_version, '3');
 assert.strictEqual(sentFlow.interactive.action.parameters.flow_action, 'data_exchange');
-const greet = greetingMsg(waId, false);
-assert.strictEqual(greet.interactive.body.text, COPY.welcome);
-assert.strictEqual(greet.interactive.type, 'button');
-assert.deepStrictEqual(greet.interactive.action.buttons.map((b) => b.reply.title),
+const greet = greetingMsgs(waId, false);
+assert.strictEqual(greet.length, 3);
+assert.strictEqual(greet[0].text.body, COPY.welcome);
+assert.strictEqual(greet[1].text.body, COPY.welcomeSession);
+assert.strictEqual(greet[2].interactive.body.text, COPY.welcomeStart);
+assert.strictEqual(greet[2].interactive.type, 'button');
+assert.deepStrictEqual(greet[2].interactive.action.buttons.map((b) => b.reply.title),
   ['Book a Session', 'View Prices/Services', 'Chat with Saumyaa']);
 
 const extracted = extractMessages({ entry: [{ changes: [{ value: {

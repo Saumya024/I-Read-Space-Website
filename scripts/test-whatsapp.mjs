@@ -15,7 +15,10 @@ assert.strictEqual(COPY.charges, 'Here you go:'); assert(!COPY.charges.includes(
 assert(!/regional|international bookings|30 minutes|60 minutes|90 minutes/i.test(COPY.charges));
 assert(!/₹|Rs\.?\s?\d|\$\d/.test(COPY.charges));
 assert(!/india or outside/i.test(COPY.charges));
-assert.strictEqual(COPY.welcome, 'Hello, and welcome to I Read Space!\n\nSaumyaa may be in a session at the moment, so a personal response might take a little time. For a quicker way to get started, you can book a session or explore our prices and services below.');
+assert.strictEqual(COPY.welcome, 'Hello, and welcome to I Read Space!');
+assert.strictEqual(COPY.welcomeBack, 'Welcome back. Lovely to hear from you again.');
+assert.strictEqual(COPY.welcomeSession, 'Saumyaa may be in a session at the moment, so a personal response might take a little time.');
+assert.strictEqual(COPY.welcomeStart, 'For a quicker way to get started, you can book a session or explore our prices and services below.');
 const chargesReply = replyForIntent('919876543210', 'charges');
 assert.strictEqual(chargesReply.interactive.type, 'cta_url');
 assert.strictEqual(chargesReply.interactive.body.text, COPY.charges);
@@ -93,7 +96,10 @@ let n = 0;
 const say = (text, extra = {}) => handleMessage({ from, id: 'm' + (++n), name: 'Test', text, ...extra }, deps);
 
 await say('hi saumyaa');
-assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.welcome);
+assert.strictEqual(deps.sent.length, 3, 'greeting is three sequential messages');
+assert.strictEqual(deps.sent[0].type, 'text'); assert.strictEqual(deps.sent[0].text.body, COPY.welcome);
+assert.strictEqual(deps.sent[1].type, 'text'); assert.strictEqual(deps.sent[1].text.body, COPY.welcomeSession);
+assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.welcomeStart);
 assert.strictEqual(deps.sent.at(-1).interactive.type, 'button');
 assert.deepStrictEqual(deps.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title),
   ['Book a Session', 'View Prices/Services', 'Chat with Saumyaa']);
@@ -127,7 +133,10 @@ assert.strictEqual(deps.state.handedOff, true);
 const de = fakeDeps();
 de.clientLookup = async () => ({ tags: ['existing_client'], name: 'Old Client', dob: '1 Jan 1990', tob: '9 am', pob: 'Pune, India' });
 await handleMessage({ from, id: 'e1', name: 'Old', text: 'hello' }, de);
-assert.strictEqual(de.sent.at(-1).interactive.body.text, COPY.welcomeBack);
+assert.strictEqual(de.sent.length, 3, 'returning greeting is three sequential messages');
+assert.strictEqual(de.sent[0].text.body, COPY.welcomeBack);
+assert.strictEqual(de.sent[1].text.body, COPY.welcomeSession);
+assert.strictEqual(de.sent.at(-1).interactive.body.text, COPY.welcomeStart);
 assert.deepStrictEqual(de.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title),
   ['Book a Session', 'View Prices/Services', 'Chat with Saumyaa']);
 assert(de.state.tags.includes('existing_client'));
@@ -336,7 +345,7 @@ for (const escape of ['hi', 'hello', 'menu', 'start', 'reset', 'cancel', 'stop']
   assert(bodyOf(ds).includes('exact time of birth'), 'reached time-of-birth step before ' + escape);
   assert(ds.state.step && ds.state.step.startsWith('bk:'), 'mid-booking before ' + escape);
   await drive(ds, [escape]);
-  assert.strictEqual(ds.sent.at(-1).interactive.body.text, COPY.welcome, escape + ' returns to greeting');
+  assert.strictEqual(ds.sent.at(-3).text.body, COPY.welcome, escape + ' returns to greeting'); assert.strictEqual(ds.sent.at(-2).text.body, COPY.welcomeSession); assert.strictEqual(ds.sent.at(-1).interactive.body.text, COPY.welcomeStart);
   assert.deepStrictEqual(ds.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title),
     ['Book a Session', 'View Prices/Services', 'Chat with Saumyaa'], escape + ' sends 3-button greeting');
   assert.strictEqual(ds.state.step, null, escape + ' clears step');
@@ -381,7 +390,7 @@ assert(dh.state.handoverUntil > Date.now() + 6.9 * DAY, 'greeting inside window 
 dh.state.handoverUntil = Date.now() - 1;
 dh.state.pausedUntil = dh.state.handoverUntil;
 await handleMessage({ from, id: 'h4', name: 'T', text: 'menu' }, dh);
-assert.strictEqual(dh.sent.at(-1).interactive.body.text, COPY.welcome, 'menu after 7 quiet days resumes');
+assert.strictEqual(dh.sent.at(-3).text.body, COPY.welcome, 'menu after 7 quiet days resumes'); assert.strictEqual(dh.sent.at(-1).interactive.body.text, COPY.welcomeStart);
 assert.deepStrictEqual(dh.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title),
   ['Book a Session', 'View Prices/Services', 'Chat with Saumyaa']);
 assert.strictEqual(dh.state.handedOff, false, 'expiry clears handover on greeting');
@@ -400,7 +409,7 @@ assert(decho.state.handoverUntil > Date.now() + 6.9 * DAY, 'Saumyaa reply extend
 decho.state.handoverUntil = Date.now() - 1;
 decho.state.pausedUntil = decho.state.handoverUntil;
 await handleMessage({ from, id: 'eh3', name: 'T', text: 'hi' }, decho);
-assert.strictEqual(decho.sent.at(-1).interactive.body.text, COPY.welcome, 'hi after echo plus 7 quiet days resumes menu');
+assert.strictEqual(decho.sent.at(-3).text.body, COPY.welcome, 'hi after echo plus 7 quiet days resumes menu'); assert.strictEqual(decho.sent.at(-1).interactive.body.text, COPY.welcomeStart);
 assert.strictEqual(decho.state.handedOff, false);
 
 // Remedy question after expiry: still no automated reply, fresh handover
