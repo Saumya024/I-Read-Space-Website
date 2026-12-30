@@ -544,10 +544,14 @@ function doPost(e) {
     if (action === 'pendingBooking' || action === 'pendingMentorship' ||
         action === 'fulfilPaid' || action === 'markStatus' ||
         action === 'heldSlots' || action === 'slotHold' ||
-        action === 'cancelCalBooking') {
+        action === 'cancelCalBooking' ||
+        action === 'waGetState' || action === 'waSetState' || action === 'waHandoff') {
       if (!isSharedSecretValid_(data)) {
         return jsonResponse_({ success: false, error: 'Not authorised' });
       }
+      if (action === 'waGetState') return jsonResponse_({ success: true, state: waGetState_(data.waId) });
+      if (action === 'waSetState') return jsonResponse_(waSetState_(data.waId, data.state));
+      if (action === 'waHandoff') return jsonResponse_(waHandoff_(data));
       if (action === 'pendingBooking') return jsonResponse_(savePendingBooking_(data));
       if (action === 'pendingMentorship') return jsonResponse_(savePendingMentorship_(data));
       if (action === 'fulfilPaid') return jsonResponse_(fulfilPaid_(data));
@@ -751,7 +755,7 @@ function fulfilPaid_(data) {
       var status = String(getCellByHeader_(bookings, found, 'Status') || '');
       var existingUid = getCellByHeader_(bookings, found, 'Booking UID');
       if (status === 'Paid' && existingUid) {
-        return { success: true, kind: 'session', bookingUid: existingUid, alreadyPaid: true };
+        return { success: true, kind: 'session', bookingUid: existingUid, alreadyPaid: true, phone: String(getCellByHeader_(bookings, found, 'Phone') || ''), slotStart: String(getCellByHeader_(bookings, found, 'Slot Start ISO') || '') };
       }
       var slotIso = getCellByHeader_(bookings, found, 'Slot Start ISO');
       var cal = createCalBooking_({
@@ -777,7 +781,7 @@ function fulfilPaid_(data) {
       setCellByHeader_(bookings, found, 'Booking UID', uid);
       setCellByHeader_(bookings, found, 'Status', 'Paid');
       setCellByHeader_(bookings, found, 'Razorpay Payment ID', data.paymentId || '');
-      return { success: true, kind: 'session', bookingUid: uid };
+      return { success: true, kind: 'session', bookingUid: uid, phone: String(getCellByHeader_(bookings, found, 'Phone') || ''), slotStart: slotIso instanceof Date ? slotIso.toISOString() : String(slotIso) };
     }
 
     var mentorship = spreadsheet.getSheetByName('Mentorship Applications');
@@ -911,4 +915,75 @@ function slotHeldFor_(slotStart, email) {
     return true;
   }
   return false;
+}
+
+// ---------------------------------------------------------------------------
+// WhatsApp automation conversation state (30 Dec 2026). One row per WhatsApp
+// id in a 'WhatsApp State' tab: flow step, collected booking details,
+// fallback count and human-handoff pause. Shared-secret gated like the
+// Razorpay actions. Handoff also emails the script owner so Dhanushri is
+// alerted even outside the WhatsApp 24 hour window.
+// ---------------------------------------------------------------------------
+
+function waStateSheet_() {
+  var spreadsheet = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
+  var sheet = spreadsheet.getSheetByName('WhatsApp State');
+  if (!sheet) {
+    sheet = spreadsheet.insertSheet('WhatsApp State');
+    sheet.appendRow(['WhatsApp ID', 'State JSON', 'Updated']);
+  }
+  return sheet;
+}
+
+function waFindRow_(sheet, waId) {
+  if (sheet.getLastRow() < 2) return null;
+  var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues();
+  for (var i = 0; i < values.length; i++) {
+    if (String(values[i][0]) === String(waId)) return i + 2;
+  }
+  return null;
+}
+
+function waGetState_(waId) {
+  if (!waId) return null;
+  var sheet = waStateSheet_();
+  var row = waFindRow_(sheet, waId);
+  if (!row) return null;
+  try { return JSON.parse(sheet.getRange(row, 2).getValue() || 'null'); }
+  catch (e) { return null; }
+}
+
+function waSetState_(waId, state) {
+  if (!waId) return { success: false, error: 'Missing waId' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var sheet = waStateSheet_();
+    var row = waFindRow_(sheet, waId);
+    var values = [String(waId), JSON.stringify(state || {}), new Date()];
+    if (row) sheet.getRange(row, 1, 1, 3).setValues([values]);
+    else sheet.appendRow(values);
+    return { success: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function waHandoff_(data) {
+  try {
+    var owner = Session.getEffectiveUser().getEmail();
+    if (owner) {
+      MailApp.sendEmail(owner,
+        'I Read Space WhatsApp handoff: ' + (data.reason || 'human'),
+        'A WhatsApp conversation needs Saumyaa.\n\n' +
+        'Name: ' + (data.name || '(not given)') + '\n' +
+        'WhatsApp: +' + (data.waId || '') + '\n' +
+        'Reason: ' + (data.reason || '') + '\n' +
+        'Last message: ' + (data.lastMessage || '') + '\n\n' +
+        'Automation is paused for this conversation for 24 hours.');
+    }
+  } catch (e) {
+    console.error('waHandoff email failed: ' + e.message);
+  }
+  return { success: true };
 }

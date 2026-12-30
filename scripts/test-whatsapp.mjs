@@ -1,0 +1,132 @@
+// Local tests, no network, no real keys. Run: node scripts/test-whatsapp.mjs
+import fs from 'fs';
+import assert from 'assert';
+import crypto from 'crypto';
+import { matchIntent, verifySignature, handleMessage, COPY, slotLabel } from '../api/_whatsapp.js';
+import { extractMessages } from '../api/whatsapp/webhook.js';
+
+// 1. Intent routing, incl Hinglish and priority rules
+assert.strictEqual(matchIntent('What are your charges?'), 'charges');
+assert.strictEqual(matchIntent('charges kya hai'), 'charges');
+assert.strictEqual(matchIntent('kitna lagega session ka'), 'charges');
+assert.strictEqual(matchIntent('discount on charges milega?'), 'discount');
+assert.strictEqual(matchIntent('kam karo please, mehenga hai'), 'discount');
+assert.strictEqual(matchIntent('I want to book a session'), 'book');
+assert.strictEqual(matchIntent('book karna hai'), 'book');
+assert.strictEqual(matchIntent('kab milega slot'), 'slots');
+assert.strictEqual(matchIntent('mentorship charges'), 'mentorship');
+assert.strictEqual(matchIntent('talk to saumyaa'), 'handoff');
+assert.strictEqual(matchIntent('payment failed, money deducted'), 'handoff');
+assert.strictEqual(matchIntent('need to reschedule my session'), 'reschedule');
+assert.strictEqual(matchIntent('hindi me baat ho sakti hai'), 'language');
+assert.strictEqual(matchIntent('birth time nahi pata'), 'details');
+assert.strictEqual(matchIntent('random words here'), null);
+
+// 2. Charges copy: links page only, no quoted price, no country question
+assert(COPY.charges.includes('https://ireadspace.com/links.html'));
+assert(COPY.charges.includes('Regional pricing applies. International bookings use global rates.'));
+assert(!/₹|Rs\.?\s?\d|\$\d/.test(COPY.charges + COPY.mentorship + COPY.discount));
+assert(!/india or outside/i.test(COPY.charges + COPY.mentorship));
+assert(COPY.discount.includes('we do not offer discounts'));
+
+// 3. Webhook HMAC verification
+const raw = JSON.stringify({ entry: [] });
+const sig = 'sha256=' + crypto.createHmac('sha256', 'test_secret').update(raw).digest('hex');
+assert(verifySignature(raw, sig, 'test_secret'));
+assert(!verifySignature(raw, sig, 'wrong_secret'));
+assert(!verifySignature(raw, 'sha256=deadbeef', 'test_secret'));
+assert(!verifySignature(raw, '', 'test_secret'));
+
+// 4. Payload extraction: text, button, list, status ignored
+const msgs = extractMessages({ entry: [{ changes: [{ value: {
+  contacts: [{ wa_id: '919876543210', profile: { name: 'Test' } }],
+  messages: [
+    { from: '919876543210', id: 'w1', type: 'text', text: { body: 'charges?' } },
+    { from: '919876543210', id: 'w2', type: 'interactive', interactive: { button_reply: { id: 'duration:60', title: '60 Minutes' } } },
+    { from: '919876543210', id: 'w3', type: 'interactive', interactive: { list_reply: { id: 'slot:2027-01-27T15:00:00.000Z', title: 'x' } } }
+  ],
+  statuses: [{ id: 'w0', status: 'delivered' }]
+} }] }] });
+assert.strictEqual(msgs.length, 3);
+assert.strictEqual(msgs[0].text, 'charges?');
+assert.strictEqual(msgs[1].buttonId, 'duration:60');
+assert(msgs[2].listId.startsWith('slot:'));
+
+// 5. Full booking flow with fake deps: book, duration, format, slot list,
+// details, pay choice, payment link, hold recheck, state cleared.
+function fakeDeps() {
+  const sent = []; const alerts = []; let state = null;
+  return {
+    sent, alerts,
+    get state() { return state; },
+    send: async (p) => { sent.push(p); return {}; },
+    getState: async () => state,
+    setState: async (id, s) => { state = JSON.parse(JSON.stringify(s)); },
+    handoffAlert: async (info) => { alerts.push(info); },
+    fetchSlots: async () => ['2027-01-27T15:00:00.000Z', '2027-01-27T16:00:00.000Z'],
+    heldSlots: async () => ['2027-01-27T16:00:00.000Z'],
+    slotAvailable: async () => true,
+    slotHold: async () => false,
+    createOrderAndLink: async (b) => {
+      assert.strictEqual(b.duration, 60);
+      assert.strictEqual(b.sessionType, 'audio');
+      assert.strictEqual(b.slotStart, '2027-01-27T15:00:00.000Z');
+      return { orderId: 'order_test', paymentUrl: 'https://rzp.io/rzp/test' };
+    }
+  };
+}
+const deps = fakeDeps();
+const from = '919876543210';
+let n = 0;
+const say = (text, extra = {}) => handleMessage({ from, id: 'm' + (++n), name: 'Test', text, ...extra }, deps);
+
+await say('I want to book a session');
+assert(deps.sent.at(-1).interactive.body.text.includes('How long'));
+await say('', { buttonId: 'duration:60' });
+assert(deps.sent.at(-1).interactive.body.text.includes('Audio or Video'));
+await say('', { buttonId: 'format:audio' });
+const list = deps.sent.at(-1);
+assert.strictEqual(list.interactive.type, 'list');
+assert.strictEqual(list.interactive.action.sections[0].rows.length, 1, 'held slot filtered out');
+await say('', { listId: 'slot:2027-01-27T15:00:00.000Z' });
+assert(deps.sent.at(-1).text.body.includes('date of birth'), 'name/email skipped, DOB first');
+await say('14 Aug 1992');
+await say('10:30 am');
+await say('Delhi, India');
+await say('Career, job change timing');
+assert(deps.sent.at(-1).interactive.body.text.includes('held'));
+assert(!/₹|Rs\.?\s?\d/.test(deps.sent.at(-1).interactive.body.text), 'no price quoted before payment');
+await say('', { buttonId: 'pay:inr' });
+assert(deps.sent.at(-1).text.body.includes('https://rzp.io/rzp/test'));
+assert(deps.sent.at(-1).text.body.includes('held for 30 minutes'));
+assert.strictEqual(deps.state.step, null);
+
+// 6. Discount: fixed reply, no handoff, no pause
+const d2 = fakeDeps();
+await handleMessage({ from, id: 'd1', name: 'T', text: 'any discount?' }, d2);
+assert(d2.sent.at(-1).interactive.body.text.includes('we do not offer discounts'));
+assert.strictEqual(d2.alerts.length, 0);
+assert(!d2.state.pausedUntil);
+
+// 7. Handoff pauses automation; menu resumes
+const d3 = fakeDeps();
+await handleMessage({ from, id: 'h1', name: 'T', text: 'talk to saumyaa' }, d3);
+assert.strictEqual(d3.alerts.length, 1);
+const sentCount = d3.sent.length;
+await handleMessage({ from, id: 'h2', name: 'T', text: 'charges?' }, d3);
+assert.strictEqual(d3.sent.length, sentCount, 'paused conversation stays silent');
+await handleMessage({ from, id: 'h3', name: 'T', text: 'menu' }, d3);
+assert(d3.sent.at(-1).interactive.body.text.includes('welcome to I Read Space'));
+
+// 8. Slot label carries IST
+assert(slotLabel('2027-01-27T15:00:00.000Z').includes('IST'));
+
+// 9. No secret-shaped strings, no em dashes in new code
+for (const f of ['api/_whatsapp.js', 'api/whatsapp/webhook.js', 'scripts/test-whatsapp.mjs']) {
+  const text = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  assert(!/rzp_(test|live)_[A-Za-z0-9]/.test(text), f + ' contains a Razorpay key');
+  assert(!/EAA[A-Za-z0-9]{20,}/.test(text), f + ' contains a Meta token shape');
+  assert(!text.includes('\u2014'), f + ' contains an em dash');
+}
+
+console.log('All WhatsApp automation tests passed.');
