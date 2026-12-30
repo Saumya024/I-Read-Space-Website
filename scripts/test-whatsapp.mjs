@@ -75,7 +75,7 @@ function fakeDeps() {
   const depsRef = {
     sent, alerts,
     get state() { return state; },
-    send: async (p) => { sent.push(p); return {}; },
+    send: async (p) => { sent.push(p); return {}; }, sleep: async (ms) => { depsRef.sleeps.push(ms); }, sleeps: [],
     getState: async () => state,
     setState: async (id, s) => { state = JSON.parse(JSON.stringify(s)); },
     handoffAlert: async (info) => { alerts.push(info); },
@@ -96,7 +96,7 @@ let n = 0;
 const say = (text, extra = {}) => handleMessage({ from, id: 'm' + (++n), name: 'Test', text, ...extra }, deps);
 
 await say('hi saumyaa');
-assert.strictEqual(deps.sent.length, 3, 'greeting is three sequential messages');
+assert.strictEqual(deps.sent.length, 3, 'greeting is three sequential messages'); assert.deepStrictEqual(deps.sleeps,[900,900]);
 assert.strictEqual(deps.sent[0].type, 'text'); assert.strictEqual(deps.sent[0].text.body, COPY.welcome);
 assert.strictEqual(deps.sent[1].type, 'text'); assert.strictEqual(deps.sent[1].text.body, COPY.welcomeSession);
 assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.welcomeStart);
@@ -213,12 +213,12 @@ const slotRows = dn.sent.at(-1).interactive.action.sections[0].rows;
 assert.strictEqual(slotRows.length, 1, 'held slot excluded from list');
 assert(slotRows[0].title.includes('IST'));
 await drive(dn, [lst(slotRows[0].id)]);
-assert(bodyOf(dn).includes('Your full name?'));
-await drive(dn, ['New Client', '14 Aug 1992']);
-assert(bodyOf(dn).includes('all three together'), 'incomplete birth details get one combined clarification');
-await drive(dn, [btn('bk:tob_unknown')]);
-assert(bodyOf(dn).includes('No worries. Just share your date of birth.'));
+assert(bodyOf(dn).includes('Full name')&&bodyOf(dn).includes('Date of birth'));
 await drive(dn, ['14 Aug 1992']);
+assert(bodyOf(dn).includes('all four together'), 'incomplete details get one combined clarification');
+await drive(dn, [btn('bk:tob_unknown')]);
+assert(bodyOf(dn).includes('No worries. Just share your full name and date of birth.'));
+await drive(dn, ['New Client, 14 Aug 1992']);
 assert(bodyOf(dn).includes('primary area'));
 await drive(dn, [lst('bk:area:Career & Wealth'), btn('bk:add_unclear'), 'Career change timing is unclear']);
 assert(bodyOf(dn).includes('add one more chart'));
@@ -294,7 +294,7 @@ const dnm = fakeDeps();
 await drive(dnm, [btn('book:chat'), btn('bk:booked_before')]);
 assert(bodyOf(dnm).includes('could not find a previous booking'));
 assert.deepStrictEqual(dnm.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title),
-  ['Continue Here', 'Website (Fastest)', 'Chat with Saumyaa']);
+  ['Continue Here', 'Website (Fastest)']);
 await drive(dnm, [btn('bk:continue_full')]);
 assert(bodyOf(dnm).includes('How long'));
 
@@ -341,7 +341,7 @@ for (const escape of ['hi', 'hello', 'menu', 'start', 'reset', 'cancel', 'stop']
   const ds = fakeDeps();
   await drive(ds, [btn('book:chat'), btn('bk:first_time'), btn('bk:duration:60'), btn('bk:format:audio'), btn('bk:tz:ist'),
     lst('bk:slotdate:2027-01-27'), lst('bk:slot:2027-01-27T15:00:00.000Z'),
-    'Stuck Client', 'stuck@example.com', '14 Aug 1992']);
+    '14 Aug 1992']);
   assert(bodyOf(ds).includes('exact time of birth'), 'reached time-of-birth step before ' + escape);
   assert(ds.state.step && ds.state.step.startsWith('bk:'), 'mid-booking before ' + escape);
   await drive(ds, [escape]);
@@ -444,8 +444,8 @@ console.log('All WhatsApp automation tests passed.');
 // mistaken for birth time.
 for (const dob of ['25.06.2006','25/6/2006','25-06-2006','25 Jun 2006','25 June 2006','June 25, 2006','2006-06-25']) {
   assert.strictEqual(parseDobOnly(dob), dob, dob);
-  const birth = parseBirthDetails(dob + '\n9:40 am\nPune, India');
-  assert.deepStrictEqual(birth, { dob, tob: '9:40 am', pob: 'Pune, India' }, dob);
+  const birth = parseBirthDetails('Asha Rao\n' + dob + '\n9:40 am\nPune, India'); assert.strictEqual(birth.name,'Asha Rao');
+  assert.deepStrictEqual(birth, { name:'Asha Rao', dob, tob: '9:40 am', pob: 'Pune, India' }, dob);
   const chart = parseChartDetails('Asha Rao, ' + dob + ', 9:40 am, Pune, India');
   assert.strictEqual(chart.dob, dob); assert.strictEqual(chart.tob, '9:40 am');
   const unknown = parseChartDetails('Asha Rao, ' + dob, true);
@@ -484,3 +484,6 @@ assert.strictEqual(dtz.sent.at(-1).interactive.action.parameters.display_text,'C
 const damb=fakeDeps();
 await drive(damb,[btn('book:chat'),btn('bk:first_time'),btn('bk:duration:30'),btn('bk:format:audio'),btn('bk:tz:local'),'United States of America']);
 assert(bodyOf(damb).includes('Which one did you mean?'));
+
+for (const dob of ['25/06-2006','25-06/2006','25.06/2006','25 06-2006']) assert(parseBirthDetails('Asha Rao\n'+dob+'\n9:40 am\nPune, India'), 'mixed separator '+dob);
+assert(!fs.readFileSync(new URL('../api/_whatsapp.js',import.meta.url),'utf8').includes('options above'));

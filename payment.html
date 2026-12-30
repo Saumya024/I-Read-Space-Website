@@ -10,14 +10,14 @@ async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'C
 function redirectToPayment(url){summary.textContent='Opening secure payment...';statusEl.textContent='';actions.innerHTML='';
   const fallback=setTimeout(()=>{actions.innerHTML='<a class="pay-btn" href="'+url+'">Open Secure Payment</a>'},2500);
   try{location.replace(url)}catch(e){clearTimeout(fallback);actions.innerHTML='<a class="pay-btn" href="'+url+'">Open Secure Payment</a>'}}
+function openCheckout(c){summary.textContent='Opening secure payment...';const go=()=>{const rz=new Razorpay({key:c.key,order_id:c.orderId,amount:c.amount,currency:c.currency,name:c.name,description:c.description,prefill:c.prefill,method:{upi:true,card:true,wallet:true,netbanking:false,emi:false,paylater:false},handler:()=>{location.replace('/booking-confirmed.html?kind=session')}});rz.open()};if(window.Razorpay)go();else{const sc=document.createElement('script');sc.src='https://checkout.razorpay.com/v1/checkout.js';sc.onload=go;sc.onerror=()=>{summary.textContent='Payment could not be opened. Please try again.'};document.head.appendChild(sc)}}
 async function payInrEquivalent(){statusEl.textContent='Opening secure payment...';actions.querySelectorAll('button').forEach(b=>b.disabled=true);
   try{const d=await post('/api/payment',{action:'link',token,instrument:'inr_equivalent'});
-    if(!d.redirectUrl)throw new Error(d.error||'Please choose a payment option below.');
-    redirectToPayment(d.redirectUrl)}
+    if(d.checkoutFallback){openCheckout(d.checkoutFallback);return} if(!d.redirectUrl)throw new Error(d.error||'Please choose a payment option below.'); redirectToPayment(d.redirectUrl)}
   catch(e){if(/expired/i.test(e.message))showExpired();else{statusEl.textContent=e.message;actions.querySelectorAll('button').forEach(b=>b.disabled=false)}}}
 async function payManual(){statusEl.textContent='Sending your details to Saumyaa...';try{await post('/api/payment',{action:'manual',token});actions.innerHTML='';statusEl.textContent='Thank you. Saumyaa will send your payment details shortly. Your selected time is held while payment is completed.'}catch(e){if(/expired/i.test(e.message))showExpired();else statusEl.textContent=e.message}}
 (async()=>{if(!token){showExpired();return}try{const d=await post('/api/payment',{action:'session',token});
-if(d.redirectUrl){redirectToPayment(d.redirectUrl);return}
+if(d.redirectUrl){redirectToPayment(d.redirectUrl);return} if(d.checkoutFallback){openCheckout(d.checkoutFallback);return}
 const b=d.booking;const when=new Date(b.slotStart).toLocaleString('en-IN',{timeZone:b.timeZone||'Asia/Kolkata',weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true});summary.textContent=b.duration+' minutes, '+(b.sessionType==='video'?'Video':'Audio')+' · '+when+(d.geo?' · '+fmt(d.geo.amount,d.geo.currency):'');
 actions.innerHTML=(d.inrEquivalent?'<button class="pay-btn" id="inr">Pay in INR · ₹'+d.inrEquivalent.toLocaleString('en-IN')+'<br><small>Indian card or UPI</small></button>':'')+'<button class="pay-btn secondary" id="intl">International Card<br><small>Saumyaa will send payment details</small></button>';const i=document.getElementById('inr');if(i)i.onclick=payInrEquivalent;document.getElementById('intl').onclick=payManual;
 }catch(e){if(/expired/i.test(e.message))showExpired();else summary.textContent=e.message}})();

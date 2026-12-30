@@ -115,8 +115,9 @@ export function greetingMsgs(to, existing = false) {
 }
 
 export async function sendGreeting(deps, to, existing = false) {
-  // Sequential sends preserve the three-message order; buttons only on last.
-  for (const msg of greetingMsgs(to, existing)) await deps.send(msg);
+  const sleep = deps.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const msgs = greetingMsgs(to, existing);
+  for (let i = 0; i < msgs.length; i++) { if (i) await sleep(900); await deps.send(msgs[i]); }
 }
 
 export function replyForIntent(to, intent) {
@@ -301,8 +302,8 @@ async function sendTimezoneChoice(deps, waId, state) {
 async function sendNoMatch(deps, waId, state) {
   state.step = 'bk:no_match';
   await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId,
-    'I could not find a previous booking with this number. No trouble at all. You can continue here with your details, book on the website, or chat with Saumyaa.',
-    [['bk:continue_full', 'Continue Here'], ['book:website', 'Website (Fastest)'], ['intent:chat', 'Chat with Saumyaa']]))]);
+    'I could not find a previous booking with this number. No trouble at all. You can continue here with your details, or book on the website.',
+    [['bk:continue_full', 'Continue Here'], ['book:website', 'Website (Fastest)']]))]);
 }
 
 async function startChatBooking(deps, waId, state) {
@@ -338,13 +339,13 @@ async function returningNext(deps, waId, state) {
   await sendDuration(deps, waId, state);
 }
 
-const BIRTH_PROMPT = 'Please share your birth details in one message:\nDate of birth\nExact time of birth\nPlace of birth, city and country\n\nExample:\n14 Aug 1992\n9:40 am\nPune, India';
+const BIRTH_PROMPT = 'Please share your details in one message:\nFull name\nDate of birth\nExact time of birth\nPlace of birth, city and country\n\nExample:\nAsha Rao\n14 Aug 1992\n9:40 am\nPune, India';
 const CHART_PROMPT = 'Additional chart: please share their full name, date of birth, exact time of birth and place of birth in one message.\n\nExample:\nAsha Rao\n14 Aug 1992\n9:40 am\nPune, India';
 const DETAIL_PROMPTS = { name: 'Your full name?' };
 function detailSequence(b) {
   return b.mode === 'returning'
     ? ['area', 'unclear', 'additional']
-    : ['name', 'birth', 'area', 'unclear', 'additional'];
+    : ['birth', 'area', 'unclear', 'additional'];
 }
 async function askDetail(deps, waId, state, field) {
   const b = bk(state);
@@ -392,9 +393,9 @@ function validDateParts(day, month, year) {
 }
 function isValidDob(value) {
   const text = String(value || '').trim().toLowerCase();
-  let m = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  let m = text.match(/^(\d{4})[-/. ]+(\d{1,2})[-/. ]+(\d{1,2})$/);
   if (m) return validDateParts(+m[3], +m[2], +m[1]);
-  m = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
+  m = text.match(/^(\d{1,2})[-/. ]+(\d{1,2})[-/. ]+(\d{2,4})$/);
   if (m) return validDateParts(+m[1], +m[2], +m[3]);
   m = text.match(/^(\d{1,2})(?:st|nd|rd|th)?[\s\/-]+([a-z]+)(?:[\s,\/-]+(\d{2,4}))?$/);
   if (m) return !!m[3] && validDateParts(+m[1], MONTH_NUMBER[m[2].slice(0, 4)] || MONTH_NUMBER[m[2].slice(0, 3)], +m[3]);
@@ -404,7 +405,7 @@ function isValidDob(value) {
 }
 function extractBirth(text) {
   let rest = ' ' + String(text || '').replace(/\r/g, '\n') + ' ';
-  const dateRe = new RegExp('\\b(?:\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}|\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{2,4}|\\d{1,2}(?:st|nd|rd|th)?[\\s\\/-]+(?:' + MONTHS + ')(?:[\\s,\\/-]+\\d{2,4})?|(?:' + MONTHS + ')[\\s]+\\d{1,2}(?:st|nd|rd|th)?(?:[,\\s]+\\d{2,4})?)\\b', 'i');
+  const dateRe = new RegExp('\\b(?:\\d{4}[-/. ]+\\d{1,2}[-/. ]+\\d{1,2}|\\d{1,2}[-/. ]+\\d{1,2}[-/. ]+\\d{2,4}|\\d{1,2}(?:st|nd|rd|th)?[\\s\\/-]+(?:' + MONTHS + ')(?:[\\s,\\/-]+\\d{2,4})?|(?:' + MONTHS + ')[\\s]+\\d{1,2}(?:st|nd|rd|th)?(?:[,\\s]+\\d{2,4})?)\\b', 'i');
   const timeRe = /\b\d{1,2}(?::|\.)\d{2}\s*(?:am|pm)?\b|\b\d{1,2}\s*(?:am|pm)\b/i;
   const date = rest.match(dateRe);
   const dob = date && isValidDob(date[0]) ? date[0].trim() : '';
@@ -418,8 +419,8 @@ function extractBirth(text) {
 }
 export function parseBirthDetails(text) {
   const x = extractBirth(text);
-  const pob = x.parts.join(', ');
-  return x.dob && x.tob && pob ? { dob: x.dob, tob: x.tob, pob } : null;
+  if (!x.dob || !x.tob || x.parts.length < 2) return null;
+  return { name: x.parts[0], dob: x.dob, tob: x.tob, pob: x.parts.slice(1).join(', ') };
 }
 export function parseChartDetails(text, unknownTime = false) {
   const x = extractBirth(text);
@@ -429,6 +430,31 @@ export function parseChartDetails(text, unknownTime = false) {
     pob: unknownTime ? '' : x.parts.slice(1).join(', ') };
 }
 export function parseDobOnly(text) { return extractBirth(text).dob || null; }
+
+async function reaskCurrentStep(deps, waId, state) {
+  const step = state.step || '';
+  await save(deps, waId, state);
+  if (step === 'bk:duration') return sendDuration(deps, waId, state);
+  if (step === 'bk:format') return sendFormat(deps, waId, state);
+  if (step === 'bk:timezone') return sendTimezoneChoice(deps, waId, state);
+  if (step === 'bk:tz_city') return deps.send(textMsg(waId, 'Which city are you in? Example: London, UK.'));
+  if (step === 'bk:slot_date') return sendSlotDates(deps, waId, state);
+  if (step === 'bk:slot_time') return sendSlotTimes(deps, waId, state);
+  if (step === 'bk:no_match') return sendNoMatch(deps, waId, state);
+  if (step === 'bk:first_or_returning') return deps.send(buttonsMsg(waId, 'Is this your first session with Saumyaa, or have you booked before?', [['bk:first_time','First Time'],['bk:booked_before','Booked Before']]));
+  if (step === 'bk:confirm_returning') return deps.send(buttonsMsg(waId, 'Welcome back. It looks like you have booked with Saumyaa before. Is that right?', [['bk:returning_yes','Yes, Booked Before'],['bk:first_time','First Time']]));
+  if (step === 'bk:returning_name') return deps.send(textMsg(waId, 'Your full name, please, exactly as booked.'));
+  if (step.startsWith('bk:detail:')) {
+    const f = step.slice(10);
+    if (f === 'birth') return deps.send(buttonsMsg(waId, BIRTH_PROMPT, [['bk:tob_unknown', "Don't Know Time"]]));
+    if (f === 'dob_only') return deps.send(textMsg(waId, 'Please share your full name and date of birth. Example: Asha Rao, 25/06/2006.'));
+    if (f === 'unclear_text') return deps.send(textMsg(waId, 'Please share it in one message.'));
+    return askDetail(deps, waId, state, f);
+  }
+  if (step.startsWith('bk:chart:')) return deps.send(buttonsMsg(waId, step.endsWith('dob_only') ? 'Please share their full name and date of birth. Example: Asha Rao, 25/06/2006.' : CHART_PROMPT, step.endsWith('dob_only') ? [] : [['bk:tob_unknown', "Don't Know Time"]]));
+  if (step === 'bk:summary') return deps.send(buttonsMsg(waId, 'Please tap Complete Payment to continue.', [['bk:complete_payment','Complete Payment']]));
+  return deps.send(textMsg(waId, 'Please share that again.'));
+}
 
 async function handleBooking(deps, waId, state, actionId, rawText, profileName) {
   const b = bk(state);
@@ -531,7 +557,7 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
       return;
     }
     state.step = 'bk:detail:dob_only';
-    await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'No worries. Just share your date of birth.'))]);
+    await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'No worries. Just share your full name and date of birth.'))]);
     return;
   }
 
@@ -558,7 +584,7 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
       const birth = parseBirthDetails(text);
       if (!birth) {
         await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId,
-          'Please share all three together in one message: date of birth, exact time of birth, and place of birth. Example: 14 Aug 1992, 9:40 am, Pune, India.',
+          'Please share all four together in one message: full name, date of birth, exact time of birth, and place of birth. Example: Asha Rao, 14 Aug 1992, 9:40 am, Pune, India.',
           [['bk:tob_unknown', "Don't Know Time"]]))]);
         return;
       }
@@ -567,11 +593,11 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
     }
     if (field === 'dob_only') {
       const x = extractBirth(text);
-      if (!x.dob) {
-        await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'Please share your date of birth. Example: 14 Aug 1992.'))]);
+      if (!x.dob || !x.parts.length) {
+        await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'Please share your full name and date of birth. Example: Asha Rao, 14 Aug 1992.'))]);
         return;
       }
-      b.dob = x.dob; b.tob = 'Exact time not known'; b.pob = '';
+      b.name = x.parts[0]; b.dob = x.dob; b.tob = 'Exact time not known'; b.pob = '';
       b.timeOfBirthAccuracy = "Don't know time of birth";
       return nextDetail(deps, waId, state, 'birth');
     }
@@ -587,8 +613,7 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
     return;
   }
 
-  // Unrecognised input mid-booking: gently re-ask the current step.
-  await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'Please use the options above, or tap Chat with Saumyaa from the menu if you would rather write to her.'))]);
+  return reaskCurrentStep(deps, waId, state);
 }
 
 async function confirmBooking(deps, waId, state, profileName) {

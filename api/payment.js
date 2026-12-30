@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { json, appsScript, calSlotAvailable, razorpay, createRazorpayPaymentLink } from './_razorpay.js';
+import { json, appsScript, calSlotAvailable, razorpay, createRazorpayPaymentLink, validRazorpayPaymentLink, razorpayKeyId } from './_razorpay.js';
 import { makeBookingToken, parseBookingToken } from './_booking_token.js';
 import { geoCountry, sessionGeoPrice, inrEquivalent } from './_geo_pricing.js';
 import { lookupReturning, mergeReturning, bookingEmail } from './_returning.js';
@@ -54,8 +54,7 @@ async function recoverExistingLink(ref, amountRupees) {
   try {
     const list = await razorpay('/payment_links?count=100');
     const items = (list && list.items) || [];
-    const found = items.find((l) => l && l.reference_id === ref && l.short_url &&
-      l.amount === amountRupees * 100 && ['created', 'partially_paid'].includes(l.status));
+    const found = items.find((l) => validRazorpayPaymentLink(l, { reference_id: ref, amount: amountRupees * 100, currency: 'INR' }));
     return found || null;
   } catch (e) { return null; }
 }
@@ -152,9 +151,8 @@ async function createLink(booking, country, price, instrument) {
       // reuse that link instead of stranding the client.
       link = /reference/i.test(e.message) ? await recoverExistingLink(ref, amountRupees) : null;
       if (!link) {
-        console.error('payment link creation failure:', e.message);
-        const err = new Error('Payment could not be started. Please try again or message on WhatsApp.');
-        err.status = 502; throw err;
+        console.error('payment link creation failure, checkout fallback:', e.message);
+        return { checkoutFallback: { key: razorpayKeyId(), orderId: order.id, amount: amountRupees * 100, currency: 'INR', name: 'I Read Space', description: 'Clarity Session, I Read Space', prefill: { name: full.name, email: full.email, contact: full.phone || '' } }, orderId: order.id, amount: amountRupees, currency: 'INR' };
       }
       // The recovered link fulfils its original pending row; retire the
       // duplicate row created above so it cannot hold the slot twice.
@@ -192,7 +190,7 @@ async function session(req, res) {
         booking: publicBooking(booking),
         geo: { country: price.country, currency: price.currency, amount: price.amount },
         instruments: ['inr'],
-        redirectUrl: link.redirectUrl, paymentUrl: link.paymentUrl, orderId: link.orderId
+        redirectUrl: link.redirectUrl, paymentUrl: link.paymentUrl, checkoutFallback: link.checkoutFallback, orderId: link.orderId
       });
     } catch (e) {
       return json(res, e.status || 502, { error: e.message });

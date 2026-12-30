@@ -130,7 +130,7 @@ export async function handleFlowPayload(payload, deps) {
       if (found.status === 'name_required') return { screen: 'NAME_CHECK', data };
       if (found.status === 'not_found') {
         return { screen: 'START', data: { recognized: false, client_type: 'first',
-          intro: 'We could not match this number to a previous booking. Please continue as a first booking, or close this and tap Chat with Saumyaa.',
+          intro: 'We could not match this number to a previous booking. Please continue as a first booking.',
           error_message: 'We could not match this number.' } };
       }
       return { screen: 'SESSION', data };

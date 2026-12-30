@@ -7,7 +7,7 @@ global.fetch=async(url,opts={})=>{
  if(u.includes('frankfurter'))return{ok:true,json:async()=>({rates:{INR:119.52}})};
  if(u.includes('api.cal.com'))return{ok:true,json:async()=>({data:{'2027-01-27':[{start:'2027-01-27T15:00:00.000Z'}]}})};
  if(u.includes('api.razorpay.com')){const body=opts.body?JSON.parse(opts.body):{};razorpayCalls.push({url:u,body});
-   if(u.includes('/payment_links'))return{ok:true,json:async()=>({id:'plink_e2e',short_url:'https://rzp.io/rzp/test123',amount:body.amount,currency:'INR',reference_id:body.reference_id,notes:body.notes,status:'created'})};
+   if(u.includes('/payment_links'))return{ok:true,json:async()=>({id:'plink_e2e',short_url:'https://rzp.io/rzp/test123',amount:body.amount,currency:'INR',reference_id:body.reference_id,notes:body.notes,status:'created',expire_by:Math.floor(Date.now()/1000)+1800,created_at:Math.floor(Date.now()/1000)})};
    return{ok:true,json:async()=>({id:'order_e2e',amount:body.amount,currency:'INR'})};}
  if(u.includes('script.google.com')){const body=JSON.parse(opts.body);appsCalls.push(body);
    if(body.action==='slotHold')return{ok:true,text:async()=>JSON.stringify({success:true,held:slotHeld})};
@@ -83,3 +83,10 @@ const schedule=fs.readFileSync(new URL('../js/schedule.js',import.meta.url),'utf
 assert(schedule.includes('Promise.all'));pass('schedule slots parallel loading');
 for(const [n,s] of results)console.log(s,n);
 console.log('E2E matrix handler/static cases passed:',results.length);
+
+const rz=await import('../api/_razorpay.js');
+assert.strictEqual(rz.validRazorpayPaymentLink({short_url:'https://rzp.io/i/abc',status:'created',amount:240000,currency:'INR',reference_id:'irs_x',expire_by:Math.floor(Date.now()/1000)+1800},{amount:240000,currency:'INR',reference_id:'irs_x'}),true);
+assert.strictEqual(rz.validRazorpayPaymentLink({short_url:'https://rzp.io/i/abc',status:'expired',amount:240000,currency:'INR',expire_by:Math.floor(Date.now()/1000)-10}),false);
+assert.strictEqual(rz.validRazorpayPaymentLink({status:'created'}),false);
+assert(payment.includes('checkoutFallback')&&payment.includes('checkout.razorpay.com/v1/checkout.js'));
+pass('Razorpay link validation + checkout fallback, no broken redirect');

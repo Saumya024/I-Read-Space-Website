@@ -198,6 +198,18 @@ export async function createRazorpayPaymentLink(linkBody) {
       link = await razorpay('/payment_links', { method: 'POST', body: linkBody });
     }
   }
-  if (!link || !link.short_url) throw new Error('Payment link missing URL');
+  const valid = validRazorpayPaymentLink(link, linkBody);
+  if (!valid) { const e = new Error('Payment link missing or expired URL'); e.code='invalid_payment_link'; e.link=link; throw e; }
   return link;
 }
+
+export function validRazorpayPaymentLink(link, expected = {}) {
+  if (!link || !link.short_url || !['created','partially_paid'].includes(link.status)) return false;
+  if (link.expire_by && link.expire_by * 1000 <= Date.now() + 60000) return false;
+  if (expected.amount && link.amount !== expected.amount) return false;
+  if (expected.currency && link.currency !== expected.currency) return false;
+  if (expected.reference_id && link.reference_id !== expected.reference_id) return false;
+  try { const u = new URL(link.short_url); return u.protocol === 'https:' && /(^|\.)rzp\.io$|(^|\.)razorpay\.com$/.test(u.hostname) && u.pathname.length > 1; }
+  catch { return false; }
+}
+export function razorpayKeyId(){ return (process.env.RAZORPAY_KEY_ID||'').trim(); }
