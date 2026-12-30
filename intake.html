@@ -163,7 +163,7 @@
             <input type="checkbox" id="intake-returning" name="returning" value="1" />
             <span class="intake-returning-switch" aria-hidden="true"></span>
           </label>
-          <p class="intake-returning-note" id="intake-returning-note" hidden>Welcome back. Add your WhatsApp number and what you would like to focus on.</p>
+          <p class="intake-returning-note" id="intake-returning-note" hidden></p>
         </div>
         <div class="intake-details-grid" id="intake-details-grid">
           <div class="intake-section intake-section-personal">
@@ -176,6 +176,7 @@
               <label for="intake-phone">Please share your WhatsApp number *</label>
               <input type="tel" name="phone" id="intake-phone" required pattern="[\d\s\+\-\(\)]+" title="Please enter a valid phone number with country code (7-15 digits)" maxlength="20" />
               <span class="field-error" id="phone-error"></span>
+              <p class="intake-returning-status" id="intake-returning-status" role="status" aria-live="polite" hidden></p>
             </div>
           </div>
 
@@ -293,6 +294,11 @@
     let bookingSubmitInFlight = false;
     let returningMode = false;
     let returningNeedsName = false;
+    let returningLookupTimer = null;
+    let returningLookupSeq = 0;
+    let returningLookupCache = { key: '', status: '' };
+    let returningLookupInFlightKey = '';
+    let returningLookupPromise = null;
     const BOOKING_IDEM_STORAGE_KEY = 'irs_booking_idempotency';
 
     function getOrCreateBookingIdempotencyKey() {
@@ -570,8 +576,8 @@
       if (grid) grid.classList.toggle('is-returning', returningMode);
       if (birth) birth.hidden = returningMode;
       if (note) {
-        note.hidden = !returningMode;
-        note.textContent = message || 'Welcome back. Add your WhatsApp number and what you would like to focus on.';
+        note.hidden = !returningMode || !message;
+        note.textContent = message || '';
       }
       if (title) title.textContent = returningMode ? 'Welcome back' : 'Personal details';
       const showName = !returningMode || returningNeedsName;
@@ -600,6 +606,112 @@
       });
       const data = await response.json().catch(function() { return {}; });
       return data.status || 'not_found';
+    }
+
+    function returningLookupKey(phone, name) {
+      return String(phone || '').replace(/\D/g, '') + '|' + String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }
+    function setReturningStatus(message, state) {
+      const el = document.getElementById('intake-returning-status');
+      if (!el) return;
+      el.hidden = !message;
+      el.textContent = message || '';
+      el.dataset.state = state || '';
+    }
+    function plausibleReturningPhone(phone) {
+      const digits = String(phone || '').replace(/\D/g, '');
+      return digits.length >= 10 && digits.length <= 15;
+    }
+    async function runReturningLookup(options) {
+      options = options || {};
+      if (!returningMode) return '';
+      const phoneInput = document.getElementById('intake-phone');
+      const nameInput = document.getElementById('intake-name');
+      const phone = phoneInput ? phoneInput.value.trim() : '';
+      const name = returningNeedsName && nameInput ? nameInput.value.trim() : '';
+      if (!plausibleReturningPhone(phone)) return '';
+      if (returningNeedsName && !name) return '';
+      const key = returningLookupKey(phone, name);
+      if (returningLookupCache.key === key && returningLookupCache.status) {
+        if (!options.fromSubmit) applyReturningLookupStatus(returningLookupCache.status, key);
+        return returningLookupCache.status;
+      }
+      if (returningLookupInFlightKey === key && returningLookupPromise) return returningLookupPromise;
+      const seq = ++returningLookupSeq;
+      returningLookupInFlightKey = key;
+      setReturningStatus('Checking your saved details...', 'checking');
+      returningLookupPromise = (async function() {
+      try {
+        const status = await checkReturningClient(phone, name);
+        if (seq !== returningLookupSeq || !returningMode) return status;
+        const currentPhone = phoneInput ? phoneInput.value.trim() : '';
+        const currentName = returningNeedsName && nameInput ? nameInput.value.trim() : '';
+        if (returningLookupKey(currentPhone, currentName) !== key) return status;
+        returningLookupCache = { key: key, status: status };
+        applyReturningLookupStatus(status, key);
+        return status;
+      } catch (error) {
+        if (seq === returningLookupSeq && returningMode) {
+          setReturningStatus('We could not check your saved details just now. Please try again.', 'error');
+        }
+        return '';
+      } finally {
+        if (returningLookupInFlightKey === key) { returningLookupInFlightKey = ''; returningLookupPromise = null; }
+      }
+      })();
+      return returningLookupPromise;
+    }
+    function applyReturningLookupStatus(status, key) {
+      if (status === 'matched') {
+        returningNeedsName = false;
+        setReturningMode(true);
+        setReturningStatus('Welcome back. Your details are saved.', 'matched');
+      } else if (status === 'name_required') {
+        returningNeedsName = true;
+        setReturningMode(true);
+        setReturningStatus('Please add your full name so we use the right saved details.', 'name_required');
+        const nameInput = document.getElementById('intake-name');
+        if (nameInput && document.activeElement && document.activeElement.id !== 'intake-phone') nameInput.focus();
+      } else if (status === 'not_found') {
+        // Keep cache so the same number is not checked again; full form
+        // reopens in place, preserving phone, area and every other entry.
+        setReturningMode(false);
+        setReturningStatus('We could not match those details. Please complete the full form, or message on WhatsApp.', 'not_found');
+      }
+    }
+    function scheduleReturningLookup(delay) {
+      if (!returningMode) return;
+      if (returningLookupTimer) clearTimeout(returningLookupTimer);
+      returningLookupTimer = setTimeout(function() { runReturningLookup(); }, delay == null ? 700 : delay);
+    }
+    function bindReturningLookup() {
+      const phoneInput = document.getElementById('intake-phone');
+      const nameInput = document.getElementById('intake-name');
+      if (phoneInput && phoneInput.dataset.returningLookupBound !== '1') {
+        phoneInput.dataset.returningLookupBound = '1';
+        phoneInput.addEventListener('input', function() {
+          if (!returningMode) return;
+          if (returningLookupCache.key && returningLookupCache.key.split('|')[0] !== this.value.replace(/\D/g, '')) {
+            returningLookupCache = { key: '', status: '' };
+            returningNeedsName = false;
+            setReturningMode(true);
+            setReturningStatus('', '');
+          }
+          if (plausibleReturningPhone(this.value)) scheduleReturningLookup(700);
+        });
+        phoneInput.addEventListener('blur', function() {
+          if (returningMode && plausibleReturningPhone(this.value)) scheduleReturningLookup(0);
+        });
+      }
+      if (nameInput && nameInput.dataset.returningLookupBound !== '1') {
+        nameInput.dataset.returningLookupBound = '1';
+        nameInput.addEventListener('input', function() {
+          if (returningMode && returningNeedsName && this.value.trim().includes(' ')) scheduleReturningLookup(700);
+        });
+        nameInput.addEventListener('blur', function() {
+          if (returningMode && returningNeedsName && this.value.trim()) scheduleReturningLookup(0);
+        });
+      }
     }
 
     // Set max date for Date of Birth (today's date)
@@ -635,11 +747,16 @@
       if (returningToggle) {
         returningToggle.addEventListener('change', function() {
           returningNeedsName = false;
-            setReturningMode(this.checked);
+          returningLookupCache = { key: '', status: '' };
+          setReturningStatus('', '');
+          setReturningMode(this.checked);
+          if (this.checked) scheduleReturningLookup(0);
         });
       }
+      bindReturningLookup();
       if (new URLSearchParams(window.location.search).get('returning') === '1') {
         setReturningMode(true);
+        scheduleReturningLookup(0);
       }
     });
 
@@ -1002,14 +1119,18 @@
       if (returningMode) {
         let returningStatus;
         try {
-          returningStatus = await checkReturningClient(phone, name);
+          const verifiedKey = returningLookupKey(phone, returningNeedsName ? name : '');
+          returningStatus = (returningLookupCache.key === verifiedKey && returningLookupCache.status)
+            ? returningLookupCache.status
+            : await runReturningLookup({ fromSubmit: true });
+          if (!returningStatus) throw new Error('lookup_failed');
         } catch (checkError) {
           showSubmitStatus('We could not check your saved details. Please try again, or message on WhatsApp.');
           return;
         }
         if (returningStatus === 'name_required') {
           returningNeedsName = true;
-          setReturningMode(true, 'This number has more than one saved client. Please add your full name.');
+          setReturningMode(true);
           showSubmitStatus('Please add your full name so we use the right saved details.');
           document.getElementById('intake-name').focus();
           return;
@@ -1116,7 +1237,7 @@
             if (submitBtn) { submitBtn.disabled = false; submitBtn.removeAttribute('aria-disabled'); submitBtn.textContent = originalBtnText; }
             if (payError.returningStatus === 'name_required') {
               returningNeedsName = true;
-              setReturningMode(true, 'This number has more than one saved client. Please add your full name.');
+              setReturningMode(true);
             } else {
               setReturningMode(false);
             }
@@ -1194,7 +1315,7 @@
           if (submitBtn) { submitBtn.disabled = false; submitBtn.removeAttribute('aria-disabled'); submitBtn.textContent = originalBtnText; }
           if (bookingError.returningStatus === 'name_required') {
             returningNeedsName = true;
-            setReturningMode(true, 'This number has more than one saved client. Please add your full name.');
+            setReturningMode(true);
           } else {
             setReturningMode(false);
           }

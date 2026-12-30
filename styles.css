@@ -15782,6 +15782,16 @@ section.hero.hero-overhaul .hero-photo{transform:translateY(44px)!important}
   outline: 2px solid #ba9751;
   outline-offset: 3px;
 }
+.intake-returning-status {
+  margin: 8px 0 0;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--primary);
+}
+.intake-returning-status[data-state="checking"] { opacity: 0.65; }
+.intake-returning-status[data-state="not_found"],
+.intake-returning-status[data-state="error"] { color: #8a3b2e; }
 .intake-returning-note {
   margin: 16px 0 0;
   font-family: var(--font-body);
