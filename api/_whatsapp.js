@@ -27,7 +27,7 @@ export const COPY = {
   charges: 'Here you go:',
   bookChoice: 'Sure! How would you like to book?',
   bookWebsite: 'Here you go.',
-  bookChat: 'Sure! Please share a brief note on what you\'d like to discuss. Saumyaa will connect with you shortly to help set this up.',
+  bookChat: 'Of course. Please share your message here, whether it is a question, an update, or something that worked for you. Saumyaa will read it personally and reply here.',
   internationalPayment: 'Thank you. Saumyaa will send your payment details here shortly. Your selected time is held while payment is completed.',
   paymentLink: 'Your session details are saved and your selected time is held. I have filled everything in for you. Please complete the payment to confirm your booking.'
 };
@@ -250,10 +250,12 @@ async function startHandoff(deps, waId, state, name, lastText, reason, replyText
   state.handedOff = true;
   state.handoverReason = reason;
   touchHumanActivity(state);
-  await Promise.all([
-    deps.setState(waId, state),
-    deps.handoffAlert({ waId, name: name || '', reason, lastMessage: String(lastText || '').slice(0, 500), details: String(details || '').slice(0, 1000) })
-  ]);
+  const writes = [deps.setState(waId, state)];
+  // Chat with Saumyaa needs no email alert. Other handovers still alert.
+  if (reason !== 'chat_request') {
+    writes.push(deps.handoffAlert({ waId, name: name || '', reason, lastMessage: String(lastText || '').slice(0, 500), details: String(details || '').slice(0, 1000) }));
+  }
+  await Promise.all(writes);
   if (replyText) await deps.send(textMsg(waId, replyText));
 }
 
