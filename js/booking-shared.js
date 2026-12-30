@@ -932,7 +932,11 @@
     return region === 'in';
   }
 
+  var slotsCache = {};
   async function fetchAvailableSlots(duration, timeZone, startDate, endDate) {
+    var cacheKey = [duration, timeZone, startDate, endDate].join('|');
+    var hit = slotsCache[cacheKey];
+    if (hit && hit.expires > Date.now()) return hit.promise;
     var slug = EVENT_SLUGS[duration] || EVENT_SLUGS[60];
     var url = CAL_API_BASE + '/slots?username=' + encodeURIComponent(CAL_USERNAME) +
       '&eventTypeSlug=' + encodeURIComponent(slug) +
@@ -940,12 +944,16 @@
       '&end=' + encodeURIComponent(endDate) +
       '&timeZone=' + encodeURIComponent(timeZone);
 
-    var response = await fetch(url, {
+    var request = fetch(url, {
       headers: { 'cal-api-version': '2024-09-04' }
+    }).then(async function (response) {
+      if (!response.ok) throw new Error('Could not load availability');
+      var json = await response.json();
+      return json.data || {};
     });
-    if (!response.ok) throw new Error('Could not load availability');
-    var json = await response.json();
-    return json.data || {};
+    slotsCache[cacheKey] = { expires: Date.now() + 60000, promise: request };
+    request.catch(function () { delete slotsCache[cacheKey]; });
+    return request;
   }
 
   async function postToScript(payload) {

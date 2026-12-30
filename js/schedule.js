@@ -330,8 +330,13 @@
     });
   }
 
+  function renderSlotSkeleton() {
+    if (datesTrack) datesTrack.innerHTML = '<div class="schedule-skeleton" aria-hidden="true"></div>'.repeat(5);
+    if (timesTrack) timesTrack.innerHTML = '<div class="schedule-skeleton schedule-skeleton--time" aria-hidden="true"></div>'.repeat(6);
+  }
   async function loadSlots() {
     setLoading(true);
+    renderSlotSkeleton();
     showError('');
     selectedDate = null;
     selectedSlotStart = null;
@@ -339,29 +344,25 @@
     try {
       var start = new Date();
       var end = B.addDays(start, 30);
-      slotsByDate = await B.fetchAvailableSlots(
-        duration,
-        selectedTimezone.id,
-        B.toISODate(start),
-        B.toISODate(end)
-      );
-      // Hide slots held by a checkout in progress or already paid, so a
-      // taken slot is never selectable. Best effort: Cal.com availability
-      // already excludes paid bookings.
-      try {
-        var heldRes = await fetch('/api/razorpay/held-slots');
-        if (heldRes.ok) {
-          var held = ((await heldRes.json()).slots || []).map(function (x) { return new Date(x).getTime(); });
-          if (held.length) {
-            Object.keys(slotsByDate).forEach(function (d) {
-              slotsByDate[d] = slotsByDate[d].filter(function (slot) {
-                return held.indexOf(new Date(slot.start).getTime()) === -1;
-              });
-              if (!slotsByDate[d].length) delete slotsByDate[d];
-            });
-          }
-        }
-      } catch (e) { /* availability alone still applies */ }
+      // Cal availability and sheet holds in parallel: held-slots alone
+      // measured about 3s live, so it must never queue behind Cal.
+      var results = await Promise.all([
+        B.fetchAvailableSlots(duration, selectedTimezone.id, B.toISODate(start), B.toISODate(end)),
+        fetch('/api/razorpay/held-slots')
+          .then(function (r) { return r.ok ? r.json() : { slots: [] }; })
+          .then(function (j) { return (j.slots || []).map(function (x) { return new Date(x).getTime(); }); })
+          .catch(function () { return []; })
+      ]);
+      slotsByDate = results[0];
+      var held = results[1];
+      if (held.length) {
+        Object.keys(slotsByDate).forEach(function (d) {
+          slotsByDate[d] = slotsByDate[d].filter(function (slot) {
+            return held.indexOf(new Date(slot.start).getTime()) === -1;
+          });
+          if (!slotsByDate[d].length) delete slotsByDate[d];
+        });
+      }
       availableDates = Object.keys(slotsByDate).sort();
       if (!availableDates.length) {
         showError('No open slots in the next 30 days. Try another time zone or check back soon.');

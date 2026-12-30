@@ -111,19 +111,30 @@ export function replyForIntent(to, intent, existing = false) {
 
 // --- Live Cal.com slots ----------------------------------------------------
 const CAL_SLUGS = { 30: '30min', 60: '60min', 90: '90min' };
+const calSlotCache = new Map();
 export async function fetchCalSlots(duration, fetchImpl = fetch, days = 14) {
+  const cacheKey = duration + ':' + days;
+  const cached = calSlotCache.get(cacheKey);
+  if (fetchImpl === fetch && cached && cached.expires > Date.now()) return cached.promise;
   const start = new Date().toISOString().slice(0, 10);
   const end = new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
   const url = 'https://api.cal.com/v2/slots?username=i-read-space&eventTypeSlug=' + CAL_SLUGS[duration] +
     '&start=' + start + '&end=' + end + '&timeZone=Asia%2FKolkata';
-  const res = await fetchImpl(url, { headers: { 'cal-api-version': '2024-09-04' } });
-  if (!res.ok) throw new Error('Cal slots ' + res.status);
-  const data = (await res.json()).data || {};
-  const slots = [];
-  for (const day of Object.keys(data).sort()) {
-    for (const slot of data[day] || []) slots.push(slot.start);
+  const request = (async () => {
+    const res = await fetchImpl(url, { headers: { 'cal-api-version': '2024-09-04' } });
+    if (!res.ok) throw new Error('Cal slots ' + res.status);
+    const data = (await res.json()).data || {};
+    const slots = [];
+    for (const day of Object.keys(data).sort()) {
+      for (const slot of data[day] || []) slots.push(slot.start);
+    }
+    return slots.sort();
+  })();
+  if (fetchImpl === fetch) {
+    calSlotCache.set(cacheKey, { expires: Date.now() + 60000, promise: request });
+    request.catch(() => calSlotCache.delete(cacheKey));
   }
-  return slots.sort();
+  return request;
 }
 
 export function slotLabel(iso) {
@@ -167,10 +178,17 @@ export const defaultDeps = {
   clientLookup: async (waId) => { const out = await appsScript({ action: 'waClientLookup', waId }).catch(() => null); return out && out.client ? out.client : null; },
   returningLookup: async (waId, name) => lookupReturning({ phone: waId, name: name || '' }),
   fetchSlots: (duration) => fetchCalSlots(duration),
-  heldSlots: async () => {
-    const out = await appsScript({ action: 'heldSlots' }).catch(() => null);
-    return out && Array.isArray(out.slots) ? out.slots : [];
-  },
+  heldSlots: (() => {
+    let cache = null;
+    return async () => {
+      if (cache && cache.expires > Date.now()) return cache.promise;
+      const promise = appsScript({ action: 'heldSlots' })
+        .then((out) => out && Array.isArray(out.slots) ? out.slots : [])
+        .catch(() => []);
+      cache = { expires: Date.now() + 10000, promise };
+      return promise;
+    };
+  })(),
   slotAvailable: (duration, slotStart) => calSlotAvailable(duration, slotStart),
   slotHold: async (slotStart, email) => {
     const out = await appsScript({ action: 'slotHold', slotStart, email }).catch(() => null);
@@ -193,19 +211,32 @@ export const defaultDeps = {
       data: { ...booking, investment: 'INR ' + amount, slotLabel: slotLabel(booking.slotStart), timeZone: 'Asia/Kolkata' }
     });
     if (!pending || !pending.success) throw new Error('Pending row failed');
-    const link = await razorpay('/payment_links', {
-      method: 'POST',
-      body: {
-        amount: amount * 100, currency: 'INR', accept_partial: false,
-        description: 'Clarity Session, I Read Space',
-        customer: { name: booking.name, email: booking.email, contact: '+' + booking.phone },
-        notify: { sms: false, email: false },
-        reminder_enable: false,
-        options: RAZORPAY_PAYMENT_LINK_OPTIONS,
-        expire_by: Math.floor(Date.now() / 1000) + 30 * 60,
-        notes: { irs_order_id: order.id, kind: 'session', channel: 'whatsapp' }
+    const linkBody = {
+      amount: amount * 100, currency: 'INR', accept_partial: false,
+      description: 'Clarity Session, I Read Space',
+      customer: { name: booking.name, email: booking.email, contact: '+' + booking.phone },
+      notify: { sms: false, email: false },
+      reminder_enable: false,
+      expire_by: Math.floor(Date.now() / 1000) + 30 * 60,
+      notes: { irs_order_id: order.id, kind: 'session', channel: 'whatsapp' }
+    };
+    let link;
+    try {
+      link = await razorpay('/payment_links', { method: 'POST',
+        body: { ...linkBody, options: RAZORPAY_PAYMENT_LINK_OPTIONS } });
+    } catch (e) {
+      // A display-config rejection must never strand the client without a
+      // link. Retry once with method switches only, then bare.
+      console.error('Payment link with display config failed, retrying:', e.message);
+      try {
+        link = await razorpay('/payment_links', { method: 'POST', body: { ...linkBody,
+          options: { checkout: { method: { netbanking: false, upi: true, card: true, wallet: true } } } } });
+      } catch (e2) {
+        console.error('Payment link with method options failed, retrying bare:', e2.message);
+        link = await razorpay('/payment_links', { method: 'POST', body: linkBody });
       }
-    });
+    }
+    if (!link || !link.short_url) throw new Error('Payment link missing URL');
     return { orderId: order.id, paymentUrl: link.short_url };
   },
   createInternationalPending: async (booking) => {
@@ -229,9 +260,12 @@ function touchHumanActivity(state, now = Date.now()) {
 async function startHandoff(deps, waId, state, name, lastText, reason, replyText = '', details = '') {
   state.step = null;
   state.handedOff = true;
+  state.handoverReason = reason;
   touchHumanActivity(state);
-  await deps.setState(waId, state);
-  await deps.handoffAlert({ waId, name: name || '', reason, lastMessage: String(lastText || '').slice(0, 500), details: String(details || '').slice(0, 1000) });
+  await Promise.all([
+    deps.setState(waId, state),
+    deps.handoffAlert({ waId, name: name || '', reason, lastMessage: String(lastText || '').slice(0, 500), details: String(details || '').slice(0, 1000) })
+  ]);
   if (replyText) await deps.send(textMsg(waId, replyText));
 }
 
@@ -261,22 +295,19 @@ async function save(deps, waId, state) { await deps.setState(waId, state); }
 
 async function sendDuration(deps, waId, state) {
   state.step = 'bk:duration';
-  await save(deps, waId, state);
-  await deps.send(buttonsMsg(waId, 'How long would you like with Saumyaa?',
-    [['bk:duration:30', '30 Minutes'], ['bk:duration:60', '60 Minutes'], ['bk:duration:90', '90 Minutes']]));
+  await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId, 'How long would you like with Saumyaa?',
+    [['bk:duration:30', '30 Minutes'], ['bk:duration:60', '60 Minutes'], ['bk:duration:90', '90 Minutes']]))]);
 }
 async function sendFormat(deps, waId, state) {
   state.step = 'bk:format';
-  await save(deps, waId, state);
-  await deps.send(buttonsMsg(waId, 'Audio or Video?',
-    [['bk:format:audio', 'Audio'], ['bk:format:video', 'Video']]));
+  await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId, 'Audio or Video?',
+    [['bk:format:audio', 'Audio'], ['bk:format:video', 'Video']]))]);
 }
 async function sendNoMatch(deps, waId, state) {
   state.step = 'bk:no_match';
-  await save(deps, waId, state);
-  await deps.send(buttonsMsg(waId,
+  await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId,
     'I could not find a previous booking with this number. No trouble at all. You can continue here with your details, book on the website, or chat with Saumyaa.',
-    [['bk:continue_full', 'Continue Here'], ['book:website', 'Website (Fastest)'], ['intent:chat', 'Chat with Saumyaa']]));
+    [['bk:continue_full', 'Continue Here'], ['book:website', 'Website (Fastest)'], ['intent:chat', 'Chat with Saumyaa']]))]);
 }
 
 async function startChatBooking(deps, waId, state) {
@@ -289,18 +320,16 @@ async function startChatBooking(deps, waId, state) {
     state.existingClient = true;
     state.tags = Array.from(new Set([...(state.tags || []), 'existing_client']));
     state.step = 'bk:confirm_returning';
-    await save(deps, waId, state);
-    await deps.send(buttonsMsg(waId,
+    await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId,
       'Welcome back. It looks like you have booked with Saumyaa before. Is that right?',
-      [['bk:returning_yes', 'Yes, Booked Before'], ['bk:first_time', 'First Time']]));
+      [['bk:returning_yes', 'Yes, Booked Before'], ['bk:first_time', 'First Time']]))]);
     return;
   }
   b.mode = 'new';
   state.step = 'bk:first_or_returning';
-  await save(deps, waId, state);
-  await deps.send(buttonsMsg(waId,
+  await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId,
     'Lovely. Is this your first session with Saumyaa, or have you booked before?',
-    [['bk:first_time', 'First Time'], ['bk:booked_before', 'Booked Before']]));
+    [['bk:first_time', 'First Time'], ['bk:booked_before', 'Booked Before']]))]);
 }
 
 // After returning confirmation: ask only what the lookup still needs.
@@ -308,8 +337,7 @@ async function returningNext(deps, waId, state) {
   const b = bk(state);
   if (b.lookupStatus === 'name_required' && !b.returningName) {
     state.step = 'bk:returning_name';
-    await save(deps, waId, state);
-    await deps.send(textMsg(waId, 'This number has more than one booking on it. Your full name, please, so I pick the right details.'));
+    await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'This number has more than one booking on it. Your full name, please, so I pick the right details.'))]);
     return;
   }
   await sendDuration(deps, waId, state);
@@ -353,6 +381,7 @@ async function nextDetail(deps, waId, state, field) {
 async function sendSummary(deps, waId, state) {
   const b = bk(state);
   b.detailsDone = true;
+  delete b.paymentLock;
   state.step = 'bk:summary';
   await save(deps, waId, state);
   const lines = [
@@ -372,18 +401,38 @@ async function sendSummary(deps, waId, state) {
 
 
 const MONTHS = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+const MONTH_NUMBER = { jan:1, feb:2, mar:3, apr:4, may:5, jun:6, jul:7, aug:8, sep:9, sept:9, oct:10, nov:11, dec:12 };
+function validDateParts(day, month, year) {
+  if (year < 100) year += year > 30 ? 1900 : 2000;
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return day >= 1 && month >= 1 && month <= 12 && year >= 1900 && year <= new Date().getFullYear() &&
+    d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
+}
+function isValidDob(value) {
+  const text = String(value || '').trim().toLowerCase();
+  let m = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if (m) return validDateParts(+m[3], +m[2], +m[1]);
+  m = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
+  if (m) return validDateParts(+m[1], +m[2], +m[3]);
+  m = text.match(/^(\d{1,2})(?:st|nd|rd|th)?[\s\/-]+([a-z]+)(?:[\s,\/-]+(\d{2,4}))?$/);
+  if (m) return !!m[3] && validDateParts(+m[1], MONTH_NUMBER[m[2].slice(0, 4)] || MONTH_NUMBER[m[2].slice(0, 3)], +m[3]);
+  m = text.match(/^([a-z]+)[\s]+(\d{1,2})(?:st|nd|rd|th)?(?:[,\s]+(\d{2,4}))?$/);
+  if (m) return !!m[3] && validDateParts(+m[2], MONTH_NUMBER[m[1].slice(0, 4)] || MONTH_NUMBER[m[1].slice(0, 3)], +m[3]);
+  return false;
+}
 function extractBirth(text) {
   let rest = ' ' + String(text || '').replace(/\r/g, '\n') + ' ';
-  const dateRe = new RegExp('\\b(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}(?:st|nd|rd|th)?[\\s\\/-]+(?:' + MONTHS + ')(?:[\\s,\\/-]+\\d{2,4})?|(?:' + MONTHS + ')[\\s]+\\d{1,2}(?:st|nd|rd|th)?(?:[,\\s]+\\d{2,4})?|\\d{1,2}[\\/-]\\d{1,2}[\\/-]\\d{2,4})\\b', 'i');
+  const dateRe = new RegExp('\\b(?:\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}|\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{2,4}|\\d{1,2}(?:st|nd|rd|th)?[\\s\\/-]+(?:' + MONTHS + ')(?:[\\s,\\/-]+\\d{2,4})?|(?:' + MONTHS + ')[\\s]+\\d{1,2}(?:st|nd|rd|th)?(?:[,\\s]+\\d{2,4})?)\\b', 'i');
   const timeRe = /\b\d{1,2}(?::|\.)\d{2}\s*(?:am|pm)?\b|\b\d{1,2}\s*(?:am|pm)\b/i;
   const date = rest.match(dateRe);
-  const time = rest.match(timeRe);
+  const dob = date && isValidDob(date[0]) ? date[0].trim() : '';
   if (date) rest = rest.replace(date[0], '\n');
+  const time = rest.match(timeRe);
   if (time) rest = rest.replace(time[0], '\n');
   const parts = rest.split(/[\n,;]+/).map((x) => x
     .replace(/\b(date of birth|exact time of birth|time of birth|place of birth|dob|tob|pob|born|birth|at|in)\b/gi, '')
     .replace(/^[\s:.-]+|[\s:.-]+$/g, '').trim()).filter(Boolean);
-  return { dob: date ? date[0].trim() : '', tob: time ? time[0].trim() : '', parts };
+  return { dob, tob: time ? time[0].trim() : '', parts };
 }
 export function parseBirthDetails(text) {
   const x = extractBirth(text);
@@ -397,6 +446,7 @@ export function parseChartDetails(text, unknownTime = false) {
   return { name: x.parts[0], dob: x.dob, tob: unknownTime ? 'Exact time not known' : x.tob,
     pob: unknownTime ? '' : x.parts.slice(1).join(', ') };
 }
+export function parseDobOnly(text) { return extractBirth(text).dob || null; }
 
 async function handleBooking(deps, waId, state, actionId, rawText, profileName) {
   const b = bk(state);
@@ -414,8 +464,7 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
     if (out.status === 'not_found') return sendNoMatch(deps, waId, state);
     if (out.status === 'name_required') {
       b.returningName = '';
-      await save(deps, waId, state);
-      await deps.send(textMsg(waId, 'I still see more than one match. Please share the full name exactly as booked.'));
+      await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'I still see more than one match. Please share the full name exactly as booked.'))]);
       return;
     }
     return returningNext(deps, waId, state);
@@ -446,8 +495,7 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
     const area = actionId.slice(8);
     if (area === 'Other') {
       state.step = 'bk:detail:area_text';
-      await save(deps, waId, state);
-      await deps.send(textMsg(waId, 'Tell me the primary area in your words.'));
+      await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'Tell me the primary area in your words.'))]);
       return;
     }
     b.area = area;
@@ -455,14 +503,12 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
   }
   if (actionId === 'bk:add_unclear') {
     state.step = 'bk:detail:unclear_text';
-    await save(deps, waId, state);
-    await deps.send(textMsg(waId, 'Share it in one message.'));
+    await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'Share it in one message.'))]);
     return;
   }
   if (actionId === 'bk:add_chart') {
     state.step = 'bk:chart:details';
-    await save(deps, waId, state);
-    await deps.send(buttonsMsg(waId, CHART_PROMPT, [['bk:tob_unknown', "Don't Know Time"]]));
+    await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId, CHART_PROMPT, [['bk:tob_unknown', "Don't Know Time"]]))]);
     return;
   }
   if (actionId === 'bk:skip') {
@@ -472,13 +518,11 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
   if (actionId === 'bk:tob_unknown') {
     if (state.step && state.step.startsWith('bk:chart:')) {
       state.step = 'bk:chart:dob_only';
-      await save(deps, waId, state);
-      await deps.send(textMsg(waId, 'No worries. Just share their full name and date of birth.'));
+      await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'No worries. Just share their full name and date of birth.'))]);
       return;
     }
     state.step = 'bk:detail:dob_only';
-    await save(deps, waId, state);
-    await deps.send(textMsg(waId, 'No worries. Just share your date of birth.'));
+    await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'No worries. Just share your date of birth.'))]);
     return;
   }
 
@@ -486,11 +530,10 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
     const unknown = state.step === 'bk:chart:dob_only';
     const chart = parseChartDetails(text, unknown);
     if (!chart) {
-      await save(deps, waId, state);
-      await deps.send(buttonsMsg(waId, unknown
+      await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId, unknown
         ? 'Please share their full name and date of birth in one message. Example: Asha Rao, 14 Aug 1992.'
         : 'Please share their full name, date of birth, exact time of birth and place of birth in one message. Example: Asha Rao, 14 Aug 1992, 9:40 am, Pune, India.',
-        unknown ? [] : [['bk:tob_unknown', "Don't Know Time"]]));
+        unknown ? [] : [['bk:tob_unknown', "Don't Know Time"]]))]);
       return;
     }
     b.chart2_name = chart.name; b.chart2_dob = chart.dob;
@@ -505,10 +548,9 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
     if (field === 'birth') {
       const birth = parseBirthDetails(text);
       if (!birth) {
-        await save(deps, waId, state);
-        await deps.send(buttonsMsg(waId,
+        await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId,
           'Please share all three together in one message: date of birth, exact time of birth, and place of birth. Example: 14 Aug 1992, 9:40 am, Pune, India.',
-          [['bk:tob_unknown', "Don't Know Time"]]));
+          [['bk:tob_unknown', "Don't Know Time"]]))]);
         return;
       }
       Object.assign(b, birth, { timeOfBirthAccuracy: 'Provided time of birth' });
@@ -517,8 +559,7 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
     if (field === 'dob_only') {
       const x = extractBirth(text);
       if (!x.dob) {
-        await save(deps, waId, state);
-        await deps.send(textMsg(waId, 'Please share your date of birth. Example: 14 Aug 1992.'));
+        await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'Please share your date of birth. Example: 14 Aug 1992.'))]);
         return;
       }
       b.dob = x.dob; b.tob = 'Exact time not known'; b.pob = '';
@@ -529,21 +570,41 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
     return nextDetail(deps, waId, state, field);
   }
 
-  if (actionId === 'bk:confirm' || actionId === 'bk:pay_inr') return confirmBooking(deps, waId, state, profileName, 'inr');
-  if (actionId === 'bk:pay_international') return confirmBooking(deps, waId, state, profileName, 'international');
+  if (actionId === 'bk:confirm' || actionId === 'bk:pay_inr' || actionId === 'bk:pay_international') {
+    const method = actionId === 'bk:pay_international' ? 'international' : 'inr';
+    if (b.paymentLock && b.paymentLock.method !== method) {
+      await deps.send(textMsg(waId, b.paymentLock.method === 'international'
+        ? 'You already chose International Payment for this session. Saumyaa will send your payment details here shortly.'
+        : 'You already chose Pay in INR for this session. Please use the secure payment link above.'));
+      return;
+    }
+    if (b.paymentLock && b.paymentLock.method === method && b.paymentLock.status === 'done') {
+      await deps.send(textMsg(waId, method === 'international'
+        ? 'You already chose International Payment for this session. Saumyaa will send your payment details here shortly.'
+        : 'Your secure payment link is already above. Please use that link to confirm.'));
+      return;
+    }
+    b.paymentLock = { method, status: 'processing', slotStart: b.slotStart, at: Date.now() };
+    await save(deps, waId, state);
+    return confirmBooking(deps, waId, state, profileName, method);
+  }
 
   // Unrecognised input mid-booking: gently re-ask the current step.
-  await save(deps, waId, state);
-  await deps.send(textMsg(waId, 'Please use the options above, or tap Chat with Saumyaa from the menu if you would rather write to her.'));
+  await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'Please use the options above, or tap Chat with Saumyaa from the menu if you would rather write to her.'))]);
 }
 
 async function confirmBooking(deps, waId, state, profileName, paymentMethod = 'inr') {
   const b = bk(state);
   let payload;
+  const availablePromise = deps.slotAvailable(b.duration, b.slotStart).catch(() => null);
   if (b.mode === 'returning') {
     const out = await returningLookup(deps, waId, b.returningName);
     if (out.status !== 'matched' || !out.client) {
-      await startHandoff(deps, waId, state, profileName, 'Returning lookup changed at payment', 'payment_failure', COPY.bookChat);
+      delete b.paymentLock;
+      state.step = 'bk:summary';
+      await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId,
+        'We could not load your saved details just now. Please tap Try Again.',
+        [[paymentMethod === 'international' ? 'bk:pay_international' : 'bk:pay_inr', 'Try Again']]))]);
       return;
     }
     const c = out.client;
@@ -569,14 +630,15 @@ async function confirmBooking(deps, waId, state, profileName, paymentMethod = 'i
 
   // Recheck before payment: Cal availability plus sheet holds. A taken
   // slot never reaches payment.
-  const available = await deps.slotAvailable(b.duration, b.slotStart).catch(() => null);
-  const held = available === false ? true
-    : await deps.slotHold(b.slotStart, payload.email).catch(() => false);
+  const [available, held] = await Promise.all([
+    availablePromise,
+    deps.slotHold(b.slotStart, payload.email).catch(() => false)
+  ]);
   if (available === false || held) {
+    delete b.paymentLock;
     b.slotStart = '';
     state.step = 'bk:slot_date';
-    await save(deps, waId, state);
-    await deps.send(textMsg(waId, 'That time was just taken. Pick another date, your details are saved.'));
+    await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'That time was just taken. Pick another date, your details are saved.'))]);
     return sendSlotDates(deps, waId, state);
   }
 
@@ -586,9 +648,13 @@ async function confirmBooking(deps, waId, state, profileName, paymentMethod = 'i
       if (!manual || !manual.manualId) throw new Error('No manual pending id');
     } catch (e) {
       console.error('International pending creation failed:', e.message);
-      await startHandoff(deps, waId, state, payload.name || profileName, 'International pending creation failed', 'payment_failure', COPY.bookChat);
+      delete b.paymentLock;
+      await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId,
+        'That did not go through just now. Please tap Try Again, or choose Pay in INR.',
+        [['bk:pay_international', 'Try Again'], ['bk:pay_inr', 'Pay in INR']]))]);
       return;
     }
+    state.paymentLock = { method: 'international', status: 'done', slotStart: payload.slotStart, at: Date.now() };
     state.booking = {};
     const details = [
       'Name: ' + payload.name,
@@ -607,19 +673,21 @@ async function confirmBooking(deps, waId, state, profileName, paymentMethod = 'i
     result = await deps.createOrderAndLink(payload);
     if (!result || !result.paymentUrl) throw new Error('No payment link');
   } catch (e) {
-    // Includes non-India payment, which Razorpay cannot take yet. Country
-    // is never asked or inferred; Saumyaa takes it from here.
     console.error('WhatsApp payment creation failed:', e.message);
-    await startHandoff(deps, waId, state, payload.name || profileName, 'Payment link creation failed', 'payment_failure', COPY.bookChat);
+    delete b.paymentLock;
+    state.step = 'bk:summary';
+    await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId,
+      'Your payment link did not come through just now. Please tap Try Again.',
+      [['bk:pay_inr', 'Try Again'], ['bk:pay_international', 'Intl Payment']]))]);
     return;
   }
   state.step = null;
   state.orderId = result.orderId;
+  state.paymentLock = { method: 'inr', status: 'done', slotStart: payload.slotStart, orderId: result.orderId, at: Date.now() };
   state.booking = {};
-  await save(deps, waId, state);
-  await deps.send(ctaUrlMsg(waId,
+  await Promise.all([save(deps, waId, state), deps.send(ctaUrlMsg(waId,
     'Your slot is held for 30 minutes: ' + slotLabel(payload.slotStart) + '.\nPay securely to confirm your session.',
-    'Pay Securely', result.paymentUrl));
+    'Pay Securely', result.paymentUrl))]);
 }
 
 // Handles one inbound message. msg: { from, id, text, buttonId, listId, name }
@@ -656,7 +724,7 @@ export async function handleMessage(msg, deps = defaultDeps) {
   // last human activity. Her replies and client messages during that window
   // extend it, with no automated reply or repeat alert.
   if (msg.echo) {
-    state.handedOff = true; state.step = null; state.booking = {};
+    state.handedOff = true; state.handoverReason = 'human_reply'; state.step = null; state.booking = {};
     touchHumanActivity(state);
     await deps.setState(waId, state);
     return;
@@ -669,6 +737,21 @@ export async function handleMessage(msg, deps = defaultDeps) {
       (state.lastHumanActivity ? state.lastHumanActivity + HANDOVER_SILENCE_MS :
         (state.pausedUntil ? state.pausedUntil + 6 * 24 * 3600000 : 0));
     if (handoverUntil > now) {
+      const stalePayment = actionId === 'bk:pay_inr' || actionId === 'bk:pay_international';
+      const staleMenu = ['intent:book', 'intent:charges', 'book:website', 'book:chat'].includes(actionId);
+      const automationHandover = ['international_payment', 'chat_request', 'payment_failure'].includes(state.handoverReason) || !!state.paymentLock;
+      if ((stalePayment || staleMenu) && automationHandover) {
+        // Explicit tap on an old automation button gets one short pointer.
+        // Free text and human/echo handovers stay completely silent.
+        const lock = state.paymentLock;
+        const body = lock && lock.method === 'international'
+          ? 'You already chose International Payment for this session. Saumyaa will send your payment details here shortly.'
+          : lock && lock.method === 'inr'
+            ? 'Your secure payment link is already above. Please use that link to confirm.'
+            : 'Saumyaa has this conversation now. Please share your note here and she will reply.';
+        await deps.send(textMsg(waId, body));
+        return;
+      }
       touchHumanActivity(state, now);
       await deps.setState(waId, state);
       return;
@@ -679,6 +762,8 @@ export async function handleMessage(msg, deps = defaultDeps) {
     state.handedOff = false;
     state.handoverUntil = 0;
     state.pausedUntil = 0;
+    state.handoverReason = '';
+    delete state.paymentLock;
   }
 
   // Exact greeting/menu/start/reset, or cancel/stop mid-booking, escapes an
@@ -690,7 +775,7 @@ export async function handleMessage(msg, deps = defaultDeps) {
   if (greeting || exitBooking) {
     const existing = await identify();
     state.step = null; state.booking = {}; state.pausedUntil = 0;
-    state.handedOff = false; state.handoverUntil = 0;
+    state.handedOff = false; state.handoverUntil = 0; state.handoverReason = ''; delete state.paymentLock;
     state.fallbackCount = 0; state.seen = true;
     await deps.setState(waId, state);
     await deps.send(greetingMsg(waId, existing));
@@ -771,9 +856,11 @@ export async function handleMessage(msg, deps = defaultDeps) {
 }
 
 async function openSlots(deps, state) {
-  let slots = [];
-  try { slots = await deps.fetchSlots(bk(state).duration); } catch (e) { slots = []; }
-  const held = new Set((await deps.heldSlots().catch(() => [])).map((x) => new Date(x).getTime()));
+  const [slots, heldList] = await Promise.all([
+    deps.fetchSlots(bk(state).duration).catch(() => []),
+    deps.heldSlots().catch(() => [])
+  ]);
+  const held = new Set((heldList || []).map((x) => new Date(x).getTime()));
   return slots.filter((x) => !held.has(new Date(x).getTime()));
 }
 function istDateKey(iso) {

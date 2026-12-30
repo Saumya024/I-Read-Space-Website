@@ -2,7 +2,7 @@
 import fs from 'fs';
 import assert from 'assert';
 import crypto from 'crypto';
-import { verifySignature, handleMessage, replyForIntent, COPY, slotLabel, isGreeting, HANDOVER_SILENCE_MS, RAZORPAY_PAYMENT_LINK_OPTIONS } from '../api/_whatsapp.js';
+import { verifySignature, handleMessage, replyForIntent, COPY, slotLabel, isGreeting, HANDOVER_SILENCE_MS, RAZORPAY_PAYMENT_LINK_OPTIONS, parseBirthDetails, parseChartDetails, parseDobOnly } from '../api/_whatsapp.js';
 import { extractMessages } from '../api/whatsapp/webhook.js';
 
 // 1. No keyword routing: only exact greetings start automation
@@ -310,15 +310,14 @@ await drive(df, [btn('book:chat'), btn('bk:first_time'), btn('bk:duration:60'), 
   lst('bk:slotdate:2027-01-27'), lst('bk:slot:2027-01-27T15:00:00.000Z'),
   'F Client', '4 Apr 1994, 6 am, Indore, India', lst('bk:area:Relationships'),
   btn('bk:skip'), btn('bk:skip'), btn('bk:pay_inr')]);
-assert.strictEqual(df.sent.at(-1).text.body, COPY.bookChat);
-assert.strictEqual(df.state.handedOff, true);
-assert.strictEqual(df.alerts.at(-1).reason, 'payment_failure');
-const dfCount = df.sent.length;
-await drive(df, ['charges']);
-assert.strictEqual(df.sent.length, dfCount, 'automation stays stopped after payment handover');
-await drive(df, ['reset', 'hi', 'menu']);
-assert.strictEqual(df.sent.length, dfCount, 'reset/hi/menu do not clear payment handover inside 7 days');
-assert.strictEqual(df.state.handedOff, true);
+assert(bodyOf(df).includes('payment link did not come through'), 'INR failure offers retry, not silence');
+assert.deepStrictEqual(df.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title), ['Try Again', 'Intl Payment']);
+assert.strictEqual(df.state.handedOff, undefined);
+assert.strictEqual(df.state.step, 'bk:summary');
+df.createOrderAndLink = async (b) => { df.lastBooking = b; return { orderId: 'order_retry', paymentUrl: 'https://rzp.io/rzp/retry' }; };
+await drive(df, [btn('bk:pay_inr')]);
+assert.strictEqual(df.sent.at(-1).interactive.action.parameters.display_text, 'Pay Securely', 'retry creates link');
+assert.strictEqual(df.state.paymentLock.method, 'inr');
 
 // International manual: no Razorpay, exact copy, alert details, handover stops
 const di = fakeDeps();
@@ -334,11 +333,17 @@ assert.strictEqual(di.state.handedOff, true);
 assert.strictEqual(di.alerts.at(-1).reason, 'international_payment');
 for (const bit of ['Old Client','60 minutes, Video','IST','+'+from,'old@example.com','Area: Money']) assert(di.alerts.at(-1).details.includes(bit), bit);
 const diCount = di.sent.length;
-await drive(di, ['charges']);
-assert.strictEqual(di.sent.length, diCount, 'international handover stays silent for non-greetings');
+await drive(di, ['charges', 'Hello?']);
+assert.strictEqual(di.sent.length, diCount, 'international handover stays silent for free text');
+await drive(di, [btn('bk:pay_inr')]);
+assert.strictEqual(di.sent.at(-1).text.body, 'You already chose International Payment for this session. Saumyaa will send your payment details here shortly.', 'stale INR button gets short pointer');
+await drive(di, [btn('intent:charges')]);
+assert.strictEqual(di.sent.at(-1).text.body, 'You already chose International Payment for this session. Saumyaa will send your payment details here shortly.', 'stale menu button gets short pointer');
+const diCount2 = di.sent.length;
 await drive(di, ['hi', 'menu', 'reset']);
-assert.strictEqual(di.sent.length, diCount, 'greeting/menu/reset do not clear international handover inside 7 days');
+assert.strictEqual(di.sent.length, diCount2, 'greeting/menu/reset do not clear international handover inside 7 days');
 assert.strictEqual(di.state.handedOff, true);
+assert.strictEqual(di.state.paymentLock.method, 'international');
 
 // Stuck-state escape: greeting interrupts detail step, cancel/stop exit booking
 for (const escape of ['hi', 'hello', 'menu', 'start', 'reset', 'cancel', 'stop']) {
@@ -442,3 +447,28 @@ assert.strictEqual(dleg.state.handedOff, true);
 assert(dleg.state.handoverUntil > Date.now() + 6.9 * DAY, 'legacy activity extends to a full 7 days');
 
 console.log('All WhatsApp automation tests passed.');
+
+
+// DOB formats exact: dotted, slash, dash, month names; dotted DOB is not
+// mistaken for birth time.
+for (const dob of ['25.06.2006','25/6/2006','25-06-2006','25 Jun 2006','25 June 2006','June 25, 2006','2006-06-25']) {
+  assert.strictEqual(parseDobOnly(dob), dob, dob);
+  const birth = parseBirthDetails(dob + '\n9:40 am\nPune, India');
+  assert.deepStrictEqual(birth, { dob, tob: '9:40 am', pob: 'Pune, India' }, dob);
+  const chart = parseChartDetails('Asha Rao, ' + dob + ', 9:40 am, Pune, India');
+  assert.strictEqual(chart.dob, dob); assert.strictEqual(chart.tob, '9:40 am');
+  const unknown = parseChartDetails('Asha Rao, ' + dob, true);
+  assert.strictEqual(unknown.dob, dob); assert.strictEqual(unknown.pob, '');
+}
+assert.strictEqual(parseDobOnly('31.02.2006'), null, 'invalid calendar date rejected');
+assert.strictEqual(parseBirthDetails('25.06.2006, Pune, India'), null, 'dotted DOB alone is not a time');
+
+// Parallel openSlots: Cal and held each 120ms, together well under serial.
+const dpar = fakeDeps();
+dpar.fetchSlots = async () => { await new Promise((r) => setTimeout(r, 120)); return ['2027-01-27T15:00:00.000Z']; };
+dpar.heldSlots = async () => { await new Promise((r) => setTimeout(r, 120)); return []; };
+const parStart = Date.now();
+await drive(dpar, [btn('book:chat'), btn('bk:first_time'), btn('bk:duration:60'), btn('bk:format:audio')]);
+const parMs = Date.now() - parStart;
+assert(parMs < 210, 'slots+held parallel, took ' + parMs + 'ms');
+console.log('parallel slots+held ms', parMs);

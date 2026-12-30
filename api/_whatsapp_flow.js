@@ -152,9 +152,11 @@ export async function handleFlowPayload(payload, deps) {
         min_date: min.toISOString().slice(0, 10), max_date: max.toISOString().slice(0, 10) } };
     }
     case 'DATE': {
-      let slots = [];
-      try { slots = await deps.fetchSlots(Number(data.duration)); } catch { slots = []; }
-      const held = new Set((await deps.heldSlots().catch(() => [])).map((x) => new Date(x).getTime()));
+      const [slots, heldList] = await Promise.all([
+        deps.fetchSlots(Number(data.duration)).catch(() => []),
+        deps.heldSlots().catch(() => [])
+      ]);
+      const held = new Set((heldList || []).map((x) => new Date(x).getTime()));
       const open = slots.filter((x) => istDateKey(x) === data.appointment_date && !held.has(new Date(x).getTime())).slice(0, 20);
       if (!open.length) return { screen: 'DATE', data: { ...data,
         min_date: new Date().toISOString().slice(0, 10),
@@ -212,8 +214,10 @@ export async function handleFlowPayload(payload, deps) {
       }
       booking = { ...booking, area: data.area, unclear: data.unclear,
         sessionType: data.format, duration: Number(data.duration), slotStart: data.slot_start };
-      const available = await deps.slotAvailable(booking.duration, booking.slotStart).catch(() => null);
-      const held = available === false ? true : await deps.slotHold(booking.slotStart, booking.email).catch(() => false);
+      const [available, held] = await Promise.all([
+        deps.slotAvailable(booking.duration, booking.slotStart).catch(() => null),
+        deps.slotHold(booking.slotStart, booking.email).catch(() => false)
+      ]);
       if (available === false || held) {
         return { screen: 'DATE', data: { ...data, slot_start: '',
           min_date: new Date().toISOString().slice(0, 10),
