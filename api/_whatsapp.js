@@ -15,18 +15,19 @@ export const MENTORSHIP_URL = 'https://ireadspace.com/mentorship.html';
 export const REGIONAL_LINE = 'Regional pricing applies. International bookings use global rates.';
 
 export const COPY = {
-  welcome: 'Hello, welcome to I Read Space. Saumyaa S Singh is a Vedic Astrologer and Tarot Reader. Consultations are online, in English and Hindi, for Career, Business, Money, Relationships and Health.\n\nWhat would you like to do?',
+  welcome: 'Hello! Welcome to I Read Space. How can we help you today?',
+  welcomeBack: 'Welcome back. Lovely to hear from you again. How can I help you today?',
   charges: 'Hello, thank you for writing to I Read Space. All charges are listed here: ' + LINKS_URL + ' Which one would you like to book?',
-  discount: 'Thank you for asking. Prices are fixed for everyone, and we do not offer discounts. This keeps pricing fair and sessions focused on your questions. You can choose 30, 60 or 90 minutes, Audio or Video, here: ' + LINKS_URL,
-  bookIntro: 'Hello, thank you for writing to I Read Space. You can book a Clarity Session with Saumyaa here, with all charges listed and live slots in your timezone: ' + LINKS_URL + '\n\nChoose 30, 60 or 90 minutes, Audio or Video. Your booking confirms as soon as payment is done, and the slot is then blocked for you.\n\nOr book here in chat. How long would you like?',
-  slots: 'Open slots are live here, shown in your timezone, with all charges listed: ' + LINKS_URL + '\n\nPick a time that suits you and the booking confirms on payment. If nothing there works for you, tell me the days and times that suit you and Saumyaa will check.',
-  mentorship: 'The Four-Week Mentorship is one-to-one work with Saumyaa: four sessions of 60 minutes each, one each week, with about 30 minutes of personalised daily action between sessions. The four stages are See, Decide, Act and Shift.\n\nAll charges are listed here, with full programme details and the application form: ' + MENTORSHIP_URL + '\n\n' + REGIONAL_LINE + '\n\nOnce you apply and pay, Saumyaa will message you on WhatsApp to schedule your first session. Sessions are online, in English or Hindi.',
-  handoff: 'Of course. I have passed your message to Saumyaa, and she will reply here herself.\n\nPlease write your question in one message, with your name. If it is about a booking, add the date and time you booked.\n\nMeanwhile, session details, all charges and open slots are listed here: ' + LINKS_URL,
-  online: 'All Consultations at I Read Space are online, over WhatsApp phone or Google Meet, so you can join from wherever you are.\n\nSlots, all charges and booking are listed here: ' + LINKS_URL,
-  language: 'Sessions are available in Hindi, English and Hinglish, whichever suits you. Tell Saumyaa your preference when you book, or simply start speaking in the language you are comfortable in.\n\nBooking, all charges and open slots are listed here: ' + LINKS_URL,
-  details: 'For a Birth Chart Reading, Saumyaa needs your date of birth, time of birth and place of birth. The booking form asks for these, along with the area you want to look at: Career, Business, Money, Relationships or Health.\n\nIf you do not know your exact birth time, book anyway and write what you do know, for example morning or evening, or the time on your birth certificate if you have it. Saumyaa will tell you honestly what can and cannot be read from it.\n\nBooking: ' + LINKS_URL,
-  reschedule: 'I can help with that. Sessions can be rescheduled once, with at least 24 hours notice.\n\nPlease share your name and the date and time of your current booking, and Saumyaa will confirm the new time with you here.',
-  fallback: 'Hello, thank you for writing to I Read Space. Saumyaa offers Vedic Astrology and Tarot Consultations online, in English and Hindi.\n\nWhat would you like to do?'
+  discount: 'Prices are fixed for everyone, and we do not offer discounts. See all charges here: ' + LINKS_URL,
+  bookChoice: 'Sure! Just pick your booking option.',
+  slots: 'See live slots in your timezone here: ' + LINKS_URL,
+  mentorship: 'Four-Week Mentorship: four 60-minute one-to-one sessions, See, Decide, Act, Shift. Details and charges: ' + MENTORSHIP_URL,
+  handoff: 'Please write your question in one message. Saumyaa will reply here herself.',
+  online: 'All Consultations are online, over WhatsApp phone or Google Meet.',
+  language: 'Sessions are in Hindi, English or Hinglish, whichever suits you.',
+  details: 'Please keep your date, time and place of birth ready. If you do not know your exact birth time, share what you know.',
+  reschedule: 'Please share your booked date and time, and your preferred new time.',
+  fallback: 'How can we help you today?'
 };
 
 // Priority order: explicit human requests and payment or complaint issues
@@ -60,6 +61,12 @@ export function matchIntent(text) {
     }
   }
   return null;
+}
+
+export function isGreeting(text) {
+  const t = normalise(text).trim();
+  return /^(hi+|hello+|hey+|namaste|namaskar|good morning|good afternoon|good evening|good night|hii+|helo|hola)( saumyaa?| maam| ma'am| mam| ji)?$/.test(t) ||
+    /^(hi|hello|hey) (there|saumyaa?|team|i read space)$/.test(t) || t === 'menu' || t === 'start';
 }
 
 export function verifySignature(rawBody, signatureHeader, appSecret) {
@@ -113,25 +120,30 @@ export function listMsg(to, body, buttonText, rows) {
       body: { text: body },
       action: {
         button: buttonText.slice(0, 20),
-        sections: [{ title: 'Open slots (IST)', rows: rows.slice(0, 10).map(([id, title, description]) => ({ id, title: title.slice(0, 24), description: (description || '').slice(0, 72) })) }]
+        sections: [{ title: 'Choose one', rows: rows.slice(0, 10).map(([id, title, description]) => ({ id, title: title.slice(0, 24), description: (description || '').slice(0, 72) })) }]
       }
     }
   };
 }
 
-const MAIN_BUTTONS = [['intent:charges', 'See Charges'], ['intent:book', 'Book a Session'], ['intent:handoff', 'Talk to Saumyaa']];
+export function ctaUrlMsg(to, body, title, url) {
+  return { to, type: 'interactive', interactive: { type: 'cta_url', body: { text: body }, action: { name: 'cta_url', parameters: { display_text: title.slice(0, 20), url } } } };
+}
 
-export function replyForIntent(to, intent) {
+const MAIN_BUTTONS = [['intent:book', 'Book a Session'], ['intent:charges', 'Prices & Services'], ['intent:ask', 'Ask a Quick Question']];
+const EXISTING_BUTTONS = [['intent:book', 'Book a Session'], ['intent:ask', 'Ask a Quick Question']];
+
+export function replyForIntent(to, intent, existing = false) {
   switch (intent) {
-    case 'charges': return buttonsMsg(to, COPY.charges, [['intent:book', 'Book a Session'], ['intent:handoff', 'Further Questions']]);
-    case 'discount': return buttonsMsg(to, COPY.discount, [['intent:book', 'Book a Session'], ['intent:mentorship', 'Mentorship Details']]);
-    case 'slots': return buttonsMsg(to, COPY.slots, [['intent:slots', 'See Open Slots'], ['intent:book', 'Book a Session'], ['intent:handoff', 'Talk to Saumyaa']]);
-    case 'mentorship': return buttonsMsg(to, COPY.mentorship, [['intent:mentorship', 'Mentorship Details'], ['intent:book', 'Book a Session'], ['intent:handoff', 'Talk to Saumyaa']]);
+    case 'charges': return buttonsMsg(to, COPY.charges, [['intent:book', 'Book a Session'], ['intent:ask', 'Further Questions']]);
+    case 'discount': return buttonsMsg(to, COPY.discount, [['intent:book', 'Book a Session'], ['intent:mentorship', 'Mentorship']]);
+    case 'slots': return buttonsMsg(to, COPY.slots, [['intent:book', 'Book a Session'], ['intent:ask', 'Ask a Quick Question']]);
+    case 'mentorship': return buttonsMsg(to, COPY.mentorship, [['intent:book', 'Book a Session'], ['intent:ask', 'Ask a Quick Question']]);
     case 'online': return buttonsMsg(to, COPY.online, MAIN_BUTTONS);
     case 'language': return buttonsMsg(to, COPY.language, MAIN_BUTTONS);
-    case 'details': return buttonsMsg(to, COPY.details, [['intent:book', 'Book a Session'], ['intent:handoff', 'Talk to Saumyaa']]);
-    case 'welcome': return buttonsMsg(to, COPY.welcome, [['intent:charges', 'See Charges'], ['intent:book', 'Book a Session'], ['intent:mentorship', 'Mentorship']]);
-    default: return buttonsMsg(to, COPY.fallback, MAIN_BUTTONS);
+    case 'details': return buttonsMsg(to, COPY.details, [['intent:book', 'Book a Session'], ['intent:ask', 'Ask a Quick Question']]);
+    case 'welcome': return existing ? buttonsMsg(to, COPY.welcomeBack, EXISTING_BUTTONS) : buttonsMsg(to, COPY.welcome, MAIN_BUTTONS);
+    default: return existing ? buttonsMsg(to, COPY.welcomeBack, EXISTING_BUTTONS) : buttonsMsg(to, COPY.fallback, MAIN_BUTTONS);
   }
 }
 
@@ -170,6 +182,7 @@ export const defaultDeps = {
   },
   setState: async (waId, state) => { await appsScript({ action: 'waSetState', waId, state }).catch(() => null); },
   handoffAlert: async (info) => { await appsScript({ action: 'waHandoff', ...info }).catch(() => null); },
+  clientLookup: async (waId) => { const out = await appsScript({ action: 'waClientLookup', waId }).catch(() => null); return out && out.client ? out.client : null; },
   fetchSlots: (duration) => fetchCalSlots(duration),
   heldSlots: async () => {
     const out = await appsScript({ action: 'heldSlots' }).catch(() => null);
@@ -216,10 +229,10 @@ export const defaultDeps = {
 // Name comes from the WhatsApp profile and phone from the chat itself,
 // so neither is asked. Birth details are collected one by one.
 const DETAIL_STEPS = [
-  ['dob', 'Your date of birth, for example 14 Aug 1992.'],
-  ['tob', 'Your time of birth, as exact as you know it. If you do not know it, write what you do know, for example morning or evening.'],
-  ['pob', 'Your place of birth, city and country.'],
-  ['area', 'Which area would you like to look at: Career, Business, Money, Relationships or Health? You can add your main question in the same message.']
+  ['name', 'Happy to set it up here. Your full name?'],
+  ['dob', 'Your date of birth? Example: 14 Aug 1992.'],
+  ['tob', 'Your exact time of birth?'],
+  ['pob', 'Your place of birth, city and country?']
 ];
 
 // Internal placeholder only: Cal.com attendee and sheet rows need an email
@@ -238,41 +251,58 @@ async function startHandoff(deps, waId, state, name, lastText, reason) {
     // window or an approved utility template. Email alert always fires.
     await deps.send(textMsg(alertNumber, 'I Read Space WhatsApp handoff (' + reason + ') from ' + (name || waId) + ': ' + String(lastText || '').slice(0, 300))).catch(() => null);
   }
-  await deps.send(buttonsMsg(waId, COPY.handoff, [['intent:book', 'Book a Session'], ['intent:charges', 'See Charges']]));
+  await deps.send(textMsg(waId, COPY.handoff));
 }
 
 // Handles one inbound message. msg: { from, id, text, buttonId, listId, name }
 export async function handleMessage(msg, deps = defaultDeps) {
   const waId = String(msg.from || '').replace(/\D/g, '');
   if (!waId) return;
-  let state = (await deps.getState(waId)) || { step: null, fallbackCount: 0, seen: false };
-  if (msg.id && state.lastMsgId === msg.id) return; // webhook retry dedupe
+  let state = (await deps.getState(waId)) || { step: null, fallbackCount: 0, seen: false, tags: [] };
+  if (msg.id && state.lastMsgId === msg.id) return;
   state.lastMsgId = msg.id || state.lastMsgId;
+  if (msg.name && !state.profileName) state.profileName = msg.name;
 
   const rawText = msg.text || '';
   const actionId = msg.buttonId || msg.listId || '';
   const intent = actionId.startsWith('intent:') ? actionId.slice(7) : matchIntent(rawText);
-  const isMenuReset = ['menu', 'start', 'hi', 'hello', 'hey', 'namaste'].includes(normalise(rawText).trim());
+  const greeting = !actionId && isGreeting(rawText);
 
-  // Paused for human: stay silent. Explicit menu/start resumes automation.
-  if (state.pausedUntil && state.pausedUntil > Date.now() && !isMenuReset && !actionId) {
+  async function identify() {
+    if (state.clientChecked) return !!state.existingClient;
+    state.clientChecked = true;
+    const client = deps.clientLookup ? await deps.clientLookup(waId).catch(() => null) : null;
+    if (client) {
+      state.existingClient = true;
+      state.tags = Array.from(new Set([...(state.tags || []), 'existing_client']));
+      state.name = client.name || state.name || state.profileName || '';
+      state.dob = client.dob || state.dob || '';
+      state.tob = client.tob || state.tob || '';
+      state.pob = client.pob || state.pob || '';
+    }
+    return !!state.existingClient;
+  }
+
+  if (state.pausedUntil && state.pausedUntil > Date.now() && !greeting && !actionId) {
     await deps.setState(waId, state);
     return;
   }
-  if (isMenuReset && !state.step) {
+  if (greeting && !state.step) {
+    const existing = await identify();
     state.pausedUntil = 0; state.fallbackCount = 0; state.seen = true;
     await deps.setState(waId, state);
-    await deps.send(replyForIntent(waId, 'welcome'));
+    await deps.send(replyForIntent(waId, 'welcome', existing));
     return;
   }
-
-  // Booking flow steps take precedence over keyword routing, except an
-  // explicit human request, which always hands off.
+  if (intent === 'ask') {
+    await startHandoff(deps, waId, state, msg.name, rawText || 'Quick question', 'quick_question');
+    return;
+  }
   if (intent === 'handoff' || intent === 'reschedule') {
     if (intent === 'reschedule' && state.step !== 'reschedule_details') {
       state.step = 'reschedule_details';
       await deps.setState(waId, state);
-      await deps.send(buttonsMsg(waId, COPY.reschedule, [['intent:handoff', 'Talk to Saumyaa'], ['intent:book', 'Book a Session']]));
+      await deps.send(textMsg(waId, COPY.reschedule));
       return;
     }
     await startHandoff(deps, waId, state, msg.name, rawText || actionId, intent);
@@ -283,72 +313,114 @@ export async function handleMessage(msg, deps = defaultDeps) {
     return;
   }
 
+  if (actionId === 'book:website') {
+    state.step = null;
+    await deps.setState(waId, state);
+    await deps.send(ctaUrlMsg(waId, 'Book here. It opens inside WhatsApp, with live slots in your timezone.', 'Open Booking', LINKS_URL));
+    return;
+  }
+  if (actionId === 'book:chat') {
+    const existing = await identify();
+    if (existing && state.name && state.dob && state.pob) {
+      state.step = 'themes';
+      await deps.setState(waId, state);
+      await deps.send(textMsg(waId, 'Happy to set it up here. What would you like to discuss? Share the key themes.'));
+    } else {
+      state.step = 'detail:0';
+      await deps.setState(waId, state);
+      await deps.send(textMsg(waId, DETAIL_STEPS[0][1]));
+    }
+    return;
+  }
+  if (actionId === 'tob:unknown') {
+    state.tob = 'Exact time not known';
+    state.step = 'detail:3';
+    await deps.setState(waId, state);
+    await deps.send(textMsg(waId, DETAIL_STEPS[3][1]));
+    return;
+  }
+  if (state.step && state.step.startsWith('detail:') && rawText) {
+    const idx = Number(state.step.slice(7));
+    const [field] = DETAIL_STEPS[idx];
+    state[field] = rawText.trim();
+    if (idx + 1 < DETAIL_STEPS.length) {
+      state.step = 'detail:' + (idx + 1);
+      await deps.setState(waId, state);
+      if (DETAIL_STEPS[idx + 1][0] === 'tob') {
+        await deps.send(buttonsMsg(waId, DETAIL_STEPS[idx + 1][1], [['tob:unknown', "Don't Know Time"]]));
+      } else {
+        await deps.send(textMsg(waId, DETAIL_STEPS[idx + 1][1]));
+      }
+      return;
+    }
+    state.step = 'themes';
+    await deps.setState(waId, state);
+    await deps.send(textMsg(waId, 'What would you like to discuss? Share the key themes.'));
+    return;
+  }
+  if (state.step === 'themes' && rawText) {
+    state.area = rawText.trim();
+    state.step = 'duration';
+    await deps.setState(waId, state);
+    await deps.send(buttonsMsg(waId, 'How long would you like?', [['duration:30', '30 Minutes'], ['duration:60', '60 Minutes'], ['duration:90', '90 Minutes']]));
+    return;
+  }
   if (actionId.startsWith('duration:')) {
     state.duration = Number(actionId.slice(9));
     state.step = 'format';
     await deps.setState(waId, state);
-    await deps.send(buttonsMsg(waId, 'Audio or Video?', [['format:audio', 'Audio'], ['format:video', 'Video'], ['intent:charges', 'See Charges']]));
+    await deps.send(buttonsMsg(waId, 'Audio or Video?', [['format:audio', 'Audio'], ['format:video', 'Video']]));
     return;
   }
   if (actionId.startsWith('format:')) {
     state.format = actionId.slice(7);
-    state.step = 'slot';
+    state.step = 'slot_date';
     await deps.setState(waId, state);
-    await sendSlotList(deps, waId, state);
+    await sendSlotDates(deps, waId, state);
+    return;
+  }
+  if (actionId.startsWith('slotdate:')) {
+    state.slotDate = actionId.slice(9);
+    state.step = 'slot_time';
+    await deps.setState(waId, state);
+    await sendSlotTimes(deps, waId, state);
     return;
   }
   if (actionId.startsWith('slot:')) {
     state.slotStart = actionId.slice(5);
-    if (msg.name) state.name = msg.name;
-    state.step = 'detail:0';
+    state.step = 'pay_choice';
     await deps.setState(waId, state);
-    await deps.send(textMsg(waId, 'Good choice: ' + slotLabel(state.slotStart) + '.\n\n' + DETAIL_STEPS[0][1]));
+    await deps.send(buttonsMsg(waId,
+      state.duration + ' min ' + state.format + '\n' + slotLabel(state.slotStart) + '\n\nCharges: ' + LINKS_URL,
+      [['pay:inr', 'Pay in INR'], ['pay:other', 'Other Currency']]));
     return;
   }
   if (actionId === 'pay:inr') { await createPayment(deps, waId, state); return; }
   if (actionId === 'pay:other') {
     state.step = null;
     await deps.setState(waId, state);
-    await deps.send(buttonsMsg(waId, 'No problem. All charges are listed here with regional pricing for your country, and open slots in your timezone: ' + LINKS_URL + '\n\n' + REGIONAL_LINE, [['intent:book', 'Book a Session'], ['intent:handoff', 'Talk to Saumyaa']]));
-    return;
-  }
-  if (state.step && state.step.startsWith('detail:') && rawText) {
-    const idx = Number(state.step.slice(7));
-    const [field] = DETAIL_STEPS[idx];
-    const value = rawText.trim();
-    state[field] = value;
-    if (idx + 1 < DETAIL_STEPS.length) {
-      state.step = 'detail:' + (idx + 1);
-      await deps.setState(waId, state);
-      await deps.send(textMsg(waId, DETAIL_STEPS[idx + 1][1]));
-      return;
-    }
-    state.step = 'pay_choice';
-    await deps.setState(waId, state);
-    await deps.send(buttonsMsg(waId,
-      'Thank you' + (state.name ? ', ' + state.name : '') + '. You selected a ' + state.duration + ' minute ' + state.format + ' session on ' + slotLabel(state.slotStart) + '. This time is not held yet.\n\nAll charges are listed here: ' + LINKS_URL + '\n' + REGIONAL_LINE + '\n\nChoose Pay in INR and we will recheck the time, then hold it for 30 minutes while you complete payment. Or use the page for pricing in your country currency.',
-      [['pay:inr', 'Pay in INR'], ['pay:other', 'Other Currency'], ['intent:handoff', 'Talk to Saumyaa']]));
+    await deps.send(ctaUrlMsg(waId, 'Book here with pricing for your country and slots in your timezone.', 'Open Booking', LINKS_URL));
     return;
   }
 
   if (intent === 'book') {
-    state.step = 'duration'; state.fallbackCount = 0;
+    state.step = null; state.fallbackCount = 0;
     await deps.setState(waId, state);
-    await deps.send(buttonsMsg(waId, COPY.bookIntro, [['duration:30', '30 Minutes'], ['duration:60', '60 Minutes'], ['duration:90', '90 Minutes']]));
+    await deps.send(buttonsMsg(waId, COPY.bookChoice, [['book:website', 'Book on Website'], ['book:chat', 'Book Here in Chat']]));
     return;
   }
   if (intent) {
+    const existing = await identify();
     state.fallbackCount = 0; state.seen = true;
     await deps.setState(waId, state);
-    await deps.send(replyForIntent(waId, intent));
+    await deps.send(replyForIntent(waId, intent, existing));
     return;
   }
-
-  // No intent matched. First time: menu. Second in a row: human.
   if (!state.seen) {
+    const existing = await identify();
     state.seen = true; state.fallbackCount = 0;
     await deps.setState(waId, state);
-    await deps.send(replyForIntent(waId, 'welcome'));
+    await deps.send(replyForIntent(waId, 'welcome', existing));
     return;
   }
   state.fallbackCount = (state.fallbackCount || 0) + 1;
@@ -356,25 +428,55 @@ export async function handleMessage(msg, deps = defaultDeps) {
     await startHandoff(deps, waId, state, msg.name, rawText, 'fallback');
     return;
   }
+  const existing = await identify();
   await deps.setState(waId, state);
-  await deps.send(replyForIntent(waId, 'fallback'));
+  await deps.send(replyForIntent(waId, 'fallback', existing));
 }
 
-async function sendSlotList(deps, waId, state) {
+async function openSlots(deps, state) {
   let slots = [];
   try { slots = await deps.fetchSlots(state.duration); } catch (e) { slots = []; }
-  const held = new Set((await deps.heldSlots().catch(() => [])).map((s) => new Date(s).getTime()));
-  const open = slots.filter((s) => !held.has(new Date(s).getTime())).slice(0, 10);
-  if (!open.length) {
+  const held = new Set((await deps.heldSlots().catch(() => [])).map((x) => new Date(x).getTime()));
+  return slots.filter((x) => !held.has(new Date(x).getTime()));
+}
+function istDateKey(iso) {
+  return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+}
+function istDateLabel(iso) {
+  return new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' });
+}
+function istTimeLabel(iso) {
+  return new Date(iso).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase() + ' IST';
+}
+async function sendSlotDates(deps, waId, state) {
+  const open = await openSlots(deps, state);
+  const byDate = new Map();
+  for (const slot of open) {
+    const key = istDateKey(slot);
+    if (!byDate.has(key)) byDate.set(key, []);
+    byDate.get(key).push(slot);
+  }
+  const dates = Array.from(byDate.entries()).slice(0, 10);
+  if (!dates.length) {
     state.step = null;
     await deps.setState(waId, state);
-    await deps.send(buttonsMsg(waId, COPY.slots, [['intent:slots', 'See Open Slots'], ['intent:handoff', 'Talk to Saumyaa']]));
+    await deps.send(ctaUrlMsg(waId, 'No open times here just now. See live slots on the website.', 'Open Booking', LINKS_URL));
     return;
   }
-  const rows = open.map((s) => ['slot:' + s, slotLabel(s).split(', ')[0] + ' ' + slotLabel(s).split(', ')[1], state.duration + ' min ' + state.format + ' session']);
-  await deps.send(listMsg(waId,
-    'Here are the next open times for a ' + state.duration + ' minute ' + state.format + ' session, in IST. For slots in your own timezone, use: ' + LINKS_URL,
-    'See Open Slots', rows));
+  const rows = dates.map(([key, slots]) => ['slotdate:' + key, istDateLabel(slots[0]), slots.length + ' open times, IST']);
+  await deps.send(listMsg(waId, 'Pick a date. Times are IST.', 'Pick Date', rows));
+}
+async function sendSlotTimes(deps, waId, state) {
+  const open = (await openSlots(deps, state)).filter((slot) => istDateKey(slot) === state.slotDate).slice(0, 10);
+  if (!open.length) {
+    state.step = 'slot_date';
+    await deps.setState(waId, state);
+    await deps.send(textMsg(waId, 'Those times just filled. Pick another date.'));
+    await sendSlotDates(deps, waId, state);
+    return;
+  }
+  const rows = open.map((slot) => ['slot:' + slot, istTimeLabel(slot), istDateLabel(slot) + ', ' + state.duration + ' min ' + state.format]);
+  await deps.send(listMsg(waId, istDateLabel(open[0]) + '. Pick a time, IST.', 'Pick Time', rows));
 }
 
 async function createPayment(deps, waId, state) {
@@ -383,10 +485,10 @@ async function createPayment(deps, waId, state) {
   const available = await deps.slotAvailable(state.duration, state.slotStart).catch(() => null);
   const held = available === false ? true : await deps.slotHold(state.slotStart, placeholderEmail(waId)).catch(() => false);
   if (available === false || held) {
-    state.step = 'slot';
+    state.step = 'slot_date';
     await deps.setState(waId, state);
-    await deps.send(textMsg(waId, 'That time was just taken. Here are the next open times.'));
-    await sendSlotList(deps, waId, state);
+    await deps.send(textMsg(waId, 'That time was just taken. Pick another date.'));
+    await sendSlotDates(deps, waId, state);
     return;
   }
   let result;
@@ -404,7 +506,7 @@ async function createPayment(deps, waId, state) {
   state.step = null; state.orderId = result.orderId;
   await deps.setState(waId, state);
   await deps.send(textMsg(waId,
-    'Your slot is held for 30 minutes: ' + slotLabel(state.slotStart) + '.\n\nComplete payment here to confirm your booking: ' + result.paymentUrl + '\n\nYour booking confirms as soon as payment is done, and the slot is then blocked for you. If payment does not go through, reply here and Saumyaa will help.'));
+    'Held for 30 minutes: ' + slotLabel(state.slotStart) + '.\nPay here to confirm: ' + result.paymentUrl));
 }
 
 // Confirmation message after Razorpay fulfilment, called from the Razorpay
@@ -414,5 +516,5 @@ export async function sendBookingConfirmation(waId, slotStart, deps = defaultDep
   const to = String(waId || '').replace(/\D/g, '');
   if (!to) return;
   await deps.send(textMsg(to,
-    'Your session is confirmed.\n' + slotLabel(slotStart) + '\n\nSaumyaa will meet you at your booked time. Please keep your birth details handy, and join from a quiet place where you can speak freely.'));
+    'Your session is confirmed.\n' + slotLabel(slotStart) + '\nSaumyaa will meet you then.'));
 }

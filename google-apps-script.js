@@ -545,13 +545,14 @@ function doPost(e) {
         action === 'fulfilPaid' || action === 'markStatus' ||
         action === 'heldSlots' || action === 'slotHold' ||
         action === 'cancelCalBooking' ||
-        action === 'waGetState' || action === 'waSetState' || action === 'waHandoff') {
+        action === 'waGetState' || action === 'waSetState' || action === 'waHandoff' || action === 'waClientLookup') {
       if (!isSharedSecretValid_(data)) {
         return jsonResponse_({ success: false, error: 'Not authorised' });
       }
       if (action === 'waGetState') return jsonResponse_({ success: true, state: waGetState_(data.waId) });
       if (action === 'waSetState') return jsonResponse_(waSetState_(data.waId, data.state));
       if (action === 'waHandoff') return jsonResponse_(waHandoff_(data));
+      if (action === 'waClientLookup') return jsonResponse_({ success: true, client: waClientLookup_(data.waId) });
       if (action === 'pendingBooking') return jsonResponse_(savePendingBooking_(data));
       if (action === 'pendingMentorship') return jsonResponse_(savePendingMentorship_(data));
       if (action === 'fulfilPaid') return jsonResponse_(fulfilPaid_(data));
@@ -967,6 +968,42 @@ function waSetState_(waId, state) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function waClientLookup_(waId) {
+  var target = String(waId || '').replace(/\D/g, '').slice(-10);
+  if (target.length < 10) return null;
+  var ss = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
+  var sources = [
+    { sheet: ss.getSheetByName(SHEET_NAME), phone: 'Phone' },
+    { sheet: ss.getSheetByName('Mentorship Applications'), phone: 'WhatsApp' }
+  ];
+  for (var s = 0; s < sources.length; s++) {
+    var sheet = sources[s].sheet;
+    if (!sheet || sheet.getLastRow() < 2) continue;
+    var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(String);
+    var phoneCol = headers.indexOf(sources[s].phone);
+    if (phoneCol < 0) continue;
+    var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues();
+    for (var i = values.length - 1; i >= 0; i--) {
+      var phone = String(values[i][phoneCol] || '').replace(/\D/g, '').slice(-10);
+      if (phone !== target) continue;
+      var row = {};
+      headers.forEach(function(h, j) { row[h] = values[i][j]; });
+      var status = String(row.Status || '').toLowerCase();
+      var name = String(row.Name || '').trim();
+      if (!name || /test/.test(name.toLowerCase())) continue;
+      if (/pending|failed|cancel|refund|slot lost/.test(status)) continue;
+      return {
+        tags: ['existing_client'],
+        name: name,
+        dob: String(row['Date of Birth'] || ''),
+        tob: String(row['Time of Birth'] || ''),
+        pob: String(row['Place of Birth'] || '')
+      };
+    }
+  }
+  return null;
 }
 
 function waHandoff_(data) {

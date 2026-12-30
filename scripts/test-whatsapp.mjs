@@ -2,7 +2,7 @@
 import fs from 'fs';
 import assert from 'assert';
 import crypto from 'crypto';
-import { matchIntent, verifySignature, handleMessage, replyForIntent, COPY, slotLabel } from '../api/_whatsapp.js';
+import { matchIntent, verifySignature, handleMessage, replyForIntent, COPY, slotLabel, isGreeting } from '../api/_whatsapp.js';
 import { extractMessages } from '../api/whatsapp/webhook.js';
 
 // 1. Intent routing, incl Hinglish and priority rules
@@ -26,6 +26,7 @@ assert.strictEqual(matchIntent('need to reschedule my session'), 'reschedule');
 assert.strictEqual(matchIntent('hindi me baat ho sakti hai'), 'language');
 assert.strictEqual(matchIntent('birth time nahi pata'), 'details');
 assert.strictEqual(matchIntent('random words here'), null);
+for (const g of ['hi','hello','hey','namaste','good morning','good evening','hi saumyaa','hello saumya','hey saumyaa']) assert(isGreeting(g), g);
 
 // 2. Charges copy: exact short reply, links page only, no regional line,
 // no duration explanation, no quoted price, no country question
@@ -34,10 +35,11 @@ assert(!/regional|international bookings|30 minutes|60 minutes|90 minutes/i.test
 assert(!/₹|Rs\.?\s?\d|\$\d/.test(COPY.charges + COPY.mentorship + COPY.discount));
 assert(!/india or outside/i.test(COPY.charges + COPY.mentorship));
 assert(COPY.discount.includes('we do not offer discounts'));
+assert.strictEqual(COPY.welcome, 'Hello! Welcome to I Read Space. How can we help you today?');
 const chargesReply = replyForIntent('919876543210', 'charges');
 assert.deepStrictEqual(
   chargesReply.interactive.action.buttons.map((b) => [b.reply.id, b.reply.title]),
-  [['intent:book', 'Book a Session'], ['intent:handoff', 'Further Questions']]
+  [['intent:book', 'Book a Session'], ['intent:ask', 'Further Questions']]
 );
 
 // 3. Webhook HMAC verification
@@ -74,6 +76,7 @@ function fakeDeps() {
     getState: async () => state,
     setState: async (id, s) => { state = JSON.parse(JSON.stringify(s)); },
     handoffAlert: async (info) => { alerts.push(info); },
+    clientLookup: async () => null,
     fetchSlots: async () => ['2027-01-27T15:00:00.000Z', '2027-01-27T16:00:00.000Z'],
     heldSlots: async () => ['2027-01-27T16:00:00.000Z'],
     slotAvailable: async () => true,
@@ -91,27 +94,48 @@ const from = '919876543210';
 let n = 0;
 const say = (text, extra = {}) => handleMessage({ from, id: 'm' + (++n), name: 'Test', text, ...extra }, deps);
 
-await say('I want to book a session');
+await say('hi saumyaa');
+assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.welcome);
+assert.deepStrictEqual(deps.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title), ['Book a Session', 'Prices & Services', 'Ask a Quick Question']);
+await say('', { buttonId: 'intent:book' });
+assert.strictEqual(deps.sent.at(-1).interactive.body.text, 'Sure! Just pick your booking option.');
+assert.deepStrictEqual(deps.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title), ['Book on Website', 'Book Here in Chat']);
+await say('', { buttonId: 'book:chat' });
+assert(deps.sent.at(-1).text.body.includes('full name'));
+await say('Test Client');
+await say('14 Aug 1992');
+assert(deps.sent.at(-1).interactive.action.buttons[0].reply.id === 'tob:unknown');
+await say('', { buttonId: 'tob:unknown' });
+await say('Delhi, India');
+await say('Career, job change timing');
 assert(deps.sent.at(-1).interactive.body.text.includes('How long'));
 await say('', { buttonId: 'duration:60' });
 assert(deps.sent.at(-1).interactive.body.text.includes('Audio or Video'));
 await say('', { buttonId: 'format:audio' });
-const list = deps.sent.at(-1);
-assert.strictEqual(list.interactive.type, 'list');
-assert.strictEqual(list.interactive.action.sections[0].rows.length, 1, 'held slot filtered out');
+const dates = deps.sent.at(-1);
+assert.strictEqual(dates.interactive.type, 'list');
+assert.strictEqual(dates.interactive.action.sections[0].rows.length, 1);
+await say('', { listId: dates.interactive.action.sections[0].rows[0].id });
+const times = deps.sent.at(-1);
+assert.strictEqual(times.interactive.action.sections[0].rows.length, 1, 'held slot filtered out');
+assert(times.interactive.action.sections[0].rows[0].title.includes('8:30 PM IST'), 'actual time shown');
 await say('', { listId: 'slot:2027-01-27T15:00:00.000Z' });
-assert(deps.sent.at(-1).text.body.includes('date of birth'), 'name/email skipped, DOB first');
-await say('14 Aug 1992');
-await say('10:30 am');
-await say('Delhi, India');
-await say('Career, job change timing');
-assert(deps.sent.at(-1).interactive.body.text.includes('This time is not held yet.'));
-assert(deps.sent.at(-1).interactive.body.text.includes('hold it for 30 minutes while you complete payment'));
+assert(deps.sent.at(-1).interactive.body.text.includes('8:30 pm IST'));
 assert(!/₹|Rs\.?\s?\d/.test(deps.sent.at(-1).interactive.body.text), 'no price quoted before payment');
 await say('', { buttonId: 'pay:inr' });
 assert(deps.sent.at(-1).text.body.includes('https://rzp.io/rzp/test'));
-assert(deps.sent.at(-1).text.body.includes('held for 30 minutes'));
+assert(deps.sent.at(-1).text.body.includes('Held for 30 minutes'));
 assert.strictEqual(deps.state.step, null);
+
+// Existing client: tagged, welcome back, birth details skipped
+const de = fakeDeps();
+de.clientLookup = async () => ({ tags: ['existing_client'], name: 'Old Client', dob: '1 Jan 1990', tob: '9 am', pob: 'Pune, India' });
+await handleMessage({ from, id: 'e1', name: 'Old', text: 'hello' }, de);
+assert.strictEqual(de.sent.at(-1).interactive.body.text, COPY.welcomeBack);
+assert(de.state.tags.includes('existing_client'));
+await handleMessage({ from, id: 'e2', name: 'Old', text: '', buttonId: 'intent:book' }, de);
+await handleMessage({ from, id: 'e3', name: 'Old', text: '', buttonId: 'book:chat' }, de);
+assert(de.sent.at(-1).text.body.includes('key themes'));
 
 // 6. Discount: fixed reply, no handoff, no pause
 const d2 = fakeDeps();
@@ -128,7 +152,7 @@ const sentCount = d3.sent.length;
 await handleMessage({ from, id: 'h2', name: 'T', text: 'charges?' }, d3);
 assert.strictEqual(d3.sent.length, sentCount, 'paused conversation stays silent');
 await handleMessage({ from, id: 'h3', name: 'T', text: 'menu' }, d3);
-assert(d3.sent.at(-1).interactive.body.text.includes('welcome to I Read Space'));
+assert.strictEqual(d3.sent.at(-1).interactive.body.text, COPY.welcome);
 
 // 8. Slot label carries IST
 assert(slotLabel('2027-01-27T15:00:00.000Z').includes('IST'));
