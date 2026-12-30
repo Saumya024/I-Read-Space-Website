@@ -48,6 +48,13 @@ function isHoneypotTriggered_(data) {
   return typeof trap === 'string' && trap.trim() !== '';
 }
 
+function dummyEmail_(phone) {
+  var digits = String(phone || '').replace(/\D/g, '');
+  return 'booking+' + (digits || 'client') + '@ireadspace.com';
+}
+function bookingEmail_(email, phone) {
+  return isValidEmail_(email) ? normalizeEmail_(email) : dummyEmail_(phone);
+}
 function isValidEmail_(email) {
   if (!email || typeof email !== 'string') return false;
   const trimmed = email.trim();
@@ -246,9 +253,7 @@ function validateBookingRequest_(data) {
   if (!isValidName_(data.name)) {
     return { valid: false, error: 'Please enter a valid name.' };
   }
-  if (!isValidEmail_(data.email)) {
-    return { valid: false, error: 'Please enter a valid email address.' };
-  }
+  data.email = bookingEmail_(data.email, data.phone);
   if (data.phone && !isValidPhone_(data.phone)) {
     return { valid: false, error: 'Please enter a valid phone number.' };
   }
@@ -280,9 +285,7 @@ function validateIntakeRequest_(data) {
   if (!isValidName_(data.name)) {
     return { valid: false, error: 'Please enter a valid name.' };
   }
-  if (!isValidEmail_(data.email)) {
-    return { valid: false, error: 'Please enter a valid email address.' };
-  }
+  data.email = bookingEmail_(data.email, data.phone);
   if (data.phone && !isValidPhone_(data.phone)) {
     return { valid: false, error: 'Please enter a valid phone number.' };
   }
@@ -368,7 +371,7 @@ function createCalBooking_(data) {
     start: isNaN(startDate.getTime()) ? data.start : startDate.toISOString(),
     attendee: {
       name: data.name || '',
-      email: data.email || '',
+      email: bookingEmail_(data.email, data.phone),
       timeZone: data.timeZone || 'Asia/Kolkata'
     }
   };
@@ -721,7 +724,7 @@ function savePendingBooking_(data) {
   if (findRowByOrderId_(sheet, data.orderId)) return { success: true, duplicate: true };
   var headers = ensureColumns_(sheet, ['Status', 'Razorpay Order ID', 'Razorpay Payment ID', 'Slot Start ISO', 'Booking UID', 'Timezone', 'Client Type']);
   var rowData = buildRowData_(headers, {
-    name: d.name, email: d.email, phone: d.phone, dob: d.dob, tob: d.tob,
+    name: d.name, email: bookingEmail_(d.email, d.phone), phone: d.phone, dob: d.dob, tob: d.tob,
     pob: d.pob, area: d.area, unclear: d.unclear, sessionType: d.sessionType,
     duration: d.duration, investment: d.investment, amount: data.amount,
     currency: data.currency, slotLabel: d.slotLabel, slotStart: d.slotStart,
@@ -781,7 +784,7 @@ function fulfilPaid_(data) {
         duration: getCellByHeader_(bookings, found, 'Duration'),
         start: slotIso instanceof Date ? slotIso.toISOString() : String(slotIso),
         name: getCellByHeader_(bookings, found, 'Name'),
-        email: getCellByHeader_(bookings, found, 'Email'),
+        email: bookingEmail_(getCellByHeader_(bookings, found, 'Email'), getCellByHeader_(bookings, found, 'Phone')),
         phone: getCellByHeader_(bookings, found, 'Phone'),
         timeZone: getCellByHeader_(bookings, found, 'Timezone') || 'Asia/Kolkata'
       });
@@ -1106,11 +1109,7 @@ function returningClientLookup_(data) {
   }
   if (clients.length > 1) return { success: true, status: 'name_required' };
   var client = clients[0];
-  var suppliedEmail = normalizeEmail_(data.returningEmail || data.email);
-  if (!isValidEmail_(client.email)) {
-    if (!isValidEmail_(suppliedEmail)) return { success: true, status: 'email_required' };
-    client.email = suppliedEmail;
-  }
+  client.email = bookingEmail_(client.email, data.phone);
   delete client.rank;
   delete client.rowIndex;
   return { success: true, status: 'matched', client: client };

@@ -2,7 +2,7 @@
 // Private key comes only from WHATSAPP_FLOW_PRIVATE_KEY env. Never commit it.
 import crypto from 'crypto';
 import { appsScript } from './_razorpay.js';
-import { lookupReturning, validEmail } from './_returning.js';
+import { lookupReturning, bookingEmail, dummyEmail } from './_returning.js';
 
 function tokenSecret() {
   return (process.env.WHATSAPP_FLOW_TOKEN_SECRET || process.env.WHATSAPP_APP_SECRET || '').trim();
@@ -72,7 +72,7 @@ export function flowMsg(to, flowId, flowToken, recognized = false) {
 }
 
 const CARRY = ['client_type','returning_name','duration','format','appointment_date','slot_start',
-  'name','email','dob','knows_tob','tob','pob','area','unclear','payment_method'];
+  'name','dob','knows_tob','tob','pob','area','unclear','payment_method'];
 function carry(data = {}) {
   const out = {};
   for (const key of CARRY) out[key] = data[key] == null ? '' : String(data[key]);
@@ -85,7 +85,7 @@ function istTimeLabel(iso) {
   }).toUpperCase() + ' IST';
 }
 export const flowDeps = {
-  lookup: (phone, name, email) => lookupReturning({ phone, returningName: name, returningEmail: email }),
+  lookup: (phone, name) => lookupReturning({ phone, returningName: name }),
   fetchSlots: null, // injected by _whatsapp to avoid a cycle
   heldSlots: async () => {
     const out = await appsScript({ action: 'heldSlots' }).catch(() => null);
@@ -167,27 +167,23 @@ export async function handleFlowPayload(payload, deps) {
       if (!data.slot_start) return { screen: 'DATE', data: { ...data, error_message: 'Please pick a time.' } };
       if (data.client_type === 'returning') {
         const found = await deps.lookup(waId, data.returning_name, '');
-        return { screen: 'DETAILS_RETURNING', data: { ...data, email_needed: found.status === 'email_required' } };
+        return { screen: 'DETAILS_RETURNING', data };
       }
       return { screen: 'DETAILS_NEW', data };
     }
     case 'DETAILS_NEW': {
-      if (!data.name || !validEmail(data.email) || !data.dob || !data.pob ||
+      if (!data.name || !data.dob || (data.knows_tob === 'yes' && !data.pob) ||
           (data.knows_tob === 'yes' && !data.tob)) {
-        return { screen: 'DETAILS_NEW', data: { ...data, error_message: 'Please complete your details. Email is needed for your calendar invite.' } };
+        return { screen: 'DETAILS_NEW', data: { ...data, error_message: 'Please complete your details.' } };
       }
       if (data.knows_tob === 'no') data.tob = 'Exact time not known';
       return { screen: 'AREA', data };
     }
     case 'DETAILS_RETURNING': {
-      const found = await deps.lookup(waId, data.returning_name, data.email);
-      if (found.status === 'email_required') {
-        return { screen: 'DETAILS_RETURNING', data: { ...data, email_needed: true,
-          error_message: 'Please add your email once for your calendar invite.' } };
-      }
+      const found = await deps.lookup(waId, data.returning_name);
       if (found.status !== 'matched') {
-        return { screen: 'DETAILS_RETURNING', data: { ...data, email_needed: true,
-          error_message: 'Please check your email and try again.' } };
+        return { screen: 'DETAILS_RETURNING', data: { ...data,
+          error_message: 'We could not match your saved details. Please try again.' } };
       }
       return { screen: 'AREA', data };
     }
@@ -202,16 +198,16 @@ export async function handleFlowPayload(payload, deps) {
     case 'SUMMARY': {
       let booking;
       if (data.client_type === 'returning') {
-        const found = await deps.lookup(waId, data.returning_name, data.email);
+        const found = await deps.lookup(waId, data.returning_name);
         if (found.status !== 'matched' || !found.client) {
-          return { screen: 'DETAILS_RETURNING', data: { ...data, email_needed: true,
-            error_message: 'Please add your email once for your calendar invite.' } };
+          return { screen: 'DETAILS_RETURNING', data: { ...data,
+            error_message: 'We could not match your saved details. Please try again.' } };
         }
-        booking = { name: found.client.name, email: found.client.email, phone: waId,
+        booking = { name: found.client.name, email: bookingEmail(found.client.email, waId), phone: waId,
           dob: found.client.dob, tob: found.client.tob, pob: found.client.pob,
           clientType: 'returning_client' };
       } else {
-        booking = { name: data.name, email: data.email, phone: waId, dob: data.dob,
+        booking = { name: data.name, email: dummyEmail(waId), phone: waId, dob: data.dob,
           tob: data.tob, pob: data.pob, clientType: 'new_client' };
       }
       booking = { ...booking, area: data.area, unclear: data.unclear,
@@ -231,7 +227,7 @@ export async function handleFlowPayload(payload, deps) {
           'Session: ' + booking.duration + ' minutes, ' + (booking.sessionType === 'video' ? 'Video' : 'Audio'),
           'Slot: ' + new Date(booking.slotStart).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) + ' IST',
           'Phone: +' + booking.phone,
-          'Email: ' + booking.email,
+          ...(booking.email && booking.email !== dummyEmail(booking.phone) ? ['Email: ' + booking.email] : []),
           'Area: ' + booking.area
         ].join('\n');
         await deps.handoffAlert({ waId, name: booking.name, reason: 'international_payment',

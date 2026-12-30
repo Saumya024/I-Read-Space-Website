@@ -22,10 +22,14 @@ const merged = mergeReturning({ phone: '+919876543210', area: 'Career & Finances
 assert.strictEqual(merged.name, 'Old Client');
 assert.strictEqual(merged.email, 'old@example.com');
 assert.strictEqual(merged.clientType, 'returning_client');
-for (const status of ['email_required', 'name_required', 'not_found']) {
+for (const status of ['name_required', 'not_found']) {
   const out = await lookupReturning({ phone: '+919876543210' }, async () => ({ status, client: { dob: 'secret' } }));
   assert.deepStrictEqual(out, { status, client: null });
 }
+
+const legacy = await lookupReturning({ phone: '+919876543210' }, async () => ({ status: 'email_required', client: { name: 'Old Client', email: '' } }));
+assert.strictEqual(legacy.status, 'matched');
+assert.strictEqual(legacy.client.email, 'booking+919876543210@ireadspace.com');
 
 // Check handler response shape: status only, even if Apps returns a client.
 // It calls real appsScript, so only test method/honeypot paths here.
@@ -67,7 +71,8 @@ const context = {
   SpreadsheetApp: { openById: () => ({ getSheetByName: (name) => name === 'Sheet1' ? sheet(bookingHeaders, bookingRows) : null }) },
   SHEET_NAME: 'Sheet1',
   normalizeEmail_: (e) => String(e || '').trim().toLowerCase(),
-  isValidEmail_: (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(e || ''))
+  isValidEmail_: (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(e || '')),
+  bookingEmail_: (e, phone) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(e || '')) ? String(e).trim().toLowerCase() : 'booking+' + String(phone || '').replace(/\D/g, '') + '@ireadspace.com'
 };
 vm.createContext(context);
 vm.runInContext(apps.slice(start, end), context);
@@ -75,10 +80,9 @@ assert.strictEqual(context.returningClientLookup_({ phone: '+919876543210' }).st
 const asha = context.returningClientLookup_({ phone: '+919876543210', name: 'Asha Rao' });
 assert.strictEqual(asha.status, 'matched');
 assert.strictEqual(asha.client.email, 'asha@example.com');
-assert.strictEqual(context.returningClientLookup_({ phone: '+447700900123' }).status, 'email_required');
-const solo = context.returningClientLookup_({ phone: '+447700900123', email: 'solo@example.com' });
+const solo = context.returningClientLookup_({ phone: '+447700900123' });
 assert.strictEqual(solo.status, 'matched');
-assert.strictEqual(solo.client.email, 'solo@example.com');
+assert.strictEqual(solo.client.email, 'booking+447700900123@ireadspace.com');
 assert.strictEqual(solo.client.tob, '');
 assert.strictEqual(context.returningClientLookup_({ phone: '+919000000001' }).status, 'not_found');
 assert.strictEqual(context.returningClientLookup_({ phone: '+919111111111' }).status, 'not_found');
@@ -98,6 +102,9 @@ assert(createOrder.includes('prefill:'));
 const checkout = fs.readFileSync(new URL('../js/razorpay-checkout.js', import.meta.url), 'utf8');
 assert(checkout.includes('order.prefill'));
 assert(checkout.includes('returningStatus'));
+assert(!intake.includes('intake-email'));
+assert(!intake.includes('email_required'));
+assert(createOrder.includes('bookingEmail'));
 assert(apps.includes("'Client Type'"));
 assert(apps.includes("action === 'returningClientLookup'"));
 assert(apps.includes("action === 'returningBooking'"));

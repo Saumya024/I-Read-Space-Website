@@ -9,7 +9,7 @@
 import crypto from 'crypto';
 import { appsScript, razorpay, priceFor, calSlotAvailable } from './_razorpay.js';
 import { flowMsg, makeFlowToken } from './_whatsapp_flow.js';
-import { lookupReturning, validEmail } from './_returning.js';
+import { lookupReturning, bookingEmail, dummyEmail } from './_returning.js';
 
 export const LINKS_URL = 'https://ireadspace.com/links.html';
 export const RETURNING_LINKS_URL = LINKS_URL + '?returning=1';
@@ -19,9 +19,9 @@ export const REGIONAL_LINE = 'Regional pricing applies. International bookings u
 export const COPY = {
   welcome: 'Hello! Welcome to I Read Space. How may we help you today?',
   welcomeBack: 'Welcome back. Lovely to hear from you again. How may we help you today?',
-  charges: 'You can explore all our session formats, mentorship options, and pricing in your local currency right here: 👉 ' + LINKS_URL + '. Tap Chat with Saumyaa if you\'d like her to connect with you directly.',
-  bookChoice: 'Sure! Just pick your booking option:\n🌐 Book via Website (Fastest)\n💬 Book Here in Chat',
-  bookWebsite: 'Here’s the link to view all services, see pricing in your currency, pick your slot, and complete your booking in one go: 👉 ' + LINKS_URL,
+  charges: 'You can explore all our session formats, mentorship options and pricing right here. ' + LINKS_URL,
+  bookChoice: 'Sure! How would you like to book?',
+  bookWebsite: 'Here you go.',
   bookChat: 'Sure! Please share a brief note on what you\'d like to discuss. Saumyaa will connect with you shortly to help set this up.',
   internationalPayment: 'Thank you. Saumyaa will send your payment details here shortly. Your selected time is held while payment is completed.'
 };
@@ -165,7 +165,7 @@ export const defaultDeps = {
   setState: async (waId, state) => { await appsScript({ action: 'waSetState', waId, state }).catch(() => null); },
   handoffAlert: async (info) => { await appsScript({ action: 'waHandoff', ...info }).catch(() => null); },
   clientLookup: async (waId) => { const out = await appsScript({ action: 'waClientLookup', waId }).catch(() => null); return out && out.client ? out.client : null; },
-  returningLookup: async (waId, name, email) => lookupReturning({ phone: waId, name: name || '', email: email || '' }),
+  returningLookup: async (waId, name) => lookupReturning({ phone: waId, name: name || '' }),
   fetchSlots: (duration) => fetchCalSlots(duration),
   heldSlots: async () => {
     const out = await appsScript({ action: 'heldSlots' }).catch(() => null);
@@ -243,9 +243,9 @@ async function startHandoff(deps, waId, state, name, lastText, reason, replyText
 // or country questions/inference in chat.
 const AREAS = ['Career', 'Business', 'Money', 'Relationships', 'Health'];
 
-async function returningLookup(deps, waId, name, email) {
+async function returningLookup(deps, waId, name) {
   if (deps.returningLookup) {
-    const out = await deps.returningLookup(waId, name || '', email || '').catch(() => null);
+    const out = await deps.returningLookup(waId, name || '').catch(() => null);
     if (out && out.status) return out;
     return { status: 'not_found', client: null };
   }
@@ -284,7 +284,7 @@ async function startChatBooking(deps, waId, state) {
   const out = await returningLookup(deps, waId);
   const b = bk(state);
   b.lookupStatus = out.status;
-  if (out.status === 'matched' || out.status === 'email_required' || out.status === 'name_required') {
+  if (out.status === 'matched' || out.status === 'name_required') {
     b.mode = 'returning';
     state.existingClient = true;
     state.tags = Array.from(new Set([...(state.tags || []), 'existing_client']));
@@ -292,7 +292,7 @@ async function startChatBooking(deps, waId, state) {
     await save(deps, waId, state);
     await deps.send(buttonsMsg(waId,
       'Welcome back. It looks like you have booked with Saumyaa before. Is that right?',
-      [['bk:returning_yes', 'Yes, Booked Before'], ['bk:first_time', 'First Time'], ['intent:chat', 'Chat with Saumyaa']]));
+      [['bk:returning_yes', 'Yes, Booked Before'], ['bk:first_time', 'First Time']]));
     return;
   }
   b.mode = 'new';
@@ -300,7 +300,7 @@ async function startChatBooking(deps, waId, state) {
   await save(deps, waId, state);
   await deps.send(buttonsMsg(waId,
     'Lovely. Is this your first session with Saumyaa, or have you booked before?',
-    [['bk:first_time', 'First Time'], ['bk:booked_before', 'Booked Before'], ['intent:chat', 'Chat with Saumyaa']]));
+    [['bk:first_time', 'First Time'], ['bk:booked_before', 'Booked Before']]));
 }
 
 // After returning confirmation: ask only what the lookup still needs.
@@ -312,26 +312,16 @@ async function returningNext(deps, waId, state) {
     await deps.send(textMsg(waId, 'This number has more than one booking on it. Your full name, please, so I pick the right details.'));
     return;
   }
-  if (b.lookupStatus === 'email_required' && !b.returningEmail) {
-    state.step = 'bk:returning_email';
-    await save(deps, waId, state);
-    await deps.send(textMsg(waId, 'One thing I still need: your email, for the calendar invite and meeting link.'));
-    return;
-  }
   await sendDuration(deps, waId, state);
 }
 
-const DETAIL_PROMPTS = {
-  name: 'Your full name?',
-  email: 'Your email, for the calendar invite and meeting link?',
-  dob: 'Your date of birth? Example: 14 Aug 1992.',
-  tob: 'Your exact time of birth? Example: 9:40 am.',
-  pob: 'Your place of birth, city and country?'
-};
+const BIRTH_PROMPT = 'Please share your birth details in one message:\nDate of birth\nExact time of birth\nPlace of birth, city and country\n\nExample:\n14 Aug 1992\n9:40 am\nPune, India';
+const CHART_PROMPT = 'Additional chart: please share their full name, date of birth, exact time of birth and place of birth in one message.\n\nExample:\nAsha Rao\n14 Aug 1992\n9:40 am\nPune, India';
+const DETAIL_PROMPTS = { name: 'Your full name?' };
 function detailSequence(b) {
   return b.mode === 'returning'
     ? ['area', 'unclear', 'additional']
-    : ['name', 'email', 'dob', 'tob', 'pob', 'area', 'unclear', 'additional'];
+    : ['name', 'birth', 'area', 'unclear', 'additional'];
 }
 async function askDetail(deps, waId, state, field) {
   const b = bk(state);
@@ -347,8 +337,8 @@ async function askDetail(deps, waId, state, field) {
   } else if (field === 'additional') {
     await deps.send(buttonsMsg(waId, 'Would you like to add one more chart to this session?',
       [['bk:add_chart', 'Add a Chart'], ['bk:skip', 'Skip']]));
-  } else if (field === 'tob') {
-    await deps.send(buttonsMsg(waId, DETAIL_PROMPTS.tob, [['bk:tob_unknown', "Don't Know Time"]]));
+  } else if (field === 'birth') {
+    await deps.send(buttonsMsg(waId, BIRTH_PROMPT, [['bk:tob_unknown', "Don't Know Time"]]));
   } else {
     await deps.send(textMsg(waId, DETAIL_PROMPTS[field]));
   }
@@ -376,10 +366,36 @@ async function sendSummary(deps, waId, state) {
   lines.push('', 'How would you like to pay?');
   await deps.send(listMsg(waId, lines.join('\n'), 'Choose Payment', [
     ['bk:pay_inr', 'Pay in INR', 'Automatic secure payment link'],
-    ['bk:pay_international', 'International Payment', 'Saumyaa will send payment details'],
-    ['bk:change', 'Change', 'Change time or session'],
-    ['bk:cancel', 'Cancel Booking', '']
+    ['bk:pay_international', 'International Payment', 'Saumyaa will send payment details']
   ]));
+}
+
+
+const MONTHS = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+function extractBirth(text) {
+  let rest = ' ' + String(text || '').replace(/\r/g, '\n') + ' ';
+  const dateRe = new RegExp('\\b(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}(?:st|nd|rd|th)?[\\s\\/-]+(?:' + MONTHS + ')(?:[\\s,\\/-]+\\d{2,4})?|(?:' + MONTHS + ')[\\s]+\\d{1,2}(?:st|nd|rd|th)?(?:[,\\s]+\\d{2,4})?|\\d{1,2}[\\/-]\\d{1,2}[\\/-]\\d{2,4})\\b', 'i');
+  const timeRe = /\b\d{1,2}(?::|\.)\d{2}\s*(?:am|pm)?\b|\b\d{1,2}\s*(?:am|pm)\b/i;
+  const date = rest.match(dateRe);
+  const time = rest.match(timeRe);
+  if (date) rest = rest.replace(date[0], '\n');
+  if (time) rest = rest.replace(time[0], '\n');
+  const parts = rest.split(/[\n,;]+/).map((x) => x
+    .replace(/\b(date of birth|exact time of birth|time of birth|place of birth|dob|tob|pob|born|birth|at|in)\b/gi, '')
+    .replace(/^[\s:.-]+|[\s:.-]+$/g, '').trim()).filter(Boolean);
+  return { dob: date ? date[0].trim() : '', tob: time ? time[0].trim() : '', parts };
+}
+export function parseBirthDetails(text) {
+  const x = extractBirth(text);
+  const pob = x.parts.join(', ');
+  return x.dob && x.tob && pob ? { dob: x.dob, tob: x.tob, pob } : null;
+}
+export function parseChartDetails(text, unknownTime = false) {
+  const x = extractBirth(text);
+  if (!x.dob || x.parts.length < (unknownTime ? 1 : 2)) return null;
+  if (!unknownTime && !x.tob) return null;
+  return { name: x.parts[0], dob: x.dob, tob: unknownTime ? 'Exact time not known' : x.tob,
+    pob: unknownTime ? '' : x.parts.slice(1).join(', ') };
 }
 
 async function handleBooking(deps, waId, state, actionId, rawText, profileName) {
@@ -393,7 +409,7 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
 
   if (state.step === 'bk:returning_name' && text) {
     b.returningName = text;
-    const out = await returningLookup(deps, waId, b.returningName, b.returningEmail);
+    const out = await returningLookup(deps, waId, b.returningName);
     b.lookupStatus = out.status;
     if (out.status === 'not_found') return sendNoMatch(deps, waId, state);
     if (out.status === 'name_required') {
@@ -404,19 +420,6 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
     }
     return returningNext(deps, waId, state);
   }
-  if (state.step === 'bk:returning_email' && text) {
-    if (!validEmail(text)) {
-      await save(deps, waId, state);
-      await deps.send(textMsg(waId, 'That email looks incomplete. Please share it once more.'));
-      return;
-    }
-    b.returningEmail = text;
-    const out = await returningLookup(deps, waId, b.returningName, b.returningEmail);
-    b.lookupStatus = out.status;
-    if (out.status === 'not_found') return sendNoMatch(deps, waId, state);
-    return returningNext(deps, waId, state);
-  }
-
   if (actionId.startsWith('bk:duration:')) {
     b.duration = Number(actionId.slice(12));
     return sendFormat(deps, waId, state);
@@ -457,9 +460,9 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
     return;
   }
   if (actionId === 'bk:add_chart') {
-    state.step = 'bk:chart:name';
+    state.step = 'bk:chart:details';
     await save(deps, waId, state);
-    await deps.send(textMsg(waId, 'Additional chart: their full name?'));
+    await deps.send(buttonsMsg(waId, CHART_PROMPT, [['bk:tob_unknown', "Don't Know Time"]]));
     return;
   }
   if (actionId === 'bk:skip') {
@@ -467,67 +470,65 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
     return nextDetail(deps, waId, state, field);
   }
   if (actionId === 'bk:tob_unknown') {
-    if (state.step === 'bk:chart:tob') {
-      b.chart2_tob = 'Exact time not known';
-      state.step = 'bk:chart:pob';
+    if (state.step && state.step.startsWith('bk:chart:')) {
+      state.step = 'bk:chart:dob_only';
       await save(deps, waId, state);
-      await deps.send(textMsg(waId, 'Their place of birth, city and country?'));
+      await deps.send(textMsg(waId, 'No worries. Just share their full name and date of birth.'));
       return;
     }
-    b.tob = 'Exact time not known';
-    b.timeOfBirthAccuracy = "Don't know time of birth";
-    return nextDetail(deps, waId, state, 'tob');
+    state.step = 'bk:detail:dob_only';
+    await save(deps, waId, state);
+    await deps.send(textMsg(waId, 'No worries. Just share your date of birth.'));
+    return;
   }
 
   if (state.step && state.step.startsWith('bk:chart:') && text) {
-    const field = state.step.slice(9);
-    b['chart2_' + field] = text;
-    const order = ['name', 'dob', 'tob', 'pob'];
-    const next = order[order.indexOf(field) + 1];
-    if (!next) return sendSummary(deps, waId, state);
-    state.step = 'bk:chart:' + next;
-    await save(deps, waId, state);
-    const prompts = { dob: 'Their date of birth? Example: 14 Aug 1992.', tob: 'Their exact time of birth?', pob: 'Their place of birth, city and country?' };
-    if (next === 'tob') await deps.send(buttonsMsg(waId, prompts.tob, [['bk:tob_unknown', "Don't Know Time"]]));
-    else await deps.send(textMsg(waId, prompts[next]));
-    return;
+    const unknown = state.step === 'bk:chart:dob_only';
+    const chart = parseChartDetails(text, unknown);
+    if (!chart) {
+      await save(deps, waId, state);
+      await deps.send(buttonsMsg(waId, unknown
+        ? 'Please share their full name and date of birth in one message. Example: Asha Rao, 14 Aug 1992.'
+        : 'Please share their full name, date of birth, exact time of birth and place of birth in one message. Example: Asha Rao, 14 Aug 1992, 9:40 am, Pune, India.',
+        unknown ? [] : [['bk:tob_unknown', "Don't Know Time"]]));
+      return;
+    }
+    b.chart2_name = chart.name; b.chart2_dob = chart.dob;
+    b.chart2_tob = chart.tob; b.chart2_pob = chart.pob;
+    return sendSummary(deps, waId, state);
   }
 
   if (state.step && state.step.startsWith('bk:detail:') && text) {
     const field = state.step.slice(10);
     if (field === 'area_text') { b.area = text; return nextDetail(deps, waId, state, 'area'); }
     if (field === 'unclear_text') { b.unclear = text; return nextDetail(deps, waId, state, 'unclear'); }
-    if (field === 'email' && !validEmail(text)) {
-      await save(deps, waId, state);
-      await deps.send(textMsg(waId, 'That email looks incomplete. Please share it once more.'));
-      return;
+    if (field === 'birth') {
+      const birth = parseBirthDetails(text);
+      if (!birth) {
+        await save(deps, waId, state);
+        await deps.send(buttonsMsg(waId,
+          'Please share all three together in one message: date of birth, exact time of birth, and place of birth. Example: 14 Aug 1992, 9:40 am, Pune, India.',
+          [['bk:tob_unknown', "Don't Know Time"]]));
+        return;
+      }
+      Object.assign(b, birth, { timeOfBirthAccuracy: 'Provided time of birth' });
+      return nextDetail(deps, waId, state, 'birth');
+    }
+    if (field === 'dob_only') {
+      const x = extractBirth(text);
+      if (!x.dob) {
+        await save(deps, waId, state);
+        await deps.send(textMsg(waId, 'Please share your date of birth. Example: 14 Aug 1992.'));
+        return;
+      }
+      b.dob = x.dob; b.tob = 'Exact time not known'; b.pob = '';
+      b.timeOfBirthAccuracy = "Don't know time of birth";
+      return nextDetail(deps, waId, state, 'birth');
     }
     b[field] = text;
-    if (field === 'tob') b.timeOfBirthAccuracy = 'Provided time of birth';
     return nextDetail(deps, waId, state, field);
   }
 
-  if (actionId === 'bk:change') {
-    state.step = 'bk:change_menu';
-    await save(deps, waId, state);
-    await deps.send(buttonsMsg(waId, 'What would you like to change?',
-      [['bk:change_time', 'Change Time'], ['bk:change_session', 'Change Session'], ['bk:cancel', 'Cancel Booking']]));
-    return;
-  }
-  if (actionId === 'bk:change_time') {
-    b.slotStart = '';
-    state.step = 'bk:slot_date';
-    await save(deps, waId, state);
-    return sendSlotDates(deps, waId, state);
-  }
-  if (actionId === 'bk:change_session') return sendDuration(deps, waId, state);
-  if (actionId === 'bk:cancel') {
-    state.booking = {};
-    state.step = null;
-    await save(deps, waId, state);
-    await deps.send(buttonsMsg(waId, 'No trouble, I have cancelled that booking attempt. How may we help you today?', MAIN_BUTTONS));
-    return;
-  }
   if (actionId === 'bk:confirm' || actionId === 'bk:pay_inr') return confirmBooking(deps, waId, state, profileName, 'inr');
   if (actionId === 'bk:pay_international') return confirmBooking(deps, waId, state, profileName, 'international');
 
@@ -540,21 +541,21 @@ async function confirmBooking(deps, waId, state, profileName, paymentMethod = 'i
   const b = bk(state);
   let payload;
   if (b.mode === 'returning') {
-    const out = await returningLookup(deps, waId, b.returningName, b.returningEmail);
+    const out = await returningLookup(deps, waId, b.returningName);
     if (out.status !== 'matched' || !out.client) {
       await startHandoff(deps, waId, state, profileName, 'Returning lookup changed at payment', 'payment_failure', COPY.bookChat);
       return;
     }
     const c = out.client;
     payload = {
-      name: c.name || '', email: c.email || b.returningEmail || '', phone: waId,
+      name: c.name || '', email: bookingEmail(c.email, waId), phone: waId,
       dob: c.dob || '', tob: c.tob || '', pob: c.pob || '',
       timeOfBirthAccuracy: c.timeOfBirthAccuracy || '',
       clientType: 'returning_client', returning: true
     };
   } else {
     payload = {
-      name: b.name || profileName || '', email: b.email || '', phone: waId,
+      name: b.name || profileName || '', email: dummyEmail(waId), phone: waId,
       dob: b.dob || '', tob: b.tob || '', pob: b.pob || '',
       timeOfBirthAccuracy: b.timeOfBirthAccuracy || '', clientType: 'new_client'
     };
@@ -594,7 +595,7 @@ async function confirmBooking(deps, waId, state, profileName, paymentMethod = 'i
       'Session: ' + payload.duration + ' minutes, ' + (payload.sessionType === 'video' ? 'Video' : 'Audio'),
       'Slot: ' + slotLabel(payload.slotStart),
       'Phone: +' + payload.phone,
-      'Email: ' + payload.email,
+      ...(payload.email && payload.email !== dummyEmail(payload.phone) ? ['Email: ' + payload.email] : []),
       'Area: ' + payload.area
     ].join('\n');
     await startHandoff(deps, waId, state, payload.name || profileName,

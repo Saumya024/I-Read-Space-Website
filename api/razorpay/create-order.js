@@ -3,7 +3,7 @@
 // and the client runs the existing WhatsApp payment-link flow until
 // International Payments is approved.
 import { priceFor, isIndia, razorpay, appsScript, json, mentorshipGeo, calSlotAvailable } from '../_razorpay.js';
-import { lookupReturning, mergeReturning } from '../_returning.js';
+import { lookupReturning, mergeReturning, bookingEmail } from '../_returning.js';
 
 export default async function handler(req, res) {
 
@@ -23,7 +23,9 @@ export default async function handler(req, res) {
     }
     body = mergeReturning(body, lookup.client);
   }
-  if (!body.name || !body.email) return json(res, 400, { error: 'Name and email are required.' });
+  if (!body.name) return json(res, 400, { error: 'Name is required.' });
+  if (kind === 'mentorship' && !body.email) return json(res, 400, { error: 'Email is required.' });
+  if (kind === 'session') body.email = bookingEmail(body.email, body.phone || body.whatsapp);
   if (kind === 'session' && !body.slotStart) return json(res, 400, { error: 'Please choose a time slot.' });
 
   if (kind === 'session') {

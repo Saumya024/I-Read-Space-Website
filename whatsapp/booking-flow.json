@@ -396,13 +396,6 @@
                 "required": true
               },
               {
-                "type": "TextInput",
-                "name": "email",
-                "label": "Email",
-                "input-type": "email",
-                "required": true
-              },
-              {
                 "type": "DatePicker",
                 "name": "dob",
                 "label": "Date of birth",
@@ -451,7 +444,6 @@
                     "appointment_date": "${data.appointment_date}",
                     "slot_start": "${data.slot_start}",
                     "name": "${form.name}",
-                    "email": "${form.email}",
                     "dob": "${form.dob}",
                     "knows_tob": "${form.knows_tob}",
                     "tob": "${form.tob}",
@@ -491,10 +483,6 @@
         "slot_start": {
           "type": "string",
           "__example__": ""
-        },
-        "email_needed": {
-          "type": "boolean",
-          "__example__": false
         }
       },
       "layout": {
@@ -509,14 +497,6 @@
                 "text": "We have your saved details. No need to add your phone or birth details again."
               },
               {
-                "type": "TextInput",
-                "name": "email",
-                "label": "Email",
-                "input-type": "email",
-                "required": false,
-                "visible": "${data.email_needed}"
-              },
-              {
                 "type": "Footer",
                 "label": "Continue",
                 "on-click-action": {
@@ -527,8 +507,7 @@
                     "duration": "${data.duration}",
                     "format": "${data.format}",
                     "appointment_date": "${data.appointment_date}",
-                    "slot_start": "${data.slot_start}",
-                    "email": "${form.email}"
+                    "slot_start": "${data.slot_start}"
                   }
                 }
               }
@@ -562,10 +541,6 @@
           "__example__": ""
         },
         "name": {
-          "type": "string",
-          "__example__": ""
-        },
-        "email": {
           "type": "string",
           "__example__": ""
         },
@@ -647,7 +622,6 @@
                     "appointment_date": "${data.appointment_date}",
                     "slot_start": "${data.slot_start}",
                     "name": "${data.name}",
-                    "email": "${data.email}",
                     "dob": "${data.dob}",
                     "knows_tob": "${data.knows_tob}",
                     "tob": "${data.tob}",
@@ -688,10 +662,6 @@
           "__example__": ""
         },
         "name": {
-          "type": "string",
-          "__example__": ""
-        },
-        "email": {
           "type": "string",
           "__example__": ""
         },
@@ -779,7 +749,6 @@
                     "appointment_date": "${data.appointment_date}",
                     "slot_start": "${data.slot_start}",
                     "name": "${data.name}",
-                    "email": "${data.email}",
                     "dob": "${data.dob}",
                     "knows_tob": "${data.knows_tob}",
                     "tob": "${data.tob}",

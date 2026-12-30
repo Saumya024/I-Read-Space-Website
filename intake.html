@@ -173,11 +173,6 @@
               <label for="intake-name">What is your full name? *</label>
               <input type="text" name="name" id="intake-name" required />
             </div>
-            <div class="field" id="intake-email-field">
-              <label for="intake-email">Your email *</label>
-              <input type="email" name="email" id="intake-email" required pattern="[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}" title="Please enter a valid email address" />
-              <span class="field-error" id="email-error"></span>
-            </div>
             <div class="field">
               <label for="intake-phone">Please share your WhatsApp number *</label>
               <input type="tel" name="phone" id="intake-phone" required pattern="[\d\s\+\-\(\)]+" title="Please enter a valid phone number with country code (7-15 digits)" maxlength="20" />
@@ -299,7 +294,6 @@
     let bookingSubmitInFlight = false;
     let returningMode = false;
     let returningNeedsName = false;
-    let returningNeedsEmail = false;
     const BOOKING_IDEM_STORAGE_KEY = 'irs_booking_idempotency';
 
     function getOrCreateBookingIdempotencyKey() {
@@ -571,7 +565,6 @@
       const grid = document.getElementById('intake-details-grid');
       const birth = document.getElementById('intake-birth-section');
       const nameField = document.getElementById('intake-name-field');
-      const emailField = document.getElementById('intake-email-field');
       const note = document.getElementById('intake-returning-note');
       const title = document.getElementById('intake-personal-title');
       if (toggle) toggle.checked = returningMode;
@@ -583,32 +576,26 @@
       }
       if (title) title.textContent = returningMode ? 'Welcome back' : 'Personal details';
       const showName = !returningMode || returningNeedsName;
-      const showEmail = !returningMode || returningNeedsEmail;
       if (nameField) nameField.hidden = !showName;
-      if (emailField) emailField.hidden = !showEmail;
       const nameInput = document.getElementById('intake-name');
-      const emailInputEl = document.getElementById('intake-email');
       if (nameInput) nameInput.disabled = !showName;
-      if (emailInputEl) emailInputEl.disabled = !showEmail;
       document.querySelectorAll('#intake-birth-section input').forEach(function(field) {
         field.disabled = returningMode;
         if (returningMode) field.classList.remove('required-empty', 'required-filled');
       });
       if (!returningMode) {
         returningNeedsName = false;
-        returningNeedsEmail = false;
         syncBirthDetailsByPrefix('');
       }
     }
 
-    async function checkReturningClient(phone, name, email) {
+    async function checkReturningClient(phone, name) {
       const response = await fetch('/api/returning-client/check', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           phone: phone,
           returningName: name || '',
-          returningEmail: email || '',
           website: (document.getElementById('intake-website') || {}).value || ''
         })
       });
@@ -649,8 +636,7 @@
       if (returningToggle) {
         returningToggle.addEventListener('change', function() {
           returningNeedsName = false;
-          returningNeedsEmail = false;
-          setReturningMode(this.checked);
+            setReturningMode(this.checked);
         });
       }
       if (new URLSearchParams(window.location.search).get('returning') === '1') {
@@ -795,10 +781,6 @@
     const RESERVED_PAGE_URL = window.IRSBooking.RESERVED_PAGE_URL;
 
     // Validation functions
-    function validateEmail(email) {
-      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-      return emailRegex.test(email);
-    }
 
     function validatePhone(phone) {
       // Remove spaces, dashes, parentheses for validation
@@ -863,23 +845,6 @@
         } else {
           clearError('unclear');
           wordCountDisplay.style.color = 'inherit';
-        }
-      });
-    }
-
-    // Real-time validation for email
-    const emailInput = document.querySelector('input[name="email"]');
-    if (emailInput) {
-      emailInput.addEventListener('blur', function() {
-        if (this.value && !validateEmail(this.value)) {
-          showError('email', 'Please enter a valid email address');
-        } else {
-          clearError('email');
-        }
-      });
-      emailInput.addEventListener('input', function() {
-        if (this.value && validateEmail(this.value)) {
-          clearError('email');
         }
       });
     }
@@ -961,7 +926,6 @@
       hasAttemptedIntakeSubmit = true;
       
       // Clear previous errors
-      clearError('email');
       clearError('phone');
       clearError('dob');
       clearError('unclear');
@@ -990,17 +954,10 @@
       // Read form values
       const formData = new FormData(form);
       const name = formData.get('name') || '';
-      const email = formData.get('email') || '';
+      const email = '';
       const phone = formData.get('phone');
       const dob = returningMode ? '' : formData.get('dob');
       const unclear = formData.get('unclear');
-      
-      // Custom validation for email
-      if ((!returningMode || returningNeedsEmail) && !validateEmail(email)) {
-        showError('email', 'Please enter a valid email address');
-        emailInput.focus();
-        return;
-      }
       
       // Custom validation for phone
       if (!validatePhone(phone)) {
@@ -1046,7 +1003,7 @@
       if (returningMode) {
         let returningStatus;
         try {
-          returningStatus = await checkReturningClient(phone, name, email);
+          returningStatus = await checkReturningClient(phone, name);
         } catch (checkError) {
           showSubmitStatus('We could not check your saved details. Please try again, or message on WhatsApp.');
           return;
@@ -1056,13 +1013,6 @@
           setReturningMode(true, 'This number has more than one saved client. Please add your full name.');
           showSubmitStatus('Please add your full name so we use the right saved details.');
           document.getElementById('intake-name').focus();
-          return;
-        }
-        if (returningStatus === 'email_required') {
-          returningNeedsEmail = true;
-          setReturningMode(true, 'Please add your email once for the calendar invite and Video link.');
-          showSubmitStatus('Please add your email once for the calendar invite and Video link.');
-          document.getElementById('intake-email').focus();
           return;
         }
         if (returningStatus !== 'matched') {
@@ -1132,7 +1082,6 @@
             kind: 'session',
             returning: returningMode,
             returningName: returningMode ? name : '',
-            returningEmail: returningMode ? email : '',
             name: returningMode ? '' : name, email: returningMode ? '' : email, phone: phone,
             website: formData.get('website') || '',
             dob: dob, tob: tob || '', pob: pob || '', area: area || '',
@@ -1161,7 +1110,7 @@
             return;
           }
         } catch (payError) {
-          if (payError.returningStatus === 'name_required' || payError.returningStatus === 'email_required' || payError.returningStatus === 'not_found') {
+          if (payError.returningStatus === 'name_required' || payError.returningStatus === 'not_found') {
             bookingSubmitInFlight = false;
             if (overlayTimer) clearTimeout(overlayTimer);
             if (overlay) { overlay.style.display = 'none'; document.body.style.overflow = ''; }
@@ -1169,9 +1118,6 @@
             if (payError.returningStatus === 'name_required') {
               returningNeedsName = true;
               setReturningMode(true, 'This number has more than one saved client. Please add your full name.');
-            } else if (payError.returningStatus === 'email_required') {
-              returningNeedsEmail = true;
-              setReturningMode(true, 'Please add your email once for the calendar invite and Video link.');
             } else {
               setReturningMode(false);
             }
@@ -1200,7 +1146,6 @@
             body: JSON.stringify({
               returning: true,
               returningName: name,
-              returningEmail: email,
               phone: phone,
               area: area || '',
               unclear: unclear || '',
@@ -1251,9 +1196,6 @@
           if (bookingError.returningStatus === 'name_required') {
             returningNeedsName = true;
             setReturningMode(true, 'This number has more than one saved client. Please add your full name.');
-          } else if (bookingError.returningStatus === 'email_required') {
-            returningNeedsEmail = true;
-            setReturningMode(true, 'Please add your email once for the calendar invite and Video link.');
           } else {
             setReturningMode(false);
           }

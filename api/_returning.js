@@ -2,7 +2,16 @@
 // endpoints expose only a status, never name, email or birth details.
 import { appsScript } from './_razorpay.js';
 
-export const RETURNING_STATUSES = ['matched', 'email_required', 'name_required', 'not_found'];
+export const RETURNING_STATUSES = ['matched', 'name_required', 'not_found'];
+
+export function dummyEmail(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  return 'booking+' + (digits || 'client') + '@ireadspace.com';
+}
+export function bookingEmail(email, phone) {
+  const clean = String(email || '').trim();
+  return validEmail(clean) ? clean : dummyEmail(phone);
+}
 
 export function validPhone(phone) {
   const digits = String(phone || '').replace(/\D/g, '');
@@ -20,8 +29,12 @@ export async function lookupReturning(body, callAppsScript = appsScript) {
     name: String(body.returningName || body.name || '').trim(),
     email: String(body.returningEmail || body.email || '').trim()
   }).catch(() => null);
-  const status = out && RETURNING_STATUSES.includes(out.status) ? out.status : 'not_found';
-  return { status, client: status === 'matched' && out.client ? out.client : null };
+  // Legacy Apps Script versions may still return email_required. Email is
+  // never asked now: a matched client proceeds with a dummy address.
+  const rawStatus = out && out.status === 'email_required' ? 'matched' : (out && out.status);
+  const status = RETURNING_STATUSES.includes(rawStatus) ? rawStatus : 'not_found';
+  const client = status === 'matched' && out.client ? { ...out.client, email: bookingEmail(out.client.email, body.phone) } : null;
+  return { status, client };
 }
 
 export function mergeReturning(body, client) {
@@ -30,7 +43,7 @@ export function mergeReturning(body, client) {
     returning: true,
     clientType: 'returning_client',
     name: client.name || '',
-    email: client.email || '',
+    email: bookingEmail(client.email, body.phone),
     phone: body.phone,
     dob: client.dob || '',
     tob: client.tob || '',

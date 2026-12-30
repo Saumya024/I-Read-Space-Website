@@ -25,6 +25,7 @@ const flowText = JSON.stringify(flow);
 assert(!/₹|Rs\.?\s?\d|\$\d/.test(flowText), 'no prices in Flow');
 assert(!flowText.includes('—'), 'no em dash in Flow');
 assert(flowText.includes('Pay in INR') && flowText.includes('International Payment'));
+assert(!flowText.toLowerCase().includes('email'), 'no email anywhere in Flow JSON');
 
 // Crypto roundtrip exactly as Meta client does it
 const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -59,12 +60,12 @@ assert.strictEqual(parseFlowToken(token).wa, waId);
 assert.strictEqual(parseFlowToken(token.slice(0, -2) + 'xx'), null);
 
 // Endpoint actions with mocked deps: returning, missing email, slots, payment
-let lookupStatus = 'email_required';
+let lookupStatus = 'matched';
 const deps = {
-  lookup: async (phone, name, email) => {
+  lookup: async (phone, name) => {
     assert.strictEqual(phone, waId);
-    if (email) return { status: 'matched', client: {
-      name: 'Old Client', email, dob: '1 Jan 1990', tob: '9 am', pob: 'Pune, India' } };
+    if (lookupStatus === 'matched') return { status: 'matched', client: {
+      name: 'Old Client', email: '', dob: '1 Jan 1990', tob: '9 am', pob: 'Pune, India' } };
     return { status: lookupStatus, client: null };
   },
   fetchSlots: async () => ['2027-01-27T15:00:00.000Z', '2027-01-27T16:00:00.000Z'],
@@ -73,7 +74,7 @@ const deps = {
   slotHold: async () => false,
   createOrderAndLink: async (booking) => {
     assert.strictEqual(booking.phone, waId);
-    assert.strictEqual(booking.email, 'old@example.com');
+    assert.strictEqual(booking.email, 'booking+919876543210@ireadspace.com');
     assert.strictEqual(booking.dob, '1 Jan 1990');
     assert.strictEqual(booking.clientType, 'returning_client');
     assert.strictEqual(booking.duration, 60);
@@ -104,36 +105,29 @@ const base = { client_type: 'returning', duration: '60', format: 'audio',
   appointment_date: '2027-01-27', slot_start: '2027-01-27T15:00:00.000Z' };
 out = await call('SLOTS', base);
 assert.strictEqual(out.screen, 'DETAILS_RETURNING');
-assert.strictEqual(out.data.email_needed, true);
-out = await call('DETAILS_RETURNING', { ...base, email: '' });
-assert.strictEqual(out.screen, 'DETAILS_RETURNING');
-assert(out.data.error_message.includes('email'));
-out = await call('DETAILS_RETURNING', { ...base, email: 'old@example.com' });
+assert.strictEqual(out.data.email_needed, undefined);
+out = await call('DETAILS_RETURNING', base);
 assert.strictEqual(out.screen, 'AREA');
-out = await call('AREA', { ...base, email: 'old@example.com', area: 'Career & Finances', unclear: '' });
+out = await call('AREA', { ...base, area: 'Career & Finances', unclear: '' });
 assert.strictEqual(out.screen, 'SUMMARY');
 assert(out.data.summary_text.includes('60 minutes'));
-out = await call('SUMMARY', { ...base, email: 'old@example.com', area: 'Career & Finances', unclear: '', payment_method: 'inr' });
+out = await call('SUMMARY', { ...base, area: 'Career & Finances', unclear: '', payment_method: 'inr' });
 assert.strictEqual(out.screen, 'SUCCESS');
 assert.strictEqual(out.data.extension_message_response.params.payment_url, 'https://rzp.io/rzp/flow');
-out = await call('SUMMARY', { ...base, email: 'old@example.com', area: 'Career & Finances', unclear: '', payment_method: 'international' });
+out = await call('SUMMARY', { ...base, area: 'Career & Finances', unclear: '', payment_method: 'international' });
 assert.strictEqual(out.screen, 'SUCCESS');
 assert.strictEqual(out.data.extension_message_response.params.payment_method, 'international');
 assert.strictEqual(out.data.extension_message_response.params.manual_id, 'irs_intl_flow');
 assert.strictEqual(deps.lastInternational.clientType, 'returning_client');
 assert.strictEqual(deps.alerts.at(-1).reason, 'international_payment');
-for (const bit of ['Old Client','60 minutes, Audio','IST','+'+waId,'old@example.com','Area: Career & Finances']) assert(deps.alerts.at(-1).details.includes(bit), bit);
+for (const bit of ['Old Client','60 minutes, Audio','IST','+'+waId,'Area: Career & Finances']) assert(deps.alerts.at(-1).details.includes(bit), bit);
 assert.strictEqual(out.data.extension_message_response.params.flow_token, token);
 
-// New client validation: email required once
+// New client validation: no email asked
 lookupStatus = 'not_found';
 out = await call('DETAILS_NEW', { client_type: 'first', duration: '30', format: 'video',
   appointment_date: '2027-01-27', slot_start: '2027-01-27T15:00:00.000Z',
-  name: 'New Client', email: '', dob: '1992-08-14', knows_tob: 'no', tob: '', pob: 'Delhi, India' });
-assert.strictEqual(out.screen, 'DETAILS_NEW');
-out = await call('DETAILS_NEW', { client_type: 'first', duration: '30', format: 'video',
-  appointment_date: '2027-01-27', slot_start: '2027-01-27T15:00:00.000Z',
-  name: 'New Client', email: 'new@example.com', dob: '1992-08-14', knows_tob: 'no', tob: '', pob: 'Delhi, India' });
+  name: 'New Client', dob: '1992-08-14', knows_tob: 'no', tob: '', pob: '' });
 assert.strictEqual(out.screen, 'AREA');
 
 // Flow send payload + greeting list + completion webhook to Pay Securely CTA
