@@ -255,7 +255,7 @@ function checkoutPage(res, token, instrument) {
     'btn.addEventListener("click",open);' +
     'fetch("/api/payment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:' + (instrument === 'inr_equivalent' ? '"link",instrument:"inr_equivalent"' : '"session"') + ',token:' + t + '})})' +
     '.then(function(r){return r.json()}).then(function(d){cfg=d.checkout;if(cfg)open();else show()}).catch(show);' +
-    'setTimeout(function(){if(!opened)show()},4000);' +
+    
     '</script></body></html>');
 }
 
