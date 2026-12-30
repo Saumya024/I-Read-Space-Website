@@ -26,7 +26,7 @@ assert.strictEqual(matchIntent('need to reschedule my session'), 'reschedule');
 assert.strictEqual(matchIntent('hindi me baat ho sakti hai'), 'language');
 assert.strictEqual(matchIntent('birth time nahi pata'), 'details');
 assert.strictEqual(matchIntent('random words here'), null);
-for (const g of ['hi','hello','hey','namaste','good morning','good evening','hi saumyaa','hello saumya','hey saumyaa']) assert(isGreeting(g), g);
+for (const g of ['hi','hello','hey','namaste','good morning','good evening','hi saumyaa','hello saumya','hey saumyaa','menu','start','reset']) assert(isGreeting(g), g);
 
 // 2. Charges copy: exact short reply, links page only, no regional line,
 // no duration explanation, no quoted price, no country question
@@ -113,9 +113,11 @@ await say('', { listId: 'intent:chat' });
 assert.strictEqual(deps.sent.at(-1).text.body, COPY.bookChat);
 assert.strictEqual(deps.state.handedOff, true);
 const stoppedAt = deps.sent.length;
-await say('hi');
 await say('charges');
-assert.strictEqual(deps.sent.length, stoppedAt, 'handover stops automation completely');
+assert.strictEqual(deps.sent.length, stoppedAt, 'handover stops automation for non-greeting messages');
+await say('hi');
+assert.strictEqual(deps.sent.at(-1).interactive.body.text, COPY.welcome, 'greeting clears handover for restart');
+assert.strictEqual(deps.state.handedOff, false);
 
 // Existing client: tagged and welcome back
 const de = fakeDeps();
@@ -151,7 +153,10 @@ const sentCount = d3.sent.length;
 await handleMessage({ from, id: 'h2', name: 'T', text: 'charges?' }, d3);
 assert.strictEqual(d3.sent.length, sentCount, 'paused conversation stays silent');
 await handleMessage({ from, id: 'h3', name: 'T', text: 'menu' }, d3);
-assert.strictEqual(d3.sent.length, sentCount, 'handover does not resume');
+assert.strictEqual(d3.sent.length, sentCount + 1, 'menu clears handover and greets');
+assert.strictEqual(d3.state.handedOff, false);
+assert.deepStrictEqual(d3.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title),
+  ['Book a Session', 'View Prices/Services', 'Chat with Saumyaa']);
 
 // 8. Slot label carries IST
 assert(slotLabel('2027-01-27T15:00:00.000Z').includes('IST'));
@@ -301,8 +306,11 @@ assert.strictEqual(df.sent.at(-1).text.body, COPY.bookChat);
 assert.strictEqual(df.state.handedOff, true);
 assert.strictEqual(df.alerts.at(-1).reason, 'payment_failure');
 const dfCount = df.sent.length;
-await drive(df, ['hi']);
+await drive(df, ['charges']);
 assert.strictEqual(df.sent.length, dfCount, 'automation stays stopped after payment handover');
+await drive(df, ['reset']);
+assert.strictEqual(df.sent.at(-1).interactive.body.text, COPY.welcome, 'reset clears payment handover');
+assert.strictEqual(df.state.handedOff, false);
 
 // International manual: no Razorpay, exact copy, alert details, handover stops
 const di = fakeDeps();
@@ -318,7 +326,33 @@ assert.strictEqual(di.state.handedOff, true);
 assert.strictEqual(di.alerts.at(-1).reason, 'international_payment');
 for (const bit of ['Old Client','60 minutes, Video','IST','+'+from,'old@example.com','Area: Money']) assert(di.alerts.at(-1).details.includes(bit), bit);
 const diCount = di.sent.length;
+await drive(di, ['charges']);
+assert.strictEqual(di.sent.length, diCount, 'international handover stays silent for non-greetings');
 await drive(di, ['hi']);
-assert.strictEqual(di.sent.length, diCount);
+assert.strictEqual(di.sent.at(-1).interactive.body.text, COPY.welcomeBack, 'greeting clears international handover');
+assert.strictEqual(di.state.handedOff, false);
+
+// Stuck-state escape: greeting interrupts detail step, cancel/stop exit booking
+for (const escape of ['hi', 'hello', 'menu', 'start', 'reset', 'cancel', 'stop']) {
+  const ds = fakeDeps();
+  await drive(ds, [btn('book:chat'), btn('bk:first_time'), btn('bk:duration:60'), btn('bk:format:audio'),
+    lst('bk:slotdate:2027-01-27'), lst('bk:slot:2027-01-27T15:00:00.000Z'),
+    'Stuck Client', 'stuck@example.com', '14 Aug 1992']);
+  assert(bodyOf(ds).includes('exact time of birth'), 'reached time-of-birth step before ' + escape);
+  assert(ds.state.step && ds.state.step.startsWith('bk:'), 'mid-booking before ' + escape);
+  await drive(ds, [escape]);
+  assert.strictEqual(ds.sent.at(-1).interactive.body.text, COPY.welcome, escape + ' returns to greeting');
+  assert.deepStrictEqual(ds.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title),
+    ['Book a Session', 'View Prices/Services', 'Chat with Saumyaa'], escape + ' sends 3-button greeting');
+  assert.strictEqual(ds.state.step, null, escape + ' clears step');
+  assert.deepStrictEqual(ds.state.booking, {}, escape + ' clears booking');
+  assert(!ds.state.pausedUntil, escape + ' clears pause');
+  assert.strictEqual(ds.state.handedOff, false, escape + ' clears handover');
+  assert.strictEqual(ds.alerts.length, 0, escape + ' does not hand over');
+}
+// Cancel outside booking still reaches reschedule flow, not greeting
+const drc = fakeDeps();
+await handleMessage({ from, id: 'rc1', name: 'T', text: 'cancel' }, drc);
+assert.strictEqual(drc.sent.at(-1).text.body, COPY.reschedule, 'cancel outside booking asks reschedule details');
 
 console.log('All WhatsApp automation tests passed.');

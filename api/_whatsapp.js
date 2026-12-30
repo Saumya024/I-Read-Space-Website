@@ -72,7 +72,7 @@ export function matchIntent(text) {
 export function isGreeting(text) {
   const t = normalise(text).trim();
   return /^(hi+|hello+|hey+|namaste|namaskar|good morning|good afternoon|good evening|good night|hii+|helo|hola)( saumyaa?| maam| ma'am| mam| ji)?$/.test(t) ||
-    /^(hi|hello|hey) (there|saumyaa?|team|i read space)$/.test(t) || t === 'menu' || t === 'start';
+    /^(hi|hello|hey) (there|saumyaa?|team|i read space)$/.test(t) || t === 'menu' || t === 'start' || t === 'reset';
 }
 
 export function verifySignature(rawBody, signatureHeader, appSecret) {
@@ -663,6 +663,21 @@ export async function handleMessage(msg, deps = defaultDeps) {
     await deps.setState(waId, state);
     return;
   }
+  // Escape hatch: a greeting/menu/reset always interrupts any booking or
+  // detail step (and clears a handover, so testing can restart), and typed
+  // cancel/stop exits a booking in progress. Without this, a client stuck
+  // mid-details can never get back to the main menu.
+  const typed = normalise(rawText).trim();
+  const exitBooking = !actionId && state.step &&
+    ['cancel', 'stop', 'cancel booking', 'stop booking'].includes(typed);
+  if (greeting || exitBooking) {
+    const existing = await identify();
+    state.step = null; state.booking = {}; state.pausedUntil = 0;
+    state.handedOff = false; state.fallbackCount = 0; state.seen = true;
+    await deps.setState(waId, state);
+    await deps.send(replyForIntent(waId, 'welcome', existing));
+    return;
+  }
   if (state.handedOff) {
     await deps.setState(waId, state);
     return;
@@ -710,13 +725,6 @@ export async function handleMessage(msg, deps = defaultDeps) {
 
   if (state.pausedUntil && state.pausedUntil > Date.now() && !greeting && !actionId) {
     await deps.setState(waId, state);
-    return;
-  }
-  if (greeting && !state.step) {
-    const existing = await identify();
-    state.pausedUntil = 0; state.fallbackCount = 0; state.seen = true;
-    await deps.setState(waId, state);
-    await deps.send(replyForIntent(waId, 'welcome', existing));
     return;
   }
   if (!actionId && ['faq', 'faqs', 'frequently asked questions'].includes(normalise(rawText).trim())) {
