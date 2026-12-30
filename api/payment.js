@@ -52,17 +52,20 @@ async function createCheckout(booking, country, price, instrument) {
   if (cached && cached.expires > Date.now()) return cached.promise;
 
   const promise = (async () => {
-    let amountRupees;
-    if (country === 'IN') amountRupees = price.amount;
-    else {
-      try { amountRupees = (await inrEquivalent(price)).amountInr; }
-      catch (e) { const err = new Error('INR payment could not be started just now. Please choose International Card or try again.'); err.status = 502; throw err; }
-    }
-
+    // Parallel: FX, returning lookup, Cal availability and sheet hold all
+    // start together. Hold uses the booking email up front; a returning
+    // merge does not change the phone-derived dummy email.
+    const email0 = bookingEmail(booking.email, booking.phone);
+    const [amountRupees, lookup, available, hold] = await Promise.all([
+      country === 'IN' ? Promise.resolve(price.amount)
+        : inrEquivalent(price).then((r) => r.amountInr).catch(() => { const err = new Error('INR payment could not be started just now. Please choose International Card or try again.'); err.status = 502; throw err; }),
+      booking.returning ? lookupReturning(booking) : Promise.resolve(null),
+      calSlotAvailable(booking.duration, booking.slotStart),
+      appsScript({ action: 'slotHold', slotStart: booking.slotStart, duration: booking.duration, email: email0 }).catch(() => null)
+    ]);
     let full = booking;
     if (full.returning) {
-      const lookup = await lookupReturning(full);
-      if (lookup.status !== 'matched' || !lookup.client) {
+      if (!lookup || lookup.status !== 'matched' || !lookup.client) {
         const err = new Error('We could not match those details. Please message on WhatsApp.');
         err.status = 422; throw err;
       }
@@ -71,15 +74,10 @@ async function createCheckout(booking, country, price, instrument) {
     if (!full.name) { const err = new Error('Name is required.'); err.status = 400; throw err; }
     full = { ...full, email: bookingEmail(full.email, full.phone) };
     const channel = full.channel === 'whatsapp' ? 'whatsapp' : 'website';
-
-    // Recheck before payment: Cal.com availability plus sheet holds. The
-    // client's own hold row (same email) does not block their retry.
-    const available = await calSlotAvailable(full.duration, full.slotStart);
     if (available === false) {
       const err = new Error('That time was just taken. Please choose another time, or message on WhatsApp.');
       err.status = 409; throw err;
     }
-    const hold = await appsScript({ action: 'slotHold', slotStart: full.slotStart, duration: full.duration, email: full.email }).catch(() => null);
     if (hold && hold.held) {
       const err = new Error('That time is being booked by someone else right now. Please choose another time, or try again in a few minutes.');
       err.status = 409; throw err;
@@ -239,19 +237,25 @@ function page(inner) {
 function expiredPage(res) {
   return html(res, 410, page('<p>This payment link has expired. Please message on WhatsApp to book again.</p><a class="b" href="https://wa.me/919217679635">Chat on WhatsApp</a>'));
 }
-function checkoutPage(res, c) {
-  // Minimal blank brand-colour page: Checkout opens immediately, so there
-  // is no visible loading/intermediate screen. The fallback button stays
-  // hidden unless Checkout is dismissed, fails to load, or has not opened
-  // after a short delay.
-  const cfg = JSON.stringify(c).replace(/</g, '\u003c');
-  return html(res, 200, '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Complete Payment | I Read Space</title><meta name="robots" content="noindex,nofollow"><style>html,body{margin:0;min-height:100vh;background:#431039;font-family:system-ui,sans-serif}main{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}button{display:none;border:0;border-radius:999px;background:#40c0c5;color:#431039;font-size:17px;font-weight:700;padding:16px 32px;cursor:pointer}</style></head><body><main><button id="pay" type="button">Open Secure Payment</button></main>' +
+function checkoutPage(res, token, instrument) {
+  // Immediate fixed blank brand page: Checkout script preloads in parallel
+  // while the order is created server-side. Nothing on this page moves,
+  // slides or transitions; fallback button is fixed and hidden initially.
+  const t = JSON.stringify(token).replace(/</g, '\\u003c');
+  const inst = JSON.stringify(instrument || '');
+  return html(res, 200, '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Complete Payment | I Read Space</title><meta name="robots" content="noindex,nofollow">' +
+    '<link rel="preconnect" href="https://checkout.razorpay.com" crossorigin><link rel="dns-prefetch" href="https://checkout.razorpay.com">' +
+    '<link rel="preload" as="script" href="https://checkout.razorpay.com/v1/checkout.js">' +
+    '<style>*{transition:none!important;animation:none!important}html,body{margin:0;height:100dvh;overflow:hidden;background:#431039;font-family:system-ui,sans-serif}button{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);border:0;border-radius:999px;background:#40c0c5;color:#431039;font-size:17px;font-weight:700;padding:16px 32px;cursor:pointer}</style></head>' +
+    '<body><button id="pay" type="button">Open Secure Payment</button>' +
     '<script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>' +
-    'const c=' + cfg + ';const btn=document.getElementById("pay");let opened=false;' +
+    'const btn=document.getElementById("pay");let cfg=null,opened=false;' +
     'function show(){btn.style.display="block"}' +
-    'function open(){if(!window.Razorpay){show();return}opened=true;const rzp=new Razorpay({key:c.key,order_id:c.orderId,amount:c.amount,currency:c.currency,name:c.name,description:c.description,prefill:c.prefill,theme:{color:"#431039"},config:{display:{sequence:["upi","card","wallet"],preferences:{show_default_blocks:false},hide:[{method:"netbanking"},{method:"emi"},{method:"cardless_emi"},{method:"paylater"}]}},modal:{ondismiss:show},handler:function(r){fetch("/api/razorpay/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId:r.razorpay_order_id,paymentId:r.razorpay_payment_id,signature:r.razorpay_signature})}).catch(function(){}).finally(function(){location.replace(c.callback)})}});rzp.on("payment.failed",function(){});rzp.open()}' +
-    'btn.addEventListener("click",function(){btn.style.display="none";open()});' +
-    'setTimeout(function(){if(!opened)show()},2500);open();' +
+    'function open(){if(!cfg||!window.Razorpay){show();return}const c=cfg;opened=true;btn.style.display="none";const rzp=new Razorpay({key:c.key,order_id:c.orderId,amount:c.amount,currency:c.currency,name:c.name,description:c.description,prefill:c.prefill,theme:{color:"#431039"},config:{display:{sequence:["upi","card","wallet"],preferences:{show_default_blocks:false},hide:[{method:"netbanking"},{method:"emi"},{method:"cardless_emi"},{method:"paylater"}]}},modal:{ondismiss:show},handler:function(r){fetch("/api/razorpay/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId:r.razorpay_order_id,paymentId:r.razorpay_payment_id,signature:r.razorpay_signature})}).catch(function(){}).finally(function(){location.replace(c.callback)})}});rzp.on("payment.failed",function(){});rzp.open()}' +
+    'btn.addEventListener("click",open);' +
+    'fetch("/api/payment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:' + (instrument === 'inr_equivalent' ? '"link",instrument:"inr_equivalent"' : '"session"') + ',token:' + t + '})})' +
+    '.then(function(r){return r.json()}).then(function(d){cfg=d.checkout;if(cfg)open();else show()}).catch(show);' +
+    'setTimeout(function(){if(!opened)show()},4000);' +
     '</script></body></html>');
 }
 
@@ -266,12 +270,10 @@ async function go(req, res) {
   const price = sessionGeoPrice(country, booking.duration, booking.sessionType);
   try {
     if (country === 'IN' && price) {
-      const link = await createCheckout(booking, country, price, 'inr');
-      return checkoutPage(res, link.checkout);
+      return checkoutPage(res, token, 'inr');
     }
     if (price && q.instrument === 'inr_equivalent') {
-      const link = await createCheckout(booking, country, price, 'inr_equivalent');
-      return checkoutPage(res, link.checkout);
+      return checkoutPage(res, token, 'inr_equivalent');
     }
     if (q.instrument === 'international_card') {
       // Reuse manual flow, then a simple confirmation page.
