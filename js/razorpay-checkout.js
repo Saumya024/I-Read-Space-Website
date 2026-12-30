@@ -45,7 +45,27 @@
     });
   }
 
+  // Razorpay expects contact as +<country code><number>. Intake and
+  // Mentorship forms already collected name, email and phone, so normalise
+  // here and mark email/contact readonly in Checkout: the customer never
+  // re-enters them.
+  function normaliseContact(raw) {
+    var v = String(raw || '').trim().replace(/[\s\-()]/g, '');
+    if (!v) return '';
+    if (v.charAt(0) === '+') return v;
+    var digits = v.replace(/\D/g, '');
+    if (digits.length === 10) return '+91' + digits;
+    if (digits.length === 12 && digits.indexOf('91') === 0) return '+' + digits;
+    if (digits.length === 11 && digits.charAt(0) === '0') return '+91' + digits.slice(1);
+    return digits ? '+' + digits : '';
+  }
+
   function pay(payload, prefill) {
+    var cleanPrefill = {
+      name: (prefill && prefill.name) || '',
+      email: ((prefill && prefill.email) || '').trim(),
+      contact: normaliseContact(prefill && prefill.contact)
+    };
     return fetchJson('/api/razorpay/create-order', payload, 25000)
     .then(function (out) {
       if (out.d && out.d.fallback === 'whatsapp') return { fallback: true };
@@ -60,7 +80,8 @@
             order_id: order.orderId,
             name: order.name,
             description: order.description,
-            prefill: prefill || {},
+            prefill: cleanPrefill,
+            readonly: { email: !!cleanPrefill.email, contact: !!cleanPrefill.contact },
             theme: { color: '#431039' },
             modal: { ondismiss: function () { reject(new Error('Payment was not completed. Your slot is not booked yet. You can try again when ready.')); } },
             handler: function (response) {
@@ -79,9 +100,11 @@
                 });
             }
           });
-          rzp.on('payment.failed', function () {
-            reject(new Error('That payment did not go through. No booking has been made. Please try again or message on WhatsApp.'));
-          });
+          // A failed attempt is not the end: Checkout stays open for retry
+          // and a later attempt can still succeed. Rejecting here showed
+          // "did not go through" even when the retry captured. Only
+          // dismissing Checkout ends the flow.
+          rzp.on('payment.failed', function () { /* retry inside Checkout */ });
           rzp.open();
         });
       });

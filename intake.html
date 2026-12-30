@@ -1030,7 +1030,9 @@
             const slotText = bookingState.slotLabel || window.IRSBooking.formatSlotLabel(bookingState.slotStart, bookingState.timeZone);
             window.location.replace(payResult.slotLost
               ? 'booking-confirmed.html?kind=slotlost'
-              : 'booking-confirmed.html?kind=session&slot=' + encodeURIComponent(slotText));
+              : (payResult.fulfilmentPending
+                ? 'booking-confirmed.html?kind=pending'
+                : 'booking-confirmed.html?kind=session&slot=' + encodeURIComponent(slotText)));
             return;
           }
         } catch (payError) {

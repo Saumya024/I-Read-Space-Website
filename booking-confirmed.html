@@ -16,6 +16,10 @@
 .confirmed-cta{display:inline-block;margin:32px auto 0;padding:16px 40px;border-radius:999px;background:#40c0c5;color:#431039;font-family:'Instrument Sans',sans-serif;font-size:18px;font-weight:700;text-decoration:none;line-height:1.2}
 .confirmed-note{font-size:14px !important;margin-top:32px !important}
 .confirmed-note a{color:#ba9751}
+.confirmed-card{background:#EDE8DF;border:1px solid rgba(186,151,81,.45);border-radius:20px;padding:28px 24px;margin:32px auto 0;max-width:560px;text-align:left}
+.confirmed-card h2{font-family:'Fraunces',serif;color:#431039;font-size:24px;margin:0 0 16px;text-align:center}
+.confirmed-steps{margin:0;padding-left:22px;font-family:'Instrument Sans',sans-serif;color:#431039;font-size:17px;line-height:1.7}
+.confirmed-steps li{margin-bottom:10px}
 @media(max-width:768px){.confirmed-wrap{padding:60px 20px 72px}.confirmed-wrap h1{font-size:32px}.confirmed-cta{display:block;max-width:360px}}
 </style>
 </head>
@@ -33,21 +37,39 @@
 <div id="confirmed-session" hidden>
 <h1>Your session is confirmed.</h1>
 <p class="confirmed-detail" id="confirmed-slot"></p>
-<p>Payment received. A calendar invite is on its way to your email.</p>
-<p>Need to change anything? Message on WhatsApp.</p>
+<p>Payment received. Your time with Saumyaa is booked.</p>
+<div class="confirmed-card"><h2>What happens next</h2><ol class="confirmed-steps">
+<li>A calendar invite is on its way to your email. Please save it.</li>
+<li>At your session time, Saumyaa will call you on WhatsApp for audio, or share the Google Meet link for video.</li>
+<li>Keep your questions ready. There is nothing else you need to prepare.</li>
+</ol></div>
+<p style="margin-top:32px">Need to change anything? Message on WhatsApp.</p>
 <a class="confirmed-cta" href="https://wa.me/919217679635" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
 <p class="confirmed-note">Sessions can be rescheduled once with 24 hours notice. Read the <a href="reschedule.html">Rescheduling Policy</a> and <a href="refund.html">Refund Policy</a>.</p>
 </div>
 <div id="confirmed-mentorship" hidden>
 <h1>You are in.</h1>
 <p>Saumyaa will message you on WhatsApp to schedule your first session.</p>
-<p>Your application and payment are complete. Questions in the meantime? Message on WhatsApp.</p>
+<p>Your application and payment are complete.</p>
+<div class="confirmed-card"><h2>What happens next</h2><ol class="confirmed-steps">
+<li>Saumyaa will message you on WhatsApp to schedule your first session.</li>
+<li>Your four weekly sessions will be planned together from there.</li>
+<li>Keep about 30 minutes a day aside for the work between sessions.</li>
+</ol></div>
+<p style="margin-top:32px">Questions in the meantime? Message on WhatsApp.</p>
 <a class="confirmed-cta" href="https://wa.me/919217679635" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
 <p class="confirmed-note">Read the <a href="refund.html">Refund Policy</a>.</p>
 </div>
 <div id="confirmed-slotlost" hidden>
 <h1>That slot was just taken.</h1>
-<p>Your payment is being refunded in full. Please pick another time, or message on WhatsApp and Saumyaa will help you find one.</p>
+<p>Your payment is being refunded in full to the same account. Banks take their own time to show it. If you do not see it, message on WhatsApp with your payment reference.</p>
+<p>Please pick another time, or message on WhatsApp and Saumyaa will help you find one.</p>
+<a class="confirmed-cta" href="https://wa.me/919217679635" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
+</div>
+<div id="confirmed-pending" hidden>
+<h1>Payment received.</h1>
+<p>Your booking confirmation is being completed. Please do not pay again.</p>
+<p>If you do not receive your calendar invite shortly, message on WhatsApp and Saumyaa will sort it.</p>
 <a class="confirmed-cta" href="https://wa.me/919217679635" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
 </div>
 </section>
@@ -69,7 +91,7 @@
 (function(){
   var q=new URLSearchParams(location.search);
   var kind=q.get('kind')||'session';
-  var id=kind==='mentorship'?'confirmed-mentorship':(kind==='slotlost'?'confirmed-slotlost':'confirmed-session');
+  var id=kind==='mentorship'?'confirmed-mentorship':(kind==='slotlost'?'confirmed-slotlost':(kind==='pending'?'confirmed-pending':'confirmed-session'));
   document.getElementById(id).hidden=false;
   var slot=q.get('slot');
   if(slot){document.getElementById('confirmed-slot').textContent=slot;}

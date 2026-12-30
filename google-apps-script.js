@@ -450,7 +450,7 @@ function saveIntake_(data) {
   } else {
     headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
     rowData = buildRowData_(headers, data);
-    sheet.appendRow(rowData);
+    writeRowAfterData_(sheet, rowData);
   }
 
   return {
@@ -489,13 +489,13 @@ function buildRowData_(headers, data) {
       return data.investment || data.price || data.amount || '';
     }
     if (normalizedHeader.includes('package')) return data.isPackage ? 'Yes' : 'No';
+    if (normalizedHeader.includes('slot start iso')) return data.slotStart || '';
     if (normalizedHeader.includes('session slot') || normalizedHeader.includes('slot')) return data.slotLabel || data.slotStart || '';
     if (normalizedHeader.includes('booking uid') || normalizedHeader.includes('booking id')) return data.bookingUid || '';
     if (normalizedHeader.includes('timezone') || normalizedHeader.includes('time zone')) return data.timeZone || '';
     if (normalizedHeader === 'status') return data.status || '';
     if (normalizedHeader.includes('razorpay order')) return data.orderId || '';
     if (normalizedHeader.includes('razorpay payment')) return data.paymentId || '';
-    if (normalizedHeader.includes('slot start iso')) return data.slotStart || '';
     if (normalizedHeader.includes('timestamp') || normalizedHeader.includes('submitted')) return new Date();
     return '';
   });
@@ -650,6 +650,20 @@ function getCellByHeader_(sheet, found, header) {
   return col === -1 ? '' : sheet.getRange(found.row, col + 1).getValue();
 }
 
+// Amount/Currency formula columns run to row 201, so appendRow lands new
+// bookings at row 202+, far below the real data. Write after the last row
+// that has a Name instead.
+function writeRowAfterData_(sheet, rowData) {
+  var last = Math.max(sheet.getLastRow(), 1);
+  var names = sheet.getRange(1, 1, last, 1).getValues();
+  var target = 2;
+  for (var i = names.length - 1; i >= 1; i--) {
+    if (String(names[i][0] || '').trim() !== '') { target = i + 2; break; }
+  }
+  sheet.getRange(target, 1, 1, rowData.length).setValues([rowData]);
+  return target;
+}
+
 function savePendingBooking_(data) {
   var d = data.data || {};
   var spreadsheet = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
@@ -665,7 +679,7 @@ function savePendingBooking_(data) {
     bookingUid: '', timeZone: d.timeZone, status: 'Pending Payment',
     orderId: data.orderId, paymentId: ''
   });
-  sheet.appendRow(rowData);
+  writeRowAfterData_(sheet, rowData);
   return { success: true };
 }
 
