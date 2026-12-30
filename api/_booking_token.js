@@ -3,7 +3,7 @@ import crypto from 'crypto';
 // slot only, deliberately NO country/region/currency/price: geo pricing is
 // derived from the payment request IP header, so prefill cannot affect it.
 function secret(){return (process.env.BOOKING_TOKEN_SECRET||process.env.APPS_SCRIPT_SHARED_SECRET||process.env.WHATSAPP_APP_SECRET||'').trim();}
-const FIELDS=['name','email','phone','dob','tob','pob','timeOfBirthAccuracy','area','unclear','sessionType','duration','slotStart','timeZone','returning','returningName','clientType','chart2_name','chart2_dob','chart2_tob','chart2_pob','chart3_name','chart3_dob','chart3_tob','chart3_pob','holdId'];
+const FIELDS=['name','email','phone','dob','tob','pob','timeOfBirthAccuracy','area','unclear','sessionType','duration','slotStart','timeZone','returning','returningName','clientType','chart2_name','chart2_dob','chart2_tob','chart2_pob','chart3_name','chart3_dob','chart3_tob','chart3_pob','holdId','channel'];
 export function makeBookingToken(booking,now=Date.now(),ttlMs=30*60000){
   if(!secret())throw new Error('Booking token secret not configured');
   const clean={}; for(const f of FIELDS)if(booking[f]!==undefined)clean[f]=booking[f];

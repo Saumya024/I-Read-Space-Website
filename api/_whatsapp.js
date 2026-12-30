@@ -7,7 +7,8 @@
 // booking hands over silently. Charges are never quoted in chat and country
 // is never asked or inferred from the number.
 import crypto from 'crypto';
-import { appsScript, razorpay, priceFor, calSlotAvailable } from './_razorpay.js';
+import { appsScript, razorpay, priceFor, calSlotAvailable, createRazorpayPaymentLink, RAZORPAY_PAYMENT_LINK_OPTIONS } from './_razorpay.js';
+export { RAZORPAY_PAYMENT_LINK_OPTIONS };
 import { flowMsg, makeFlowToken } from './_whatsapp_flow.js';
 import { lookupReturning, bookingEmail, dummyEmail } from './_returning.js';
 import { parseCityTimezone, timezoneLabel } from './_timezones.js';
@@ -147,25 +148,6 @@ export function slotLabel(iso) {
   return date + ', ' + time + ' IST';
 }
 
-// Razorpay Payment Links use the same focused method set as website
-// Checkout: UPI, Cards and Wallets only.
-export const RAZORPAY_PAYMENT_LINK_OPTIONS = {
-  checkout: {
-    method: { netbanking: false, upi: true, card: true, wallet: true },
-    config: {
-      display: {
-        sequence: ['upi', 'card', 'wallet'],
-        preferences: { show_default_blocks: false },
-        hide: [
-          { method: 'netbanking' },
-          { method: 'emi' },
-          { method: 'cardless_emi' },
-          { method: 'paylater' }
-        ]
-      }
-    }
-  }
-};
 
 // --- Conversation state (Apps Script sheet, shared-secret gated) -----------
 // State shape: { step, duration, format, slotStart, name, email, dob, tob,
@@ -223,23 +205,7 @@ export const defaultDeps = {
       expire_by: Math.floor(Date.now() / 1000) + 30 * 60,
       notes: { irs_order_id: order.id, kind: 'session', channel: 'whatsapp' }
     };
-    let link;
-    try {
-      link = await razorpay('/payment_links', { method: 'POST',
-        body: { ...linkBody, options: RAZORPAY_PAYMENT_LINK_OPTIONS } });
-    } catch (e) {
-      // A display-config rejection must never strand the client without a
-      // link. Retry once with method switches only, then bare.
-      console.error('Payment link with display config failed, retrying:', e.message);
-      try {
-        link = await razorpay('/payment_links', { method: 'POST', body: { ...linkBody,
-          options: { checkout: { method: { netbanking: false, upi: true, card: true, wallet: true } } } } });
-      } catch (e2) {
-        console.error('Payment link with method options failed, retrying bare:', e2.message);
-        link = await razorpay('/payment_links', { method: 'POST', body: linkBody });
-      }
-    }
-    if (!link || !link.short_url) throw new Error('Payment link missing URL');
+    const link = await createRazorpayPaymentLink(linkBody);
     return { orderId: order.id, paymentUrl: link.short_url };
   },
   createPaymentLink: async (booking) => {
@@ -247,7 +213,7 @@ export const defaultDeps = {
     const pending = await appsScript({ action: 'pendingBooking', orderId: holdId, amount: null, currency: null,
       data: { ...booking, holdId, slotLabel: slotLabel(booking.slotStart) } });
     if (!pending || !pending.success) throw new Error('Pending hold failed');
-    return { paymentUrl: paymentUrl({ ...booking, holdId }), holdId };
+    return { paymentUrl: paymentUrl({ ...booking, holdId, channel: 'whatsapp' }), holdId };
   },
   createInternationalPending: async (booking) => {
     const manualId = 'irs_intl_' + String(booking.phone).replace(/\D/g, '') + '_' + new Date(booking.slotStart).getTime();

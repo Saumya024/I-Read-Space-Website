@@ -160,3 +160,44 @@ export async function calSlotAvailable(duration, slotStart) {
     return false;
   } catch (e) { return null; }
 }
+
+// Razorpay Payment Links use the same focused method set as website
+// Checkout: UPI, Cards and Wallets only.
+export const RAZORPAY_PAYMENT_LINK_OPTIONS = {
+  checkout: {
+    method: { netbanking: false, upi: true, card: true, wallet: true },
+    config: {
+      display: {
+        sequence: ['upi', 'card', 'wallet'],
+        preferences: { show_default_blocks: false },
+        hide: [
+          { method: 'netbanking' },
+          { method: 'emi' },
+          { method: 'cardless_emi' },
+          { method: 'paylater' }
+        ]
+      }
+    }
+  }
+};
+
+// A display-config rejection must never strand the client without a link.
+// Retry once with method switches only, then bare.
+export async function createRazorpayPaymentLink(linkBody) {
+  let link;
+  try {
+    link = await razorpay('/payment_links', { method: 'POST',
+      body: { ...linkBody, options: RAZORPAY_PAYMENT_LINK_OPTIONS } });
+  } catch (e) {
+    console.error('Payment link with display config failed, retrying:', e.message);
+    try {
+      link = await razorpay('/payment_links', { method: 'POST', body: { ...linkBody,
+        options: { checkout: { method: { netbanking: false, upi: true, card: true, wallet: true } } } } });
+    } catch (e2) {
+      console.error('Payment link with method options failed, retrying bare:', e2.message);
+      link = await razorpay('/payment_links', { method: 'POST', body: linkBody });
+    }
+  }
+  if (!link || !link.short_url) throw new Error('Payment link missing URL');
+  return link;
+}
