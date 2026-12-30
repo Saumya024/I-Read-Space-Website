@@ -512,7 +512,7 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
   }
   if (actionId === 'bk:add_unclear') {
     state.step = 'bk:detail:unclear_text';
-    await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'Share it in one message.'))]);
+    await Promise.all([save(deps, waId, state), deps.send(textMsg(waId, 'Please share it in one message.'))]);
     return;
   }
   if (actionId === 'bk:add_chart') {
