@@ -2,7 +2,7 @@
 import fs from 'fs';
 import assert from 'assert';
 import crypto from 'crypto';
-import { verifySignature, handleMessage, replyForIntent, COPY, slotLabel, isGreeting } from '../api/_whatsapp.js';
+import { verifySignature, handleMessage, replyForIntent, COPY, slotLabel, isGreeting, HANDOVER_SILENCE_MS } from '../api/_whatsapp.js';
 import { extractMessages } from '../api/whatsapp/webhook.js';
 
 // 1. No keyword routing: only exact greetings start automation
@@ -97,7 +97,7 @@ await say('charges');
 await say('hi');
 await say('menu');
 await say('reset');
-assert.strictEqual(deps.sent.length, stoppedAt, 'handover is permanently silent, greeting/menu/reset included');
+assert.strictEqual(deps.sent.length, stoppedAt, 'handover is silent inside the 7-day window, greeting/menu/reset included');
 assert.strictEqual(deps.state.handedOff, true);
 
 // Existing client: tagged and welcome back
@@ -120,7 +120,7 @@ for (const text of ['Will my marriage happen next year?', 'charges book chat pri
   await handleMessage({ from, id: 'p2-' + text, name: 'T', text: 'hi' }, dp);
   assert.strictEqual(dp.sent.length, 0, 'hi after handover stays silent');
 }
-// Saumyaa echo hands over permanently; hi/menu/reset after echo stay silent
+// Saumyaa echo hands over for 7 quiet days; hi/menu/reset inside window stay silent
 const dx = fakeDeps();
 await handleMessage({ from, id: 'x1', name: '', text: '', echo: true }, dx);
 assert.strictEqual(dx.sent.length, 0);
@@ -291,7 +291,7 @@ const dfCount = df.sent.length;
 await drive(df, ['charges']);
 assert.strictEqual(df.sent.length, dfCount, 'automation stays stopped after payment handover');
 await drive(df, ['reset', 'hi', 'menu']);
-assert.strictEqual(df.sent.length, dfCount, 'reset/hi/menu never clear payment handover');
+assert.strictEqual(df.sent.length, dfCount, 'reset/hi/menu do not clear payment handover inside 7 days');
 assert.strictEqual(df.state.handedOff, true);
 
 // International manual: no Razorpay, exact copy, alert details, handover stops
@@ -311,7 +311,7 @@ const diCount = di.sent.length;
 await drive(di, ['charges']);
 assert.strictEqual(di.sent.length, diCount, 'international handover stays silent for non-greetings');
 await drive(di, ['hi', 'menu', 'reset']);
-assert.strictEqual(di.sent.length, diCount, 'greeting/menu/reset never clear international handover');
+assert.strictEqual(di.sent.length, diCount, 'greeting/menu/reset do not clear international handover inside 7 days');
 assert.strictEqual(di.state.handedOff, true);
 
 // Stuck-state escape: greeting interrupts detail step, cancel/stop exit booking
@@ -337,5 +337,82 @@ const drc = fakeDeps();
 await handleMessage({ from, id: 'rc1', name: 'T', text: 'cancel' }, drc);
 assert.strictEqual(drc.sent.length, 0, 'cancel outside booking gets no automated reply');
 assert.strictEqual(drc.state.handedOff, true);
+
+// Handover expiry: 7 days from last human activity, extended by human
+// messages, no repeat alerts inside the window.
+const DAY = 24 * 3600000;
+assert.strictEqual(HANDOVER_SILENCE_MS, 7 * DAY);
+
+// Client free text inside handover extends the window, silently.
+const dh = fakeDeps();
+await handleMessage({ from, id: 'h1', name: 'T', text: 'What remedy should I do?' }, dh);
+assert.strictEqual(dh.sent.length, 0);
+assert.strictEqual(dh.alerts.length, 1, 'first handover alerts once');
+assert(dh.state.handoverUntil > Date.now() + 6.9 * DAY, 'handover lasts 7 days');
+dh.state.lastHumanActivity = Date.now() - 6 * DAY;
+dh.state.handoverUntil = Date.now() + DAY;
+dh.state.pausedUntil = dh.state.handoverUntil;
+await handleMessage({ from, id: 'h2', name: 'T', text: 'Are you there?' }, dh);
+assert.strictEqual(dh.sent.length, 0, 'client message inside handover gets no auto reply');
+assert.strictEqual(dh.alerts.length, 1, 'no alert spam inside handover');
+assert(dh.state.handoverUntil > Date.now() + 6.9 * DAY, 'client activity extends handover by 7 days');
+
+// Greeting just before expiry stays silent and extends; after expiry it
+// clears the handover and sends the menu.
+dh.state.handoverUntil = Date.now() + 60000;
+dh.state.pausedUntil = dh.state.handoverUntil;
+await handleMessage({ from, id: 'h3', name: 'T', text: 'hi' }, dh);
+assert.strictEqual(dh.sent.length, 0, 'greeting before 7-day expiry stays silent');
+assert.strictEqual(dh.state.handedOff, true);
+assert(dh.state.handoverUntil > Date.now() + 6.9 * DAY, 'greeting inside window extends silence');
+dh.state.handoverUntil = Date.now() - 1;
+dh.state.pausedUntil = dh.state.handoverUntil;
+await handleMessage({ from, id: 'h4', name: 'T', text: 'menu' }, dh);
+assert.strictEqual(dh.sent.at(-1).interactive.body.text, COPY.welcome, 'menu after 7 quiet days resumes');
+assert.deepStrictEqual(dh.sent.at(-1).interactive.action.buttons.map((b) => b.reply.title),
+  ['Book a Session', 'View Prices/Services', 'Chat with Saumyaa']);
+assert.strictEqual(dh.state.handedOff, false, 'expiry clears handover on greeting');
+assert.strictEqual(dh.alerts.length, 1, 'resuming menu sends no handover alert');
+
+// Saumyaa echo extends the window; menu resumes only after 7 quiet days.
+const decho = fakeDeps();
+await handleMessage({ from, id: 'eh1', name: '', text: '', echo: true }, decho);
+assert.strictEqual(decho.alerts.length, 0, 'echo itself sends no alert');
+decho.state.handoverUntil = Date.now() + DAY;
+decho.state.pausedUntil = decho.state.handoverUntil;
+await handleMessage({ from, id: 'eh2', name: '', text: '', echo: true }, decho);
+assert.strictEqual(decho.sent.length, 0, 'echo extension sends nothing');
+assert.strictEqual(decho.alerts.length, 0, 'echo extension sends no alert');
+assert(decho.state.handoverUntil > Date.now() + 6.9 * DAY, 'Saumyaa reply extends handover by 7 days');
+decho.state.handoverUntil = Date.now() - 1;
+decho.state.pausedUntil = decho.state.handoverUntil;
+await handleMessage({ from, id: 'eh3', name: 'T', text: 'hi' }, decho);
+assert.strictEqual(decho.sent.at(-1).interactive.body.text, COPY.welcome, 'hi after echo plus 7 quiet days resumes menu');
+assert.strictEqual(decho.state.handedOff, false);
+
+// Remedy question after expiry: still no automated reply, fresh handover
+// and one fresh alert.
+const drem = fakeDeps();
+await handleMessage({ from, id: 'r1', name: 'T', text: 'Hello, I have a question' }, drem);
+assert.strictEqual(drem.alerts.length, 1);
+drem.state.handoverUntil = Date.now() - 1;
+drem.state.pausedUntil = drem.state.handoverUntil;
+await handleMessage({ from, id: 'r2', name: 'T', text: 'Which remedy should I do for Saturn?' }, drem);
+assert.strictEqual(drem.sent.length, 0, 'remedy question after expiry gets no automated reply');
+assert.strictEqual(drem.state.handedOff, true, 'remedy question re-hands over');
+assert.strictEqual(drem.alerts.length, 2, 'new free text after expiry alerts again');
+assert(drem.state.handoverUntil > Date.now() + 6.9 * DAY, 're-handover starts a fresh 7-day window');
+
+// Legacy handover state: pausedUntil was handover time plus 24 hours, so
+// greeting at that timestamp is still inside the 7-day silence.
+const dleg = fakeDeps();
+await handleMessage({ from, id: 'leg1', name: 'T', text: 'A personal question' }, dleg);
+delete dleg.state.handoverUntil;
+delete dleg.state.lastHumanActivity;
+dleg.state.pausedUntil = Date.now() - 1000;
+await handleMessage({ from, id: 'leg2', name: 'T', text: 'hi' }, dleg);
+assert.strictEqual(dleg.sent.length, 0, 'legacy handover does not resume after only 24 hours');
+assert.strictEqual(dleg.state.handedOff, true);
+assert(dleg.state.handoverUntil > Date.now() + 6.9 * DAY, 'legacy activity extends to a full 7 days');
 
 console.log('All WhatsApp automation tests passed.');

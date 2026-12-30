@@ -199,10 +199,16 @@ export const defaultDeps = {
   }
 };
 
+export const HANDOVER_SILENCE_MS = 7 * 24 * 3600000;
+function touchHumanActivity(state, now = Date.now()) {
+  state.lastHumanActivity = now;
+  state.handoverUntil = now + HANDOVER_SILENCE_MS;
+  state.pausedUntil = state.handoverUntil;
+}
 async function startHandoff(deps, waId, state, name, lastText, reason, replyText = '', details = '') {
   state.step = null;
   state.handedOff = true;
-  state.pausedUntil = Date.now() + 24 * 3600000;
+  touchHumanActivity(state);
   await deps.setState(waId, state);
   await deps.handoffAlert({ waId, name: name || '', reason, lastMessage: String(lastText || '').slice(0, 500), details: String(details || '').slice(0, 1000) });
   if (replyText) await deps.send(textMsg(waId, replyText));
@@ -624,20 +630,37 @@ export async function handleMessage(msg, deps = defaultDeps) {
     return !!state.existingClient;
   }
 
-  // Saumyaa replied herself: automation is permanently silent in this
-  // thread. Greeting/menu/reset never clears a handover.
+  // Saumyaa replied herself: automation stays silent for 7 days from the
+  // last human activity. Her replies and client messages during that window
+  // extend it, with no automated reply or repeat alert.
   if (msg.echo) {
     state.handedOff = true; state.step = null; state.booking = {};
+    touchHumanActivity(state);
     await deps.setState(waId, state);
     return;
   }
   if (state.handedOff) {
-    await deps.setState(waId, state);
-    return;
+    const now = Date.now();
+    // Legacy states only stored pausedUntil as handover time plus 24 hours,
+    // so their 7-day expiry is six days beyond that timestamp.
+    const handoverUntil = state.handoverUntil ||
+      (state.lastHumanActivity ? state.lastHumanActivity + HANDOVER_SILENCE_MS :
+        (state.pausedUntil ? state.pausedUntil + 6 * 24 * 3600000 : 0));
+    if (handoverUntil > now) {
+      touchHumanActivity(state, now);
+      await deps.setState(waId, state);
+      return;
+    }
+    // Seven quiet days have passed. Clear the handover and let the normal
+    // routing below decide: greeting/menu/start/reset sends the menu, free
+    // text silently re-hands over with a fresh alert.
+    state.handedOff = false;
+    state.handoverUntil = 0;
+    state.pausedUntil = 0;
   }
 
   // Exact greeting/menu/start/reset, or cancel/stop mid-booking, escapes an
-  // active booking back to the main menu. This never applies after handover.
+  // active booking back to the main menu.
   const greeting = !actionId && isGreeting(rawText);
   const typed = normalise(rawText).trim();
   const exitBooking = !actionId && state.step &&
@@ -645,7 +668,8 @@ export async function handleMessage(msg, deps = defaultDeps) {
   if (greeting || exitBooking) {
     const existing = await identify();
     state.step = null; state.booking = {}; state.pausedUntil = 0;
-    state.handedOff = false; state.fallbackCount = 0; state.seen = true;
+    state.handedOff = false; state.handoverUntil = 0;
+    state.fallbackCount = 0; state.seen = true;
     await deps.setState(waId, state);
     await deps.send(greetingMsg(waId, existing));
     return;
@@ -656,7 +680,7 @@ export async function handleMessage(msg, deps = defaultDeps) {
     if (r.payment_method === 'international' && state.lastFlowManualId !== r.manual_id) {
       state.lastFlowManualId = r.manual_id || r.slot_start;
       state.step = null; state.handedOff = true;
-      state.pausedUntil = Date.now() + 24 * 3600000;
+      touchHumanActivity(state);
       await deps.setState(waId, state);
       await deps.send(textMsg(waId, COPY.internationalPayment));
     } else if (r.payment_url && state.lastFlowOrderId !== r.order_id) {
