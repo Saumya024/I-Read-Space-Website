@@ -120,7 +120,7 @@ assert.strictEqual(deps.sent.at(-1).interactive.type, 'cta_url');
 assert.strictEqual(deps.sent.at(-1).interactive.action.parameters.display_text, 'View Prices/Services');
 const alertsBeforeChat = deps.alerts.length;
 await say('', { listId: 'intent:chat' });
-assert.strictEqual(COPY.bookChat, 'Of course. Please share your message here, whether it is a question, an update, or something that worked for you. Saumyaa will read it personally and reply here.');
+assert.strictEqual(COPY.bookChat, 'Sure! Please share your message here. Saumyaa will read it personally and reply here as soon as she can.');
 assert.strictEqual(deps.sent.at(-1).text.body, COPY.bookChat);
 assert.strictEqual(deps.state.handedOff, true);
 assert.strictEqual(deps.state.handoverReason, 'chat_request');
