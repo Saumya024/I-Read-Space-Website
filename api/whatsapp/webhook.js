@@ -64,6 +64,12 @@ export default async function handler(req, res) {
   let payload;
   try { payload = JSON.parse(raw); } catch (e) { return json(res, 400, { error: 'Invalid JSON' }); }
 
+  // Automation paused until the complete booking flow launches together.
+  // Acknowledge Meta webhooks without sending any automated reply.
+  if (process.env.WHATSAPP_AUTOMATION_ENABLED !== 'true') {
+    return json(res, 200, { received: true, automation: 'paused' });
+  }
+
   // Process before responding so serverless does not freeze mid-flow.
   // Meta retries on non-200; message-id dedupe in state makes retries safe.
   try {
