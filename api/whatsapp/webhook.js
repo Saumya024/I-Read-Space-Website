@@ -2,7 +2,7 @@
 // GET: Meta verification handshake (hub.mode / hub.verify_token /
 // hub.challenge) against WHATSAPP_VERIFY_TOKEN.
 // POST: Cloud API message webhooks, HMAC verified with WHATSAPP_APP_SECRET
-// (x-hub-signature-256) over the raw body, then keyword/flow routing in
+// (x-hub-signature-256) over the raw body, then greeting/button/Flow routing in
 // api/_whatsapp.js. Status callbacks are acknowledged and ignored.
 import { verifySignature, handleMessage } from '../_whatsapp.js';
 import { json } from '../_razorpay.js';
@@ -34,6 +34,10 @@ export function extractMessages(payload) {
         if (m.type === 'interactive' && m.interactive) {
           if (m.interactive.button_reply) msg.buttonId = m.interactive.button_reply.id || '';
           if (m.interactive.list_reply) msg.listId = m.interactive.list_reply.id || '';
+          if (m.interactive.nfm_reply) {
+            try { msg.flowResponse = JSON.parse(m.interactive.nfm_reply.response_json || '{}'); }
+            catch { msg.flowResponse = {}; }
+          }
         }
         if (m.type === 'button') msg.text = (m.button && m.button.text) || '';
         out.push(msg);
@@ -64,8 +68,6 @@ export default async function handler(req, res) {
   let payload;
   try { payload = JSON.parse(raw); } catch (e) { return json(res, 400, { error: 'Invalid JSON' }); }
 
-  // Automation paused until the complete booking flow launches together.
-  // Acknowledge Meta webhooks without sending any automated reply.
   if (process.env.WHATSAPP_AUTOMATION_ENABLED !== 'true') {
     return json(res, 200, { received: true, automation: 'paused' });
   }

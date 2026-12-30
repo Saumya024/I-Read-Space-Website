@@ -155,14 +155,25 @@
           <label for="intake-website">Website</label>
           <input type="text" name="website" id="intake-website" tabindex="-1" autocomplete="off" />
         </div>
-        <div class="intake-details-grid">
+        <div class="intake-returning-toggle">
+          <label class="intake-returning-label" for="intake-returning">
+            <span>
+              <strong>I have booked with Saumyaa before</strong>
+              <small>Use your WhatsApp number. We will pull up your saved details.</small>
+            </span>
+            <input type="checkbox" id="intake-returning" name="returning" value="1" />
+            <span class="intake-returning-switch" aria-hidden="true"></span>
+          </label>
+          <p class="intake-returning-note" id="intake-returning-note" hidden>Welcome back. Add your WhatsApp number and what you would like to focus on.</p>
+        </div>
+        <div class="intake-details-grid" id="intake-details-grid">
           <div class="intake-section intake-section-personal">
-            <h2 class="intake-block-title">Personal details</h2>
-            <div class="field">
+            <h2 class="intake-block-title" id="intake-personal-title">Personal details</h2>
+            <div class="field" id="intake-name-field">
               <label for="intake-name">What is your full name? *</label>
               <input type="text" name="name" id="intake-name" required />
             </div>
-            <div class="field">
+            <div class="field" id="intake-email-field">
               <label for="intake-email">Your email *</label>
               <input type="email" name="email" id="intake-email" required pattern="[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}" title="Please enter a valid email address" />
               <span class="field-error" id="email-error"></span>
@@ -174,7 +185,7 @@
             </div>
           </div>
 
-          <div class="intake-section intake-section-birth">
+          <div class="intake-section intake-section-birth" id="intake-birth-section">
             <h2 class="intake-block-title">Birth details</h2>
             <div class="field">
               <label for="intake-dob">Date of Birth *</label>
@@ -286,6 +297,9 @@
     let hasAttemptedIntakeSubmit = false;
     let bookingState = null;
     let bookingSubmitInFlight = false;
+    let returningMode = false;
+    let returningNeedsName = false;
+    let returningNeedsEmail = false;
     const BOOKING_IDEM_STORAGE_KEY = 'irs_booking_idempotency';
 
     function getOrCreateBookingIdempotencyKey() {
@@ -387,6 +401,10 @@
       let firstInvalidField = null;
 
       requiredFields.forEach(function(field) {
+        if (field.disabled) {
+          field.classList.remove('required-empty', 'required-filled');
+          return;
+        }
         if (field.type === 'radio') {
           const groupName = field.name;
           if (form.querySelector('input[name="' + groupName + '"]:checked')) {
@@ -462,6 +480,12 @@
 
     function syncBirthDetailsByPrefix(prefix, scope) {
       const els = getBirthDetailsElements(prefix, scope);
+      if (!prefix && returningMode) {
+        [els.tobInput, els.pobInput].forEach(function(field) {
+          if (field) { field.disabled = true; field.removeAttribute('required'); }
+        });
+        return;
+      }
       if (!els.tobInput || !els.tobSection || !els.tobUnknown) return;
 
       const knowsExact = els.knowsYes && els.knowsYes.checked;
@@ -540,6 +564,58 @@
       });
     }
 
+
+    function setReturningMode(enabled, message) {
+      returningMode = !!enabled;
+      const toggle = document.getElementById('intake-returning');
+      const grid = document.getElementById('intake-details-grid');
+      const birth = document.getElementById('intake-birth-section');
+      const nameField = document.getElementById('intake-name-field');
+      const emailField = document.getElementById('intake-email-field');
+      const note = document.getElementById('intake-returning-note');
+      const title = document.getElementById('intake-personal-title');
+      if (toggle) toggle.checked = returningMode;
+      if (grid) grid.classList.toggle('is-returning', returningMode);
+      if (birth) birth.hidden = returningMode;
+      if (note) {
+        note.hidden = !returningMode;
+        note.textContent = message || 'Welcome back. Add your WhatsApp number and what you would like to focus on.';
+      }
+      if (title) title.textContent = returningMode ? 'Welcome back' : 'Personal details';
+      const showName = !returningMode || returningNeedsName;
+      const showEmail = !returningMode || returningNeedsEmail;
+      if (nameField) nameField.hidden = !showName;
+      if (emailField) emailField.hidden = !showEmail;
+      const nameInput = document.getElementById('intake-name');
+      const emailInputEl = document.getElementById('intake-email');
+      if (nameInput) nameInput.disabled = !showName;
+      if (emailInputEl) emailInputEl.disabled = !showEmail;
+      document.querySelectorAll('#intake-birth-section input').forEach(function(field) {
+        field.disabled = returningMode;
+        if (returningMode) field.classList.remove('required-empty', 'required-filled');
+      });
+      if (!returningMode) {
+        returningNeedsName = false;
+        returningNeedsEmail = false;
+        syncBirthDetailsByPrefix('');
+      }
+    }
+
+    async function checkReturningClient(phone, name, email) {
+      const response = await fetch('/api/returning-client/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: phone,
+          returningName: name || '',
+          returningEmail: email || '',
+          website: (document.getElementById('intake-website') || {}).value || ''
+        })
+      });
+      const data = await response.json().catch(function() { return {}; });
+      return data.status || 'not_found';
+    }
+
     // Set max date for Date of Birth (today's date)
     document.addEventListener('DOMContentLoaded', function() {
       const dobInput = document.getElementById('intake-dob');
@@ -569,6 +645,17 @@
       // Keep required fields neutral initially; show red only after submit attempt
       const requiredFields = document.querySelectorAll('.field input[required], .field select[required]');
       requiredFields.forEach(registerRequiredFieldListeners);
+      const returningToggle = document.getElementById('intake-returning');
+      if (returningToggle) {
+        returningToggle.addEventListener('change', function() {
+          returningNeedsName = false;
+          returningNeedsEmail = false;
+          setReturningMode(this.checked);
+        });
+      }
+      if (new URLSearchParams(window.location.search).get('returning') === '1') {
+        setReturningMode(true);
+      }
     });
 
     function getDurationFromURL() {
@@ -902,14 +989,14 @@
       
       // Read form values
       const formData = new FormData(form);
-      const name = formData.get('name');
-      const email = formData.get('email');
+      const name = formData.get('name') || '';
+      const email = formData.get('email') || '';
       const phone = formData.get('phone');
-      const dob = formData.get('dob');
+      const dob = returningMode ? '' : formData.get('dob');
       const unclear = formData.get('unclear');
       
       // Custom validation for email
-      if (!validateEmail(email)) {
+      if ((!returningMode || returningNeedsEmail) && !validateEmail(email)) {
         showError('email', 'Please enter a valid email address');
         emailInput.focus();
         return;
@@ -953,6 +1040,35 @@
           const prefix = dobInput.name.replace('_dob', '');
           showError(prefix + '-dob', 'Date of birth cannot be in the future');
           dobInput.focus();
+          return;
+        }
+      }
+      if (returningMode) {
+        let returningStatus;
+        try {
+          returningStatus = await checkReturningClient(phone, name, email);
+        } catch (checkError) {
+          showSubmitStatus('We could not check your saved details. Please try again, or message on WhatsApp.');
+          return;
+        }
+        if (returningStatus === 'name_required') {
+          returningNeedsName = true;
+          setReturningMode(true, 'This number has more than one saved client. Please add your full name.');
+          showSubmitStatus('Please add your full name so we use the right saved details.');
+          document.getElementById('intake-name').focus();
+          return;
+        }
+        if (returningStatus === 'email_required') {
+          returningNeedsEmail = true;
+          setReturningMode(true, 'Please add your email once for the calendar invite and Video link.');
+          showSubmitStatus('Please add your email once for the calendar invite and Video link.');
+          document.getElementById('intake-email').focus();
+          return;
+        }
+        if (returningStatus !== 'matched') {
+          setReturningMode(false);
+          showSubmitStatus('We could not match those details. Please complete the full form, or message on WhatsApp.');
+          document.getElementById('intake-name').focus();
           return;
         }
       }
@@ -1014,7 +1130,10 @@
         try {
           const payResult = await window.IRSRazorpay.pay({
             kind: 'session',
-            name: name, email: email, phone: phone,
+            returning: returningMode,
+            returningName: returningMode ? name : '',
+            returningEmail: returningMode ? email : '',
+            name: returningMode ? '' : name, email: returningMode ? '' : email, phone: phone,
             website: formData.get('website') || '',
             dob: dob, tob: tob || '', pob: pob || '', area: area || '',
             unclear: unclear || '', sessionType: sessionType,
@@ -1022,8 +1141,12 @@
             slotStart: bookingState.slotStart,
             slotLabel: bookingState.slotLabel || window.IRSBooking.formatSlotLabel(bookingState.slotStart, bookingState.timeZone),
             timeZone: bookingState.timeZone || 'Asia/Kolkata',
-            region: regionResolved
-          }, { name: name, email: email, contact: phone });
+            region: regionResolved,
+            chart2_name: formData.get('chart2_name') || '', chart2_dob: formData.get('chart2_dob') || '',
+            chart2_tob: formData.get('chart2_tob') || '', chart2_pob: formData.get('chart2_pob') || '',
+            chart3_name: formData.get('chart3_name') || '', chart3_dob: formData.get('chart3_dob') || '',
+            chart3_tob: formData.get('chart3_tob') || '', chart3_pob: formData.get('chart3_pob') || ''
+          }, { name: returningMode ? '' : name, email: returningMode ? '' : email, contact: phone });
           if (!payResult.fallback) {
             clearBookingIdempotencyKey();
             if (overlayTimer) clearTimeout(overlayTimer);
@@ -1038,6 +1161,23 @@
             return;
           }
         } catch (payError) {
+          if (payError.returningStatus === 'name_required' || payError.returningStatus === 'email_required' || payError.returningStatus === 'not_found') {
+            bookingSubmitInFlight = false;
+            if (overlayTimer) clearTimeout(overlayTimer);
+            if (overlay) { overlay.style.display = 'none'; document.body.style.overflow = ''; }
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.removeAttribute('aria-disabled'); submitBtn.textContent = originalBtnText; }
+            if (payError.returningStatus === 'name_required') {
+              returningNeedsName = true;
+              setReturningMode(true, 'This number has more than one saved client. Please add your full name.');
+            } else if (payError.returningStatus === 'email_required') {
+              returningNeedsEmail = true;
+              setReturningMode(true, 'Please add your email once for the calendar invite and Video link.');
+            } else {
+              setReturningMode(false);
+            }
+            showSubmitStatus(payError.message || 'We could not match those details. Please complete the full form, or message on WhatsApp.');
+            return;
+          }
           bookingSubmitInFlight = false;
           if (overlayTimer) clearTimeout(overlayTimer);
           if (overlay) { overlay.style.display = 'none'; document.body.style.overflow = ''; }
@@ -1053,6 +1193,43 @@
 
       let bookingResult;
       try {
+        if (returningMode) {
+          const returningResponse = await fetch('/api/returning-client/book', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              returning: true,
+              returningName: name,
+              returningEmail: email,
+              phone: phone,
+              area: area || '',
+              unclear: unclear || '',
+              sessionType: sessionType,
+              duration: duration,
+              investment: investment,
+              slotStart: bookingState.slotStart,
+              slotLabel: bookingState.slotLabel || window.IRSBooking.formatSlotLabel(bookingState.slotStart, bookingState.timeZone),
+              timeZone: bookingState.timeZone || 'Asia/Kolkata',
+              website: formData.get('website') || '',
+              idempotencyKey: idempotencyKey,
+              recaptchaToken: bookingRecaptchaToken,
+              chart2_name: formData.get('chart2_name') || '', chart2_dob: formData.get('chart2_dob') || '',
+              chart2_tob: formData.get('chart2_tob') || '', chart2_pob: formData.get('chart2_pob') || '',
+              chart3_name: formData.get('chart3_name') || '', chart3_dob: formData.get('chart3_dob') || '',
+              chart3_tob: formData.get('chart3_tob') || '', chart3_pob: formData.get('chart3_pob') || ''
+            })
+          });
+          const returningData = await returningResponse.json().catch(function() { return {}; });
+          if (returningData.status && returningData.status !== 'matched') {
+            const statusError = new Error('We could not match those details. Please complete the full form, or message on WhatsApp.');
+            statusError.returningStatus = returningData.status;
+            throw statusError;
+          }
+          if (!returningResponse.ok || !returningData.uid) {
+            throw new Error(returningData.error || 'That time is no longer available. Please choose another slot.');
+          }
+          bookingResult = { uid: returningData.uid };
+        } else {
         bookingResult = await window.IRSBooking.createBooking({
           duration: duration,
           slotStart: bookingState.slotStart,
@@ -1064,7 +1241,25 @@
           idempotencyKey: idempotencyKey,
           recaptchaToken: bookingRecaptchaToken
         });
+        }
       } catch (bookingError) {
+        if (bookingError.returningStatus) {
+          bookingSubmitInFlight = false;
+          if (overlayTimer) clearTimeout(overlayTimer);
+          if (overlay) { overlay.style.display = 'none'; document.body.style.overflow = ''; }
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.removeAttribute('aria-disabled'); submitBtn.textContent = originalBtnText; }
+          if (bookingError.returningStatus === 'name_required') {
+            returningNeedsName = true;
+            setReturningMode(true, 'This number has more than one saved client. Please add your full name.');
+          } else if (bookingError.returningStatus === 'email_required') {
+            returningNeedsEmail = true;
+            setReturningMode(true, 'Please add your email once for the calendar invite and Video link.');
+          } else {
+            setReturningMode(false);
+          }
+          showSubmitStatus(bookingError.message);
+          return;
+        }
         bookingSubmitInFlight = false;
         clearBookingIdempotencyKey();
         if (overlayTimer) clearTimeout(overlayTimer);
@@ -1145,11 +1340,11 @@
       // attempts fail we still let the customer through since their actual
       // appointment is already booked, but we log it for follow-up.
       try {
-        await window.IRSBooking.postToScript(submissionData);
+        if (!returningMode) await window.IRSBooking.postToScript(submissionData);
       } catch (sheetsError) {
         console.error('Error submitting to Google Sheets, retrying once:', sheetsError);
         try {
-          await window.IRSBooking.postToScript(submissionData);
+          if (!returningMode) await window.IRSBooking.postToScript(submissionData);
         } catch (retryError) {
           console.error('Google Sheets submission failed on retry:', retryError);
         }

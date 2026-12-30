@@ -4,6 +4,19 @@
 (function (global) {
   'use strict';
   var scriptPromise = null;
+  // Keep Checkout focused: UPI, Cards and Wallets only.
+  var PAYMENT_METHODS_CONFIG = {
+    display: {
+      sequence: ['upi', 'card', 'wallet'],
+      preferences: { show_default_blocks: false },
+      hide: [
+        { method: 'netbanking' },
+        { method: 'emi' },
+        { method: 'cardless_emi' },
+        { method: 'paylater' }
+      ]
+    }
+  };
   function loadCheckout() {
     if (global.Razorpay) return Promise.resolve();
     if (!scriptPromise) {
@@ -72,8 +85,19 @@
     return fetchJson('/api/razorpay/create-order', payload, 25000)
     .then(function (out) {
       if (out.d && out.d.fallback === 'whatsapp') return { fallback: true };
-      if (!out.ok || !out.d || !out.d.orderId) throw new Error((out.d && out.d.error) || 'Payment could not be started (error ' + out.status + '). Please try again or message on WhatsApp.');
+      if (!out.ok || !out.d || !out.d.orderId) {
+        var orderError = new Error((out.d && out.d.error) || 'Payment could not be started (error ' + out.status + '). Please try again or message on WhatsApp.');
+        orderError.returningStatus = out.d && out.d.status;
+        throw orderError;
+      }
       var order = out.d;
+      if (order.prefill) {
+        cleanPrefill = {
+          name: order.prefill.name || cleanPrefill.name,
+          email: String(order.prefill.email || cleanPrefill.email || '').trim(),
+          contact: normaliseContact(order.prefill.contact || cleanPrefill.contact)
+        };
+      }
       return loadCheckout().then(function () {
         return new Promise(function (resolve, reject) {
           var rzp = new global.Razorpay({
@@ -84,6 +108,7 @@
             name: order.name,
             description: order.description,
             prefill: cleanPrefill,
+            config: PAYMENT_METHODS_CONFIG,
             readonly: { email: !!cleanPrefill.email },
             theme: { color: '#431039' },
             modal: { ondismiss: function () { reject(new Error('Payment was not completed. Your slot is not booked yet. You can try again when ready.')); } },
@@ -114,5 +139,5 @@
     });
   }
 
-  global.IRSRazorpay = { pay: pay };
+  global.IRSRazorpay = { pay: pay, paymentMethodsConfig: PAYMENT_METHODS_CONFIG };
 })(window);

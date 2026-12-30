@@ -1,74 +1,40 @@
 // WhatsApp Business Platform (Cloud API) automation for I Read Space.
 // Secrets from Vercel env only: WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID,
-// WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET. Optional WHATSAPP_ALERT_NUMBER
-// (Dhanushri, digits with country code) for handoff alerts inside the
-// 24 hour window; Apps Script email alert is the reliable channel.
+// WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET. Handoff alerts go by email only.
 //
-// Copy and intents mirror keyword-flows.md (30 Dec 2026): charges are never
-// quoted in chat and country is never asked or inferred from the number.
-// Pricing replies send the links page, which auto-detects regional pricing.
+// No keyword automation: only an exact greeting/menu/start/reset or a
+// button/list/Flow action starts automation. Free text outside an active
+// booking hands over silently. Charges are never quoted in chat and country
+// is never asked or inferred from the number.
 import crypto from 'crypto';
 import { appsScript, razorpay, priceFor, calSlotAvailable } from './_razorpay.js';
+import { flowMsg, makeFlowToken } from './_whatsapp_flow.js';
+import { lookupReturning, validEmail } from './_returning.js';
 
 export const LINKS_URL = 'https://ireadspace.com/links.html';
+export const RETURNING_LINKS_URL = LINKS_URL + '?returning=1';
 export const MENTORSHIP_URL = 'https://ireadspace.com/mentorship.html';
 export const REGIONAL_LINE = 'Regional pricing applies. International bookings use global rates.';
 
 export const COPY = {
   welcome: 'Hello! Welcome to I Read Space. How may we help you today?',
   welcomeBack: 'Welcome back. Lovely to hear from you again. How may we help you today?',
-  charges: 'You can explore all our session formats, mentorship options, and pricing in your local currency right here: 👉 ' + LINKS_URL + ', or reply CHAT if you\'d like Saumyaa to connect with you directly.',
-  discount: 'Prices are fixed for everyone, and we do not offer discounts. See all charges here: ' + LINKS_URL,
+  charges: 'You can explore all our session formats, mentorship options, and pricing in your local currency right here: 👉 ' + LINKS_URL + '. Tap Chat with Saumyaa if you\'d like her to connect with you directly.',
   bookChoice: 'Sure! Just pick your booking option:\n🌐 Book via Website (Fastest)\n💬 Book Here in Chat',
   bookWebsite: 'Here’s the link to view all services, see pricing in your currency, pick your slot, and complete your booking in one go: 👉 ' + LINKS_URL,
   bookChat: 'Sure! Please share a brief note on what you\'d like to discuss. Saumyaa will connect with you shortly to help set this up.',
-  slots: 'See live slots in your timezone here: ' + LINKS_URL,
-  mentorship: 'Four-Week Mentorship: four 60-minute one-to-one sessions, See, Decide, Act, Shift. Details and charges: ' + MENTORSHIP_URL,
-  handoff: 'Please write your question in one message. Saumyaa will reply here herself.',
-  online: 'All Consultations are online, over WhatsApp phone or Google Meet.',
-  language: 'Sessions are in Hindi, English or Hinglish, whichever suits you.',
-  details: 'Please keep your date, time and place of birth ready. If you do not know your exact birth time, share what you know.',
-  reschedule: 'Please share your booked date and time, and your preferred new time.',
-  fallback: 'How can we help you today?'
+  internationalPayment: 'Thank you. Saumyaa will send your payment details here shortly. Your selected time is held while payment is completed.'
 };
 
-// Priority order: explicit human requests and payment or complaint issues
-// hand off first. Specific Mentorship, charges and booking requests then
-// outrank broad handoff words, so "Saumyaa, mentorship charges", "help me
-// book" and "doubt about charges" reach the useful flow. Discount outranks
-// Charges so "discount on charges" gets the fixed-price reply.
-const INTENTS = [
-  ['handoff', ['talk to saumyaa', 'speak to saumyaa', 'real person', 'call karna', 'refund', 'complaint', 'payment failed', 'payment problem', 'paid but', 'money deducted']],
-  ['reschedule', ['reschedule', 'cancellation', 'cancel', 'change time', 'time change', 'date change', 'postpone', 'nahi aa paunga', 'nahi aa paungi', 'shift karna']],
-  ['discount', ['discount', 'coupon', 'kam karo', 'kam kar do', 'sasta', 'too expensive', 'mehenga', 'price kam', 'concession', 'offer']],
-  ['mentorship', ['mentorship charges', 'mentorship price', 'four week', '4 week', 'guidance programme', 'weekly sessions', 'long term', 'mentorship', 'mentor', 'programme', 'program', 'course']],
-  ['charges', ['charges kya hai', 'price kya hai', 'kitna lagega', 'payment kitna', 'session charges', 'consultation fees', 'how much', 'charges', 'charge', 'pricing', 'price', 'fees', 'fee', 'cost', 'kitna', 'kitne', 'paisa', 'paise', 'rate', 'rates', 'amount']],
-  ['book', ['book karna hai', 'book karna', 'session book', 'slot book', 'session chahiye', 'baat karni hai', 'milna hai', 'appointment', 'consultation', 'consult', 'booking', 'book', 'reserve']],
-  ['slots', ['kab milega', 'kab available', 'next available', 'time kya hai', 'appointment kab', 'date milegi', 'this week', 'weekend', 'slots', 'slot', 'timings', 'timing', 'availability', 'available', 'earliest']],
-  ['details', ['birth details', 'date of birth', 'birth time', 'time nahi pata', 'place of birth', 'birth place', 'kundli details', 'kya chahiye', 'what do you need', 'details', 'dob', 'janam']],
-  ['online', ['in person', 'online', 'offline', 'location', 'kahan', 'address', 'city', 'delhi', 'mumbai', 'meet', 'personally', 'studio', 'office']],
-  ['language', ['hindi me', 'hindi mein', 'english me', 'bol sakti', 'hindi', 'english', 'hinglish', 'language', 'bhasha', 'samajh']],
-  ['handoff', ['question hai', 'saumyaa', 'human', 'person', 'directly', 'khud', 'owner', 'doubt', 'help', 'urgent']]
-];
 
 export function normalise(text) {
   return ' ' + String(text || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
 }
 
-export function matchIntent(text) {
-  const t = normalise(text);
-  for (const [intent, keywords] of INTENTS) {
-    for (const kw of keywords) {
-      if (t.includes(' ' + kw + ' ')) return intent;
-    }
-  }
-  return null;
-}
-
 export function isGreeting(text) {
   const t = normalise(text).trim();
   return /^(hi+|hello+|hey+|namaste|namaskar|good morning|good afternoon|good evening|good night|hii+|helo|hola)( saumyaa?| maam| ma'am| mam| ji)?$/.test(t) ||
-    /^(hi|hello|hey) (there|saumyaa?|team|i read space)$/.test(t) || t === 'menu' || t === 'start';
+    /^(hi|hello|hey) (there|saumyaa?|team|i read space)$/.test(t) || t === 'menu' || t === 'start' || t === 'reset';
 }
 
 export function verifySignature(rawBody, signatureHeader, appSecret) {
@@ -132,38 +98,15 @@ export function ctaUrlMsg(to, body, title, url) {
   return { to, type: 'interactive', interactive: { type: 'cta_url', body: { text: body }, action: { name: 'cta_url', parameters: { display_text: title.slice(0, 20), url } } } };
 }
 
-const MAIN_BUTTONS = [['intent:book', 'Book a Session'], ['intent:charges', 'Prices & Services'], ['intent:faqs', 'FAQs']];
+const MAIN_BUTTONS = [['intent:book', 'Book a Session'], ['intent:charges', 'View Prices/Services'], ['intent:chat', 'Chat with Saumyaa']];
 const EXISTING_BUTTONS = MAIN_BUTTONS;
-
-export const FAQ_ANSWERS = {
-  birth_time: 'An exact birth time allows deeper chart analysis. If you do not know it, you can still book. Share what you know, and Tarot or numerology may support the reading.',
-  session_length: 'Sessions are 30, 60 or 90 minutes, Audio or Video. Choose by how much you would like to cover.',
-  online: 'All Consultations are online, over WhatsApp phone or Google Meet, in Hindi, English or Hinglish.',
-  booking: 'Choose your session, share your birth details, pick a live slot and pay on the website. Your booking confirms on payment.',
-  mentorship: 'Four-Week Mentorship has four 60-minute one-to-one sessions, one each week: See, Decide, Act, Shift.'
-};
-export function faqListMsg(to) {
-  return listMsg(to, 'Choose a question.', 'View FAQs', [
-    ['faq:birth_time', 'Exact birth time?', 'What if I do not know it?'],
-    ['faq:session_length', 'Session lengths', '30, 60 or 90 minutes'],
-    ['faq:online', 'Online and language', 'Where and how sessions happen'],
-    ['faq:booking', 'How booking works', 'Slots, details and payment'],
-    ['faq:mentorship', 'Mentorship', 'Four weeks, four sessions']
-  ]);
+export function greetingMsg(to, existing = false) {
+  return buttonsMsg(to, existing ? COPY.welcomeBack : COPY.welcome, MAIN_BUTTONS);
 }
+
 export function replyForIntent(to, intent, existing = false) {
-  switch (intent) {
-    case 'charges': return buttonsMsg(to, COPY.charges, [['intent:book', 'Book a Session'], ['intent:faqs', 'FAQs']]);
-    case 'discount': return buttonsMsg(to, COPY.discount, [['intent:book', 'Book a Session'], ['intent:mentorship', 'Mentorship']]);
-    case 'slots': return buttonsMsg(to, COPY.slots, [['intent:book', 'Book a Session'], ['intent:faqs', 'FAQs']]);
-    case 'mentorship': return buttonsMsg(to, COPY.mentorship, [['intent:book', 'Book a Session'], ['intent:faqs', 'FAQs']]);
-    case 'online': return buttonsMsg(to, COPY.online, MAIN_BUTTONS);
-    case 'language': return buttonsMsg(to, COPY.language, MAIN_BUTTONS);
-    case 'details': return buttonsMsg(to, COPY.details, [['intent:book', 'Book a Session'], ['intent:faqs', 'FAQs']]);
-    case 'faqs': return faqListMsg(to);
-    case 'welcome': return existing ? buttonsMsg(to, COPY.welcomeBack, EXISTING_BUTTONS) : buttonsMsg(to, COPY.welcome, MAIN_BUTTONS);
-    default: return existing ? buttonsMsg(to, COPY.welcomeBack, EXISTING_BUTTONS) : buttonsMsg(to, COPY.fallback, MAIN_BUTTONS);
-  }
+  if (intent === 'charges') return buttonsMsg(to, COPY.charges, [['intent:book', 'Book a Session'], ['intent:chat', 'Chat with Saumyaa']]);
+  return greetingMsg(to, existing);
 }
 
 // --- Live Cal.com slots ----------------------------------------------------
@@ -190,6 +133,26 @@ export function slotLabel(iso) {
   return date + ', ' + time + ' IST';
 }
 
+// Razorpay Payment Links use the same focused method set as website
+// Checkout: UPI, Cards and Wallets only.
+export const RAZORPAY_PAYMENT_LINK_OPTIONS = {
+  checkout: {
+    method: { netbanking: false, upi: true, card: true, wallet: true },
+    config: {
+      display: {
+        sequence: ['upi', 'card', 'wallet'],
+        preferences: { show_default_blocks: false },
+        hide: [
+          { method: 'netbanking' },
+          { method: 'emi' },
+          { method: 'cardless_emi' },
+          { method: 'paylater' }
+        ]
+      }
+    }
+  }
+};
+
 // --- Conversation state (Apps Script sheet, shared-secret gated) -----------
 // State shape: { step, duration, format, slotStart, name, email, dob, tob,
 // pob, area, fallbackCount, pausedUntil, lastMsgId, seen }
@@ -202,6 +165,7 @@ export const defaultDeps = {
   setState: async (waId, state) => { await appsScript({ action: 'waSetState', waId, state }).catch(() => null); },
   handoffAlert: async (info) => { await appsScript({ action: 'waHandoff', ...info }).catch(() => null); },
   clientLookup: async (waId) => { const out = await appsScript({ action: 'waClientLookup', waId }).catch(() => null); return out && out.client ? out.client : null; },
+  returningLookup: async (waId, name, email) => lookupReturning({ phone: waId, name: name || '', email: email || '' }),
   fetchSlots: (duration) => fetchCalSlots(duration),
   heldSlots: async () => {
     const out = await appsScript({ action: 'heldSlots' }).catch(() => null);
@@ -237,44 +201,430 @@ export const defaultDeps = {
         customer: { name: booking.name, email: booking.email, contact: '+' + booking.phone },
         notify: { sms: false, email: false },
         reminder_enable: false,
+        options: RAZORPAY_PAYMENT_LINK_OPTIONS,
         expire_by: Math.floor(Date.now() / 1000) + 30 * 60,
         notes: { irs_order_id: order.id, kind: 'session', channel: 'whatsapp' }
       }
     });
     return { orderId: order.id, paymentUrl: link.short_url };
+  },
+  createInternationalPending: async (booking) => {
+    const manualId = 'irs_intl_' + String(booking.phone).replace(/\D/g, '') + '_' + new Date(booking.slotStart).getTime();
+    const pending = await appsScript({
+      action: 'pendingBooking', orderId: manualId, amount: null, currency: null,
+      status: 'Pending International Payment',
+      data: { ...booking, investment: 'International manual', slotLabel: slotLabel(booking.slotStart), timeZone: 'Asia/Kolkata' }
+    });
+    if (!pending || !pending.success) throw new Error('Pending international row failed');
+    return { manualId };
   }
 };
 
-// Name comes from the WhatsApp profile and phone from the chat itself,
-// so neither is asked. Birth details are collected one by one.
-const DETAIL_STEPS = [
-  ['name', 'Happy to set it up here. Your full name?'],
-  ['dob', 'Your date of birth? Example: 14 Aug 1992.'],
-  ['tob', 'Your exact time of birth?'],
-  ['pob', 'Your place of birth, city and country?']
-];
-
-// Internal placeholder only: Cal.com attendee and sheet rows need an email
-// value, WhatsApp clients are never asked for one. Never shown to client.
-function placeholderEmail(waId) { return 'wa-' + waId + '@ireadspace.com'; }
-function msgName(state) { return state.name || ''; }
-
-async function startHandoff(deps, waId, state, name, lastText, reason, replyText = COPY.handoff) {
+export const HANDOVER_SILENCE_MS = 7 * 24 * 3600000;
+function touchHumanActivity(state, now = Date.now()) {
+  state.lastHumanActivity = now;
+  state.handoverUntil = now + HANDOVER_SILENCE_MS;
+  state.pausedUntil = state.handoverUntil;
+}
+async function startHandoff(deps, waId, state, name, lastText, reason, replyText = '', details = '') {
   state.step = null;
   state.handedOff = true;
-  state.pausedUntil = Date.now() + 24 * 3600000;
+  touchHumanActivity(state);
   await deps.setState(waId, state);
-  await deps.handoffAlert({ waId, name: name || '', reason, lastMessage: String(lastText || '').slice(0, 500) });
-  const alertNumber = (process.env.WHATSAPP_ALERT_NUMBER || '').replace(/\D/g, '');
-  if (alertNumber && alertNumber !== waId) {
-    // Best effort only: business-initiated text needs an open 24 hour
-    // window or an approved utility template. Email alert always fires.
-    await deps.send(textMsg(alertNumber, 'I Read Space WhatsApp handoff (' + reason + ') from ' + (name || waId) + ': ' + String(lastText || '').slice(0, 300))).catch(() => null);
-  }
+  await deps.handoffAlert({ waId, name: name || '', reason, lastMessage: String(lastText || '').slice(0, 500), details: String(details || '').slice(0, 1000) });
   if (replyText) await deps.send(textMsg(waId, replyText));
 }
 
+// --- Native button/list booking (fallback until WhatsApp Flow publishes) ---
+// Phone is the sender number, never asked. Returning profile and birth
+// details stay server-side: state keeps only lookup status plus any name or
+// email the client typed to disambiguate, and payment re-looks-up the
+// profile to merge into the pending row. No prices, predictions, remedies,
+// or country questions/inference in chat.
+const AREAS = ['Career', 'Business', 'Money', 'Relationships', 'Health'];
+
+async function returningLookup(deps, waId, name, email) {
+  if (deps.returningLookup) {
+    const out = await deps.returningLookup(waId, name || '', email || '').catch(() => null);
+    if (out && out.status) return out;
+    return { status: 'not_found', client: null };
+  }
+  const client = deps.clientLookup ? await deps.clientLookup(waId).catch(() => null) : null;
+  return client ? { status: 'matched', client } : { status: 'not_found', client: null };
+}
+
+function bk(state) {
+  if (!state.booking) state.booking = {};
+  return state.booking;
+}
+async function save(deps, waId, state) { await deps.setState(waId, state); }
+
+async function sendDuration(deps, waId, state) {
+  state.step = 'bk:duration';
+  await save(deps, waId, state);
+  await deps.send(buttonsMsg(waId, 'How long would you like with Saumyaa?',
+    [['bk:duration:30', '30 Minutes'], ['bk:duration:60', '60 Minutes'], ['bk:duration:90', '90 Minutes']]));
+}
+async function sendFormat(deps, waId, state) {
+  state.step = 'bk:format';
+  await save(deps, waId, state);
+  await deps.send(buttonsMsg(waId, 'Audio or Video?',
+    [['bk:format:audio', 'Audio'], ['bk:format:video', 'Video']]));
+}
+async function sendNoMatch(deps, waId, state) {
+  state.step = 'bk:no_match';
+  await save(deps, waId, state);
+  await deps.send(buttonsMsg(waId,
+    'I could not find a previous booking with this number. No trouble at all. You can continue here with your details, book on the website, or chat with Saumyaa.',
+    [['bk:continue_full', 'Continue Here'], ['book:website', 'Website (Fastest)'], ['intent:chat', 'Chat with Saumyaa']]));
+}
+
+async function startChatBooking(deps, waId, state) {
+  state.booking = {};
+  const out = await returningLookup(deps, waId);
+  const b = bk(state);
+  b.lookupStatus = out.status;
+  if (out.status === 'matched' || out.status === 'email_required' || out.status === 'name_required') {
+    b.mode = 'returning';
+    state.existingClient = true;
+    state.tags = Array.from(new Set([...(state.tags || []), 'existing_client']));
+    state.step = 'bk:confirm_returning';
+    await save(deps, waId, state);
+    await deps.send(buttonsMsg(waId,
+      'Welcome back. It looks like you have booked with Saumyaa before. Is that right?',
+      [['bk:returning_yes', 'Yes, Booked Before'], ['bk:first_time', 'First Time'], ['intent:chat', 'Chat with Saumyaa']]));
+    return;
+  }
+  b.mode = 'new';
+  state.step = 'bk:first_or_returning';
+  await save(deps, waId, state);
+  await deps.send(buttonsMsg(waId,
+    'Lovely. Is this your first session with Saumyaa, or have you booked before?',
+    [['bk:first_time', 'First Time'], ['bk:booked_before', 'Booked Before'], ['intent:chat', 'Chat with Saumyaa']]));
+}
+
+// After returning confirmation: ask only what the lookup still needs.
+async function returningNext(deps, waId, state) {
+  const b = bk(state);
+  if (b.lookupStatus === 'name_required' && !b.returningName) {
+    state.step = 'bk:returning_name';
+    await save(deps, waId, state);
+    await deps.send(textMsg(waId, 'This number has more than one booking on it. Your full name, please, so I pick the right details.'));
+    return;
+  }
+  if (b.lookupStatus === 'email_required' && !b.returningEmail) {
+    state.step = 'bk:returning_email';
+    await save(deps, waId, state);
+    await deps.send(textMsg(waId, 'One thing I still need: your email, for the calendar invite and meeting link.'));
+    return;
+  }
+  await sendDuration(deps, waId, state);
+}
+
+const DETAIL_PROMPTS = {
+  name: 'Your full name?',
+  email: 'Your email, for the calendar invite and meeting link?',
+  dob: 'Your date of birth? Example: 14 Aug 1992.',
+  tob: 'Your exact time of birth? Example: 9:40 am.',
+  pob: 'Your place of birth, city and country?'
+};
+function detailSequence(b) {
+  return b.mode === 'returning'
+    ? ['area', 'unclear', 'additional']
+    : ['name', 'email', 'dob', 'tob', 'pob', 'area', 'unclear', 'additional'];
+}
+async function askDetail(deps, waId, state, field) {
+  const b = bk(state);
+  if (field === 'additional' && Number(b.duration) === 30) return sendSummary(deps, waId, state);
+  state.step = 'bk:detail:' + field;
+  await save(deps, waId, state);
+  if (field === 'area') {
+    await deps.send(listMsg(waId, 'What is the primary area for this session?', 'Choose Area',
+      [...AREAS.map((a) => ['bk:area:' + a, a, '']), ['bk:area:Other', 'Other', 'Tell us in your words']]));
+  } else if (field === 'unclear') {
+    await deps.send(buttonsMsg(waId, 'Anything unclear you would like Saumyaa to keep in mind?',
+      [['bk:add_unclear', 'Add a Note'], ['bk:skip', 'Skip']]));
+  } else if (field === 'additional') {
+    await deps.send(buttonsMsg(waId, 'Would you like to add one more chart to this session?',
+      [['bk:add_chart', 'Add a Chart'], ['bk:skip', 'Skip']]));
+  } else if (field === 'tob') {
+    await deps.send(buttonsMsg(waId, DETAIL_PROMPTS.tob, [['bk:tob_unknown', "Don't Know Time"]]));
+  } else {
+    await deps.send(textMsg(waId, DETAIL_PROMPTS[field]));
+  }
+}
+async function nextDetail(deps, waId, state, field) {
+  const seq = detailSequence(bk(state));
+  const next = seq[seq.indexOf(field) + 1];
+  if (!next) return sendSummary(deps, waId, state);
+  return askDetail(deps, waId, state, next);
+}
+
+async function sendSummary(deps, waId, state) {
+  const b = bk(state);
+  b.detailsDone = true;
+  state.step = 'bk:summary';
+  await save(deps, waId, state);
+  const lines = [
+    'Here is your session:',
+    b.duration + ' minutes, ' + (b.format === 'video' ? 'Video' : 'Audio'),
+    slotLabel(b.slotStart),
+    'Primary area: ' + b.area
+  ];
+  if (b.mode === 'returning') lines.push('Your saved details will be used, nothing to re-enter.');
+  if (b.chart2_name) lines.push('Additional chart: ' + b.chart2_name);
+  lines.push('', 'How would you like to pay?');
+  await deps.send(listMsg(waId, lines.join('\n'), 'Choose Payment', [
+    ['bk:pay_inr', 'Pay in INR', 'Automatic secure payment link'],
+    ['bk:pay_international', 'International Payment', 'Saumyaa will send payment details'],
+    ['bk:change', 'Change', 'Change time or session'],
+    ['bk:cancel', 'Cancel Booking', '']
+  ]));
+}
+
+async function handleBooking(deps, waId, state, actionId, rawText, profileName) {
+  const b = bk(state);
+  const text = String(rawText || '').trim();
+
+  if (actionId === 'bk:returning_yes') return returningNext(deps, waId, state);
+  if (actionId === 'bk:first_time') { b.mode = 'new'; b.lookupStatus = 'not_found'; return sendDuration(deps, waId, state); }
+  if (actionId === 'bk:booked_before') return sendNoMatch(deps, waId, state);
+  if (actionId === 'bk:continue_full') { b.mode = 'new'; return sendDuration(deps, waId, state); }
+
+  if (state.step === 'bk:returning_name' && text) {
+    b.returningName = text;
+    const out = await returningLookup(deps, waId, b.returningName, b.returningEmail);
+    b.lookupStatus = out.status;
+    if (out.status === 'not_found') return sendNoMatch(deps, waId, state);
+    if (out.status === 'name_required') {
+      b.returningName = '';
+      await save(deps, waId, state);
+      await deps.send(textMsg(waId, 'I still see more than one match. Please share the full name exactly as booked.'));
+      return;
+    }
+    return returningNext(deps, waId, state);
+  }
+  if (state.step === 'bk:returning_email' && text) {
+    if (!validEmail(text)) {
+      await save(deps, waId, state);
+      await deps.send(textMsg(waId, 'That email looks incomplete. Please share it once more.'));
+      return;
+    }
+    b.returningEmail = text;
+    const out = await returningLookup(deps, waId, b.returningName, b.returningEmail);
+    b.lookupStatus = out.status;
+    if (out.status === 'not_found') return sendNoMatch(deps, waId, state);
+    return returningNext(deps, waId, state);
+  }
+
+  if (actionId.startsWith('bk:duration:')) {
+    b.duration = Number(actionId.slice(12));
+    return sendFormat(deps, waId, state);
+  }
+  if (actionId.startsWith('bk:format:')) {
+    b.format = actionId.slice(10);
+    state.step = 'bk:slot_date';
+    await save(deps, waId, state);
+    return sendSlotDates(deps, waId, state);
+  }
+  if (actionId.startsWith('bk:slotdate:')) {
+    b.slotDate = actionId.slice(12);
+    state.step = 'bk:slot_time';
+    await save(deps, waId, state);
+    return sendSlotTimes(deps, waId, state);
+  }
+  if (actionId.startsWith('bk:slot:')) {
+    b.slotStart = actionId.slice(8);
+    if (b.detailsDone) return sendSummary(deps, waId, state);
+    return askDetail(deps, waId, state, detailSequence(b)[0]);
+  }
+
+  if (actionId.startsWith('bk:area:')) {
+    const area = actionId.slice(8);
+    if (area === 'Other') {
+      state.step = 'bk:detail:area_text';
+      await save(deps, waId, state);
+      await deps.send(textMsg(waId, 'Tell me the primary area in your words.'));
+      return;
+    }
+    b.area = area;
+    return nextDetail(deps, waId, state, 'area');
+  }
+  if (actionId === 'bk:add_unclear') {
+    state.step = 'bk:detail:unclear_text';
+    await save(deps, waId, state);
+    await deps.send(textMsg(waId, 'Share it in one message.'));
+    return;
+  }
+  if (actionId === 'bk:add_chart') {
+    state.step = 'bk:chart:name';
+    await save(deps, waId, state);
+    await deps.send(textMsg(waId, 'Additional chart: their full name?'));
+    return;
+  }
+  if (actionId === 'bk:skip') {
+    const field = state.step === 'bk:detail:unclear' ? 'unclear' : 'additional';
+    return nextDetail(deps, waId, state, field);
+  }
+  if (actionId === 'bk:tob_unknown') {
+    if (state.step === 'bk:chart:tob') {
+      b.chart2_tob = 'Exact time not known';
+      state.step = 'bk:chart:pob';
+      await save(deps, waId, state);
+      await deps.send(textMsg(waId, 'Their place of birth, city and country?'));
+      return;
+    }
+    b.tob = 'Exact time not known';
+    b.timeOfBirthAccuracy = "Don't know time of birth";
+    return nextDetail(deps, waId, state, 'tob');
+  }
+
+  if (state.step && state.step.startsWith('bk:chart:') && text) {
+    const field = state.step.slice(9);
+    b['chart2_' + field] = text;
+    const order = ['name', 'dob', 'tob', 'pob'];
+    const next = order[order.indexOf(field) + 1];
+    if (!next) return sendSummary(deps, waId, state);
+    state.step = 'bk:chart:' + next;
+    await save(deps, waId, state);
+    const prompts = { dob: 'Their date of birth? Example: 14 Aug 1992.', tob: 'Their exact time of birth?', pob: 'Their place of birth, city and country?' };
+    if (next === 'tob') await deps.send(buttonsMsg(waId, prompts.tob, [['bk:tob_unknown', "Don't Know Time"]]));
+    else await deps.send(textMsg(waId, prompts[next]));
+    return;
+  }
+
+  if (state.step && state.step.startsWith('bk:detail:') && text) {
+    const field = state.step.slice(10);
+    if (field === 'area_text') { b.area = text; return nextDetail(deps, waId, state, 'area'); }
+    if (field === 'unclear_text') { b.unclear = text; return nextDetail(deps, waId, state, 'unclear'); }
+    if (field === 'email' && !validEmail(text)) {
+      await save(deps, waId, state);
+      await deps.send(textMsg(waId, 'That email looks incomplete. Please share it once more.'));
+      return;
+    }
+    b[field] = text;
+    if (field === 'tob') b.timeOfBirthAccuracy = 'Provided time of birth';
+    return nextDetail(deps, waId, state, field);
+  }
+
+  if (actionId === 'bk:change') {
+    state.step = 'bk:change_menu';
+    await save(deps, waId, state);
+    await deps.send(buttonsMsg(waId, 'What would you like to change?',
+      [['bk:change_time', 'Change Time'], ['bk:change_session', 'Change Session'], ['bk:cancel', 'Cancel Booking']]));
+    return;
+  }
+  if (actionId === 'bk:change_time') {
+    b.slotStart = '';
+    state.step = 'bk:slot_date';
+    await save(deps, waId, state);
+    return sendSlotDates(deps, waId, state);
+  }
+  if (actionId === 'bk:change_session') return sendDuration(deps, waId, state);
+  if (actionId === 'bk:cancel') {
+    state.booking = {};
+    state.step = null;
+    await save(deps, waId, state);
+    await deps.send(buttonsMsg(waId, 'No trouble, I have cancelled that booking attempt. How may we help you today?', MAIN_BUTTONS));
+    return;
+  }
+  if (actionId === 'bk:confirm' || actionId === 'bk:pay_inr') return confirmBooking(deps, waId, state, profileName, 'inr');
+  if (actionId === 'bk:pay_international') return confirmBooking(deps, waId, state, profileName, 'international');
+
+  // Unrecognised input mid-booking: gently re-ask the current step.
+  await save(deps, waId, state);
+  await deps.send(textMsg(waId, 'Please use the options above, or tap Chat with Saumyaa from the menu if you would rather write to her.'));
+}
+
+async function confirmBooking(deps, waId, state, profileName, paymentMethod = 'inr') {
+  const b = bk(state);
+  let payload;
+  if (b.mode === 'returning') {
+    const out = await returningLookup(deps, waId, b.returningName, b.returningEmail);
+    if (out.status !== 'matched' || !out.client) {
+      await startHandoff(deps, waId, state, profileName, 'Returning lookup changed at payment', 'payment_failure', COPY.bookChat);
+      return;
+    }
+    const c = out.client;
+    payload = {
+      name: c.name || '', email: c.email || b.returningEmail || '', phone: waId,
+      dob: c.dob || '', tob: c.tob || '', pob: c.pob || '',
+      timeOfBirthAccuracy: c.timeOfBirthAccuracy || '',
+      clientType: 'returning_client', returning: true
+    };
+  } else {
+    payload = {
+      name: b.name || profileName || '', email: b.email || '', phone: waId,
+      dob: b.dob || '', tob: b.tob || '', pob: b.pob || '',
+      timeOfBirthAccuracy: b.timeOfBirthAccuracy || '', clientType: 'new_client'
+    };
+  }
+  Object.assign(payload, {
+    area: b.area || '', unclear: b.unclear || '',
+    sessionType: b.format, duration: b.duration, slotStart: b.slotStart,
+    chart2_name: b.chart2_name || '', chart2_dob: b.chart2_dob || '',
+    chart2_tob: b.chart2_tob || '', chart2_pob: b.chart2_pob || ''
+  });
+
+  // Recheck before payment: Cal availability plus sheet holds. A taken
+  // slot never reaches payment.
+  const available = await deps.slotAvailable(b.duration, b.slotStart).catch(() => null);
+  const held = available === false ? true
+    : await deps.slotHold(b.slotStart, payload.email).catch(() => false);
+  if (available === false || held) {
+    b.slotStart = '';
+    state.step = 'bk:slot_date';
+    await save(deps, waId, state);
+    await deps.send(textMsg(waId, 'That time was just taken. Pick another date, your details are saved.'));
+    return sendSlotDates(deps, waId, state);
+  }
+
+  if (paymentMethod === 'international') {
+    try {
+      const manual = await deps.createInternationalPending(payload);
+      if (!manual || !manual.manualId) throw new Error('No manual pending id');
+    } catch (e) {
+      console.error('International pending creation failed:', e.message);
+      await startHandoff(deps, waId, state, payload.name || profileName, 'International pending creation failed', 'payment_failure', COPY.bookChat);
+      return;
+    }
+    state.booking = {};
+    const details = [
+      'Name: ' + payload.name,
+      'Session: ' + payload.duration + ' minutes, ' + (payload.sessionType === 'video' ? 'Video' : 'Audio'),
+      'Slot: ' + slotLabel(payload.slotStart),
+      'Phone: +' + payload.phone,
+      'Email: ' + payload.email,
+      'Area: ' + payload.area
+    ].join('\n');
+    await startHandoff(deps, waId, state, payload.name || profileName,
+      'International manual payment requested', 'international_payment', COPY.internationalPayment, details);
+    return;
+  }
+  let result;
+  try {
+    result = await deps.createOrderAndLink(payload);
+    if (!result || !result.paymentUrl) throw new Error('No payment link');
+  } catch (e) {
+    // Includes non-India payment, which Razorpay cannot take yet. Country
+    // is never asked or inferred; Saumyaa takes it from here.
+    console.error('WhatsApp payment creation failed:', e.message);
+    await startHandoff(deps, waId, state, payload.name || profileName, 'Payment link creation failed', 'payment_failure', COPY.bookChat);
+    return;
+  }
+  state.step = null;
+  state.orderId = result.orderId;
+  state.booking = {};
+  await save(deps, waId, state);
+  await deps.send(ctaUrlMsg(waId,
+    'Your slot is held for 30 minutes: ' + slotLabel(payload.slotStart) + '.\nPay securely to confirm your session.',
+    'Pay Securely', result.paymentUrl));
+}
+
 // Handles one inbound message. msg: { from, id, text, buttonId, listId, name }
+// No keyword routing. Automation starts only from an exact greeting/menu/
+// start/reset or a button/list/Flow action. Free text is either an answer
+// inside an active booking or a silent handover to Saumyaa.
 export async function handleMessage(msg, deps = defaultDeps) {
   const waId = String(msg.from || '').replace(/\D/g, '');
   if (!waId) return;
@@ -285,17 +635,6 @@ export async function handleMessage(msg, deps = defaultDeps) {
 
   const rawText = msg.text || '';
   const actionId = msg.buttonId || msg.listId || '';
-  const intent = actionId.startsWith('intent:') ? actionId.slice(7) : matchIntent(rawText);
-  const greeting = !actionId && isGreeting(rawText);
-  if (msg.echo) {
-    state.handedOff = true; state.step = null;
-    await deps.setState(waId, state);
-    return;
-  }
-  if (state.handedOff) {
-    await deps.setState(waId, state);
-    return;
-  }
 
   async function identify() {
     if (state.clientChecked) return !!state.existingClient;
@@ -312,166 +651,127 @@ export async function handleMessage(msg, deps = defaultDeps) {
     return !!state.existingClient;
   }
 
-  if (state.pausedUntil && state.pausedUntil > Date.now() && !greeting && !actionId) {
+  // Saumyaa replied herself: automation stays silent for 7 days from the
+  // last human activity. Her replies and client messages during that window
+  // extend it, with no automated reply or repeat alert.
+  if (msg.echo) {
+    state.handedOff = true; state.step = null; state.booking = {};
+    touchHumanActivity(state);
     await deps.setState(waId, state);
     return;
   }
-  if (greeting && !state.step) {
-    const existing = await identify();
-    state.pausedUntil = 0; state.fallbackCount = 0; state.seen = true;
-    await deps.setState(waId, state);
-    await deps.send(replyForIntent(waId, 'welcome', existing));
-    return;
-  }
-  if (intent === 'ask') {
-    await startHandoff(deps, waId, state, msg.name, rawText || 'Quick question', 'quick_question');
-    return;
-  }
-  if (intent === 'handoff' || intent === 'reschedule') {
-    if (intent === 'reschedule' && state.step !== 'reschedule_details') {
-      state.step = 'reschedule_details';
+  if (state.handedOff) {
+    const now = Date.now();
+    // Legacy states only stored pausedUntil as handover time plus 24 hours,
+    // so their 7-day expiry is six days beyond that timestamp.
+    const handoverUntil = state.handoverUntil ||
+      (state.lastHumanActivity ? state.lastHumanActivity + HANDOVER_SILENCE_MS :
+        (state.pausedUntil ? state.pausedUntil + 6 * 24 * 3600000 : 0));
+    if (handoverUntil > now) {
+      touchHumanActivity(state, now);
       await deps.setState(waId, state);
-      await deps.send(textMsg(waId, COPY.reschedule));
       return;
     }
-    await startHandoff(deps, waId, state, msg.name, rawText || actionId, intent);
-    return;
+    // Seven quiet days have passed. Clear the handover and let the normal
+    // routing below decide: greeting/menu/start/reset sends the menu, free
+    // text silently re-hands over with a fresh alert.
+    state.handedOff = false;
+    state.handoverUntil = 0;
+    state.pausedUntil = 0;
   }
-  if (state.step === 'reschedule_details' && rawText) {
-    await startHandoff(deps, waId, state, msg.name, rawText, 'reschedule');
+
+  // Exact greeting/menu/start/reset, or cancel/stop mid-booking, escapes an
+  // active booking back to the main menu.
+  const greeting = !actionId && isGreeting(rawText);
+  const typed = normalise(rawText).trim();
+  const exitBooking = !actionId && state.step &&
+    ['cancel', 'stop', 'cancel booking', 'stop booking'].includes(typed);
+  if (greeting || exitBooking) {
+    const existing = await identify();
+    state.step = null; state.booking = {}; state.pausedUntil = 0;
+    state.handedOff = false; state.handoverUntil = 0;
+    state.fallbackCount = 0; state.seen = true;
+    await deps.setState(waId, state);
+    await deps.send(greetingMsg(waId, existing));
     return;
   }
 
-  if (!actionId && normalise(rawText).trim() === 'chat') {
-    await startHandoff(deps, waId, state, msg.name, rawText, 'chat_request', COPY.bookChat);
+  if (msg.flowResponse) {
+    const r = msg.flowResponse;
+    if (r.payment_method === 'international' && state.lastFlowManualId !== r.manual_id) {
+      state.lastFlowManualId = r.manual_id || r.slot_start;
+      state.step = null; state.handedOff = true;
+      touchHumanActivity(state);
+      await deps.setState(waId, state);
+      await deps.send(textMsg(waId, COPY.internationalPayment));
+    } else if (r.payment_url && state.lastFlowOrderId !== r.order_id) {
+      state.lastFlowOrderId = r.order_id || r.payment_url;
+      state.step = null;
+      await deps.setState(waId, state);
+      await deps.send(ctaUrlMsg(waId,
+        'Your slot is held for 30 minutes: ' + slotLabel(r.slot_start) + '.\nPay securely to confirm your session.',
+        'Pay Securely', r.payment_url));
+    } else {
+      await deps.setState(waId, state);
+    }
     return;
   }
-  if (!actionId && !intent && /\b(career|job|business|money|marriage|relationship|partner|health|kundli|chart|prediction|remedy|remedies|gemstone|mantra|future|divorce|pregnancy|child|children)\b/i.test(rawText)) {
-    await startHandoff(deps, waId, state, msg.name, rawText, 'personal_question', COPY.bookChat);
+
+  if (actionId === 'intent:chat') {
+    await startHandoff(deps, waId, state, msg.name, 'Chat with Saumyaa', 'chat_request', COPY.bookChat);
+    return;
+  }
+  if (actionId === 'intent:charges') {
+    state.seen = true;
+    await deps.setState(waId, state);
+    await deps.send(replyForIntent(waId, 'charges'));
     return;
   }
   if (actionId === 'book:website') {
+    const existing = await identify();
     state.step = null;
     await deps.setState(waId, state);
-    await deps.send(ctaUrlMsg(waId, COPY.bookWebsite, 'Open Booking', LINKS_URL));
+    await deps.send(ctaUrlMsg(waId, COPY.bookWebsite, 'Open Booking', existing ? RETURNING_LINKS_URL : LINKS_URL));
     return;
   }
   if (actionId === 'book:chat') {
-    await startHandoff(deps, waId, state, msg.name, 'Book Here in Chat', 'book_in_chat', COPY.bookChat);
+    await startChatBooking(deps, waId, state);
     return;
   }
-  if (actionId.startsWith('faq:')) {
-    const answer = FAQ_ANSWERS[actionId.slice(4)];
-    if (answer) {
-      await deps.setState(waId, state);
-      await deps.send(ctaUrlMsg(waId, answer + '\n\nReady to book? Tap here: 👉 ' + LINKS_URL, 'Open Booking', LINKS_URL));
-      return;
-    }
-  }
-  if (actionId === 'tob:unknown') {
-    state.tob = 'Exact time not known';
-    state.step = 'detail:3';
-    await deps.setState(waId, state);
-    await deps.send(textMsg(waId, DETAIL_STEPS[3][1]));
-    return;
-  }
-  if (state.step && state.step.startsWith('detail:') && rawText) {
-    const idx = Number(state.step.slice(7));
-    const [field] = DETAIL_STEPS[idx];
-    state[field] = rawText.trim();
-    if (idx + 1 < DETAIL_STEPS.length) {
-      state.step = 'detail:' + (idx + 1);
-      await deps.setState(waId, state);
-      if (DETAIL_STEPS[idx + 1][0] === 'tob') {
-        await deps.send(buttonsMsg(waId, DETAIL_STEPS[idx + 1][1], [['tob:unknown', "Don't Know Time"]]));
-      } else {
-        await deps.send(textMsg(waId, DETAIL_STEPS[idx + 1][1]));
-      }
-      return;
-    }
-    state.step = 'themes';
-    await deps.setState(waId, state);
-    await deps.send(textMsg(waId, 'What would you like to discuss? Share the key themes.'));
-    return;
-  }
-  if (state.step === 'themes' && rawText) {
-    state.area = rawText.trim();
-    state.step = 'duration';
-    await deps.setState(waId, state);
-    await deps.send(buttonsMsg(waId, 'How long would you like?', [['duration:30', '30 Minutes'], ['duration:60', '60 Minutes'], ['duration:90', '90 Minutes']]));
-    return;
-  }
-  if (actionId.startsWith('duration:')) {
-    state.duration = Number(actionId.slice(9));
-    state.step = 'format';
-    await deps.setState(waId, state);
-    await deps.send(buttonsMsg(waId, 'Audio or Video?', [['format:audio', 'Audio'], ['format:video', 'Video']]));
-    return;
-  }
-  if (actionId.startsWith('format:')) {
-    state.format = actionId.slice(7);
-    state.step = 'slot_date';
-    await deps.setState(waId, state);
-    await sendSlotDates(deps, waId, state);
-    return;
-  }
-  if (actionId.startsWith('slotdate:')) {
-    state.slotDate = actionId.slice(9);
-    state.step = 'slot_time';
-    await deps.setState(waId, state);
-    await sendSlotTimes(deps, waId, state);
-    return;
-  }
-  if (actionId.startsWith('slot:')) {
-    state.slotStart = actionId.slice(5);
-    state.step = 'pay_choice';
-    await deps.setState(waId, state);
-    await deps.send(buttonsMsg(waId,
-      state.duration + ' min ' + state.format + '\n' + slotLabel(state.slotStart) + '\n\nCharges: ' + LINKS_URL,
-      [['pay:inr', 'Pay in INR'], ['pay:other', 'Other Currency']]));
-    return;
-  }
-  if (actionId === 'pay:inr') { await createPayment(deps, waId, state); return; }
-  if (actionId === 'pay:other') {
-    state.step = null;
-    await deps.setState(waId, state);
-    await deps.send(ctaUrlMsg(waId, 'Book here with pricing for your country and slots in your timezone.', 'Open Booking', LINKS_URL));
-    return;
-  }
-
-  if (intent === 'book') {
+  if (actionId === 'intent:book') {
     state.step = null; state.fallbackCount = 0;
+    const flowId = deps.flowId !== undefined ? deps.flowId : (process.env.WHATSAPP_BOOKING_FLOW_ID || '').trim();
+    if (flowId) {
+      const existing = await identify();
+      await deps.setState(waId, state);
+      const token = deps.makeFlowToken ? deps.makeFlowToken(waId) : makeFlowToken(waId);
+      await deps.send(flowMsg(waId, flowId, token, existing));
+      return;
+    }
     await deps.setState(waId, state);
     await deps.send(buttonsMsg(waId, COPY.bookChoice, [['book:website', 'Website (Fastest)'], ['book:chat', 'Book Here in Chat']]));
     return;
   }
-  if (intent) {
-    const existing = await identify();
-    state.fallbackCount = 0; state.seen = true;
-    await deps.setState(waId, state);
-    await deps.send(replyForIntent(waId, intent, existing));
+
+  // Active booking: button/list actions and free-text answers belong to the
+  // booking state machine, whatever words they contain.
+  if (state.step && state.step.startsWith('bk:')) {
+    await handleBooking(deps, waId, state, actionId, rawText, msg.name);
     return;
   }
-  if (!state.seen) {
-    const existing = await identify();
-    state.seen = true; state.fallbackCount = 0;
-    await deps.setState(waId, state);
-    await deps.send(replyForIntent(waId, 'welcome', existing));
+  if (actionId && actionId.startsWith('bk:')) {
+    await handleBooking(deps, waId, state, actionId, rawText, msg.name);
     return;
   }
-  state.fallbackCount = (state.fallbackCount || 0) + 1;
-  if (state.fallbackCount >= 2) {
-    await startHandoff(deps, waId, state, msg.name, rawText, 'fallback');
-    return;
-  }
-  const existing = await identify();
-  await deps.setState(waId, state);
-  await deps.send(replyForIntent(waId, 'fallback', existing));
+
+  // Anything else, typed words included, is a human conversation. Send no
+  // automated reply, mark handed off, alert Saumyaa by email only.
+  await startHandoff(deps, waId, state, msg.name, rawText || actionId, 'free_text', '');
 }
 
 async function openSlots(deps, state) {
   let slots = [];
-  try { slots = await deps.fetchSlots(state.duration); } catch (e) { slots = []; }
+  try { slots = await deps.fetchSlots(bk(state).duration); } catch (e) { slots = []; }
   const held = new Set((await deps.heldSlots().catch(() => [])).map((x) => new Date(x).getTime()));
   return slots.filter((x) => !held.has(new Date(x).getTime()));
 }
@@ -499,50 +799,20 @@ async function sendSlotDates(deps, waId, state) {
     await deps.send(ctaUrlMsg(waId, 'No open times here just now. See live slots on the website.', 'Open Booking', LINKS_URL));
     return;
   }
-  const rows = dates.map(([key, slots]) => ['slotdate:' + key, istDateLabel(slots[0]), slots.length + ' open times, IST']);
+  const rows = dates.map(([key, slots]) => ['bk:slotdate:' + key, istDateLabel(slots[0]), slots.length + ' open times, IST']);
   await deps.send(listMsg(waId, 'Pick a date. Times are IST.', 'Pick Date', rows));
 }
 async function sendSlotTimes(deps, waId, state) {
-  const open = (await openSlots(deps, state)).filter((slot) => istDateKey(slot) === state.slotDate).slice(0, 10);
+  const open = (await openSlots(deps, state)).filter((slot) => istDateKey(slot) === bk(state).slotDate).slice(0, 10);
   if (!open.length) {
-    state.step = 'slot_date';
+    state.step = 'bk:slot_date';
     await deps.setState(waId, state);
     await deps.send(textMsg(waId, 'Those times just filled. Pick another date.'));
     await sendSlotDates(deps, waId, state);
     return;
   }
-  const rows = open.map((slot) => ['slot:' + slot, istTimeLabel(slot), istDateLabel(slot) + ', ' + state.duration + ' min ' + state.format]);
+  const rows = open.map((slot) => ['bk:slot:' + slot, istTimeLabel(slot), istDateLabel(slot) + ', ' + bk(state).duration + ' min ' + bk(state).format]);
   await deps.send(listMsg(waId, istDateLabel(open[0]) + '. Pick a time, IST.', 'Pick Time', rows));
-}
-
-async function createPayment(deps, waId, state) {
-  // Recheck before payment: Cal availability plus sheet holds, same as
-  // website checkout. A taken slot never reaches payment.
-  const available = await deps.slotAvailable(state.duration, state.slotStart).catch(() => null);
-  const held = available === false ? true : await deps.slotHold(state.slotStart, placeholderEmail(waId)).catch(() => false);
-  if (available === false || held) {
-    state.step = 'slot_date';
-    await deps.setState(waId, state);
-    await deps.send(textMsg(waId, 'That time was just taken. Pick another date.'));
-    await sendSlotDates(deps, waId, state);
-    return;
-  }
-  let result;
-  try {
-    result = await deps.createOrderAndLink({
-      name: state.name || 'WhatsApp client', email: placeholderEmail(waId), phone: waId, dob: state.dob, tob: state.tob,
-      pob: state.pob, area: state.area, sessionType: state.format, duration: state.duration,
-      slotStart: state.slotStart
-    });
-  } catch (e) {
-    console.error('WhatsApp payment creation failed:', e.message);
-    await startHandoff(deps, waId, state, state.name || msgName(state), 'Payment link creation failed', 'payment_failure');
-    return;
-  }
-  state.step = null; state.orderId = result.orderId;
-  await deps.setState(waId, state);
-  await deps.send(textMsg(waId,
-    'Held for 30 minutes: ' + slotLabel(state.slotStart) + '.\nPay here to confirm: ' + result.paymentUrl));
 }
 
 // Confirmation message after Razorpay fulfilment, called from the Razorpay
