@@ -7,7 +7,6 @@ global.fetch=async(url,opts={})=>{
  if(u.includes('frankfurter'))return{ok:true,json:async()=>({rates:{INR:119.52}})};
  if(u.includes('api.cal.com'))return{ok:true,json:async()=>({data:{'2027-01-27':[{start:'2027-01-27T15:00:00.000Z'}]}})};
  if(u.includes('api.razorpay.com')){const body=opts.body?JSON.parse(opts.body):{};razorpayCalls.push({url:u,body});
-   if(u.includes('/payment_links'))return{ok:true,json:async()=>({id:'plink_e2e',short_url:'https://rzp.io/rzp/test123',amount:body.amount,currency:'INR',reference_id:body.reference_id,notes:body.notes,status:'created',expire_by:Math.floor(Date.now()/1000)+1800,created_at:Math.floor(Date.now()/1000)})};
    return{ok:true,json:async()=>({id:'order_e2e',amount:body.amount,currency:'INR'})};}
  if(u.includes('script.google.com')){const body=JSON.parse(opts.body);appsCalls.push(body);
    if(body.action==='slotHold')return{ok:true,text:async()=>JSON.stringify({success:true,held:slotHeld})};
@@ -36,33 +35,31 @@ assert.strictEqual(res.body.amount,493000);pass('geo UK INR equivalent Â£40 -> â
 // Payment session prefill + geo, token has no pricing authority
 res=mockRes();await paySession({method:'POST',headers:{'x-vercel-ip-country':'GB'},body:{token}},res);
 assert.strictEqual(res.body.geo.currency,'GBP');assert.strictEqual(res.body.inrEquivalent,4930);assert.deepStrictEqual(res.body.instruments,['inr_equivalent','international_card']);pass('prefill token + geo session');
-// Geo India session creates Razorpay Payment Link for instant redirect, reused on reload
+// Geo India session creates Razorpay Checkout order, reused on reload; no Payment Link
 razorpayCalls=[];appsCalls=[];
 res=mockRes();await paySession({method:'POST',headers:{'x-vercel-ip-country':'IN'},body:{token}},res);
-assert.strictEqual(res.body.redirectUrl,'https://rzp.io/rzp/test123');assert.strictEqual(res.body.geo.amount,2400);
-let linkCalls=razorpayCalls.filter(c=>c.url.includes('/payment_links'));
-assert.strictEqual(linkCalls.length,1);assert.strictEqual(linkCalls[0].body.amount,240000);
-assert.strictEqual(linkCalls[0].body.notes.irs_order_id,'order_e2e');assert(linkCalls[0].body.reference_id.startsWith('irs_'));
-assert(linkCalls[0].body.callback_url.includes('booking-confirmed.html?kind=session'));assert.strictEqual(linkCalls[0].body.customer.contact,'+919876543210');assert.strictEqual(linkCalls[0].body.options.checkout.method.netbanking,false);
+assert.strictEqual(res.body.checkout.orderId,'order_e2e');assert.strictEqual(res.body.checkout.amount,240000);assert.strictEqual(res.body.geo.amount,2400);assert(!('redirectUrl' in res.body));
+let orderCalls=razorpayCalls.filter(c=>c.url.endsWith('/orders'));
+assert.strictEqual(orderCalls.length,1);assert.strictEqual(orderCalls[0].body.amount,240000);assert(!('reference_id' in orderCalls[0].body));
+assert.strictEqual(razorpayCalls.filter(c=>c.url.includes('/payment_links')).length,0);
 assert(appsCalls.some(c=>c.action==='pendingBooking'&&c.orderId==='order_e2e'&&c.amount===2400&&c.currency==='INR'));
-pass('geo India session Payment Link redirect + webhook notes/order id');
+pass('geo India session Checkout order + pending row, no Payment Link');
 res=mockRes();await paySession({method:'POST',headers:{'x-vercel-ip-country':'IN'},body:{token}},res);
-assert.strictEqual(res.body.redirectUrl,'https://rzp.io/rzp/test123');
-assert.strictEqual(razorpayCalls.filter(c=>c.url.includes('/payment_links')).length,1);
+assert.strictEqual(res.body.checkout.orderId,'order_e2e');
 assert.strictEqual(razorpayCalls.filter(c=>c.url.endsWith('/orders')).length,1);
-pass('geo India Payment Link reused for same token, no second order');
-// Geo UK Pay in INR creates INR-equivalent Payment Link, reused on retry
+pass('geo India Checkout order reused for same token, no second order');
+// Geo UK Pay in INR creates INR-equivalent Checkout order, reused on retry
 razorpayCalls=[];appsCalls=[];
 res=mockRes();await payLink({method:'POST',headers:{'x-vercel-ip-country':'GB'},body:{token,instrument:'inr_equivalent'}},res);
-assert.strictEqual(res.body.redirectUrl,'https://rzp.io/rzp/test123');assert.strictEqual(res.body.amount,4930);assert.strictEqual(res.body.geo.amount,40);
-linkCalls=razorpayCalls.filter(c=>c.url.includes('/payment_links'));
-assert.strictEqual(linkCalls.length,1);assert.strictEqual(linkCalls[0].body.amount,493000);
-assert.strictEqual(linkCalls[0].body.notes.irs_order_id,'order_e2e');
+assert.strictEqual(res.body.checkout.orderId,'order_e2e');assert.strictEqual(res.body.amount,4930);assert.strictEqual(res.body.geo.amount,40);assert(!('redirectUrl' in res.body));
+orderCalls=razorpayCalls.filter(c=>c.url.endsWith('/orders'));
+assert.strictEqual(orderCalls.length,1);assert.strictEqual(orderCalls[0].body.amount,493000);
+assert.strictEqual(razorpayCalls.filter(c=>c.url.includes('/payment_links')).length,0);
 assert(appsCalls.some(c=>c.action==='pendingBooking'&&c.amount===4930&&c.geoCurrency==='GBP'&&c.geoAmount===40));
-pass('geo UK Pay in INR Payment Link redirect, same \u00a340 value');
+pass('geo UK Pay in INR Checkout order, same GBP 40 value');
 res=mockRes();await payLink({method:'POST',headers:{'x-vercel-ip-country':'GB'},body:{token,instrument:'inr_equivalent'}},res);
-assert.strictEqual(razorpayCalls.filter(c=>c.url.includes('/payment_links')).length,1);
-pass('geo UK INR Payment Link reused for same token');
+assert.strictEqual(razorpayCalls.filter(c=>c.url.endsWith('/orders')).length,1);
+pass('geo UK INR Checkout order reused for same token');
 // International manual same geo price + alert
 appsCalls=[];res=mockRes();await payManual({method:'POST',headers:{'x-vercel-ip-country':'GB'},body:{token}},res);
 assert.strictEqual(res.body.geo.amount,40);assert(appsCalls.some(c=>c.action==='waHandoff'&&c.details.includes('GBP 40')));pass('geo UK international manual + alert');
@@ -75,15 +72,15 @@ const intake=fs.readFileSync(new URL('../intake.html',import.meta.url),'utf8');
 assert(intake.includes('Checking your saved details'));assert(intake.includes("'/api/payment'")&&intake.includes("action: 'start'"));pass('website returning immediate check + non-India payment route');
 const payment=fs.readFileSync(new URL('../payment.html',import.meta.url),'utf8');
 assert(payment.includes("location.replace('/api/payment'+location.search)"));assert(!payment.includes('Loading your session'));pass('old payment.html is blank redirect shim, no loading page');
-// GET /api/payment: India 302 straight to Razorpay, no intermediate page
+// GET /api/payment: India blank brand page auto-opens Checkout sheet
 res=mockRes();await paymentApi({method:'GET',headers:{'x-vercel-ip-country':'IN'},query:{t:token}},res);
-assert.strictEqual(res.statusCode,302);assert.strictEqual(res.headers.Location,'https://rzp.io/rzp/test123');assert.strictEqual(res.body,'');pass('GET India geo 302 direct to Razorpay, no page');
+assert.strictEqual(res.statusCode,200);assert(res.body.includes('background:#431039'));assert(res.body.includes('checkout.razorpay.com/v1/checkout.js'));assert(res.body.includes('new Razorpay'));assert(res.body.includes('order_e2e'));assert(res.body.includes('button{display:none'));assert(res.body.includes('setTimeout'));assert(res.body.includes('2500'));assert(!res.body.includes('Loading'));assert(!res.body.includes('rzp.io'));assert(!res.body.includes('reference_id'));assert(!res.body.includes('Payment Request'));pass('GET India blank brand page auto-opens Checkout, fallback delayed');
 // GET non-India: minimal instrument choice only
 res=mockRes();await paymentApi({method:'GET',headers:{'x-vercel-ip-country':'GB'},query:{t:token}},res);
 assert.strictEqual(res.statusCode,200);assert(res.body.includes('Pay in INR'));assert(res.body.includes('International Card'));assert(res.body.includes('GBP 40'));assert(!res.body.includes('Loading'));pass('GET UK minimal instrument choice');
-// GET non-India Pay in INR: 302 to INR-equivalent link
+// GET non-India Pay in INR: same blank Checkout page, INR equivalent
 res=mockRes();await paymentApi({method:'GET',headers:{'x-vercel-ip-country':'GB'},query:{t:token,instrument:'inr_equivalent'}},res);
-assert.strictEqual(res.statusCode,302);assert.strictEqual(res.headers.Location,'https://rzp.io/rzp/test123');pass('GET UK Pay in INR 302 direct to Razorpay');
+assert.strictEqual(res.statusCode,200);assert(res.body.includes('new Razorpay'));assert(res.body.includes('493000'));assert(!res.body.includes('Loading'));assert(!res.body.includes('rzp.io'));pass('GET UK Pay in INR blank page auto-opens Checkout');
 // GET expired/invalid: simple expired + WhatsApp
 res=mockRes();await paymentApi({method:'GET',headers:{'x-vercel-ip-country':'IN'},query:{t:'bad.token'}},res);
 assert.strictEqual(res.statusCode,410);assert(res.body.includes('This payment link has expired'));assert(res.body.includes('https://wa.me/919217679635'));pass('GET expired simple page + WhatsApp');
@@ -100,5 +97,5 @@ const rz=await import('../api/_razorpay.js');
 assert.strictEqual(rz.validRazorpayPaymentLink({short_url:'https://rzp.io/i/abc',status:'created',amount:240000,currency:'INR',reference_id:'irs_x',expire_by:Math.floor(Date.now()/1000)+1800},{amount:240000,currency:'INR',reference_id:'irs_x'}),true);
 assert.strictEqual(rz.validRazorpayPaymentLink({short_url:'https://rzp.io/i/abc',status:'expired',amount:240000,currency:'INR',expire_by:Math.floor(Date.now()/1000)-10}),false);
 assert.strictEqual(rz.validRazorpayPaymentLink({status:'created'}),false);
-assert(fs.readFileSync(new URL('../api/payment.js',import.meta.url),'utf8').includes('checkoutFallback'));
-pass('Razorpay link validation + checkout fallback, no broken redirect');
+const paySrc=fs.readFileSync(new URL('../api/payment.js',import.meta.url),'utf8');assert(paySrc.includes('checkoutPage'));assert(!paySrc.includes('/payment_links'));assert(!paySrc.includes('redirectUrl'));
+pass('Checkout sheet only, no Payment Link page or receipt hash exposure');

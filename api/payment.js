@@ -1,5 +1,4 @@
-import crypto from 'crypto';
-import { json, appsScript, calSlotAvailable, razorpay, createRazorpayPaymentLink, validRazorpayPaymentLink, razorpayKeyId } from './_razorpay.js';
+import { json, appsScript, calSlotAvailable, razorpay, razorpayKeyId } from './_razorpay.js';
 import { makeBookingToken, parseBookingToken } from './_booking_token.js';
 import { geoCountry, sessionGeoPrice, inrEquivalent } from './_geo_pricing.js';
 import { lookupReturning, mergeReturning, bookingEmail } from './_returning.js';
@@ -10,10 +9,12 @@ import { lookupReturning, mergeReturning, bookingEmail } from './_returning.js';
 // payment page request's geo header decides the regional price.
 //
 // The WhatsApp Complete Payment CTA points straight at GET /api/payment?t=…
-// India geo gets a 302 to a server-created Razorpay Payment Link with no
-// intermediate page at all. Non-India gets only the instrument choice.
-// Fulfilment stays with the Razorpay webhook, which reads irs_order_id from
-// the payment link notes and fulfils the pending sheet row keyed by it.
+// India geo gets a minimal blank brand-colour page that immediately opens
+// Razorpay Checkout (the bottom sheet) for a server-created order. There is
+// no visible loading/intermediate page and no Payment Link request page.
+// Non-India gets only the instrument choice; Pay in INR opens the same
+// Checkout. Fulfilment stays with the Razorpay webhook, which fulfils the
+// pending sheet row keyed by the Checkout order id.
 
 async function start(req, res) {
   const body = { ...(req.body || {}) };
@@ -36,32 +37,18 @@ function publicBooking(booking) {
   return { duration: booking.duration, sessionType: booking.sessionType, slotStart: booking.slotStart, timeZone: booking.timeZone || 'Asia/Kolkata', name: booking.name || '' };
 }
 
-// One Razorpay Payment Link per token + geo country + instrument. Reloads
-// and double taps reuse the same link (and the same pending order row)
-// instead of minting a fresh order each time. The deterministic
-// reference_id also lets a cold function instance recover the link Razorpay
-// already created for this token if it rejects a duplicate reference.
-const linkCache = new Map();
+// One Razorpay Checkout order per token + geo country + instrument.
+// Reloads and double taps reuse the same order (and pending sheet row)
+// instead of minting a fresh order each time.
+const orderCache = new Map();
 
-function linkKey(booking, country, instrument) {
+function orderKey(booking, country, instrument) {
   return [booking.jti || booking.holdId || '', booking.exp || '', country, instrument].join('|');
 }
-function referenceId(key) {
-  return 'irs_' + crypto.createHash('sha256').update(key).digest('hex').slice(0, 32);
-}
 
-async function recoverExistingLink(ref, amountRupees) {
-  try {
-    const list = await razorpay('/payment_links?count=100');
-    const items = (list && list.items) || [];
-    const found = items.find((l) => validRazorpayPaymentLink(l, { reference_id: ref, amount: amountRupees * 100, currency: 'INR' }));
-    return found || null;
-  } catch (e) { return null; }
-}
-
-async function createLink(booking, country, price, instrument) {
-  const key = linkKey(booking, country, instrument);
-  const cached = linkCache.get(key);
+async function createCheckout(booking, country, price, instrument) {
+  const key = orderKey(booking, country, instrument);
+  const cached = orderCache.get(key);
   if (cached && cached.expires > Date.now()) return cached.promise;
 
   const promise = (async () => {
@@ -98,8 +85,8 @@ async function createLink(booking, country, price, instrument) {
       err.status = 409; throw err;
     }
 
-    // Order first, pending sheet row keyed by order id, then the Payment
-    // Link whose notes carry that order id for webhook fulfilment.
+    // Create the Checkout order, then write the pending sheet row keyed by
+    // its id. The webhook fulfils that row on payment.captured/order.paid.
     const receipt = 'irs_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     let order;
     try {
@@ -111,7 +98,7 @@ async function createLink(booking, country, price, instrument) {
         }
       });
     } catch (e) {
-      console.error('payment link order failure:', e.message);
+      console.error('checkout order failure:', e.message);
       const err = new Error('Payment could not be started. Please try again or message on WhatsApp.');
       err.status = 502; throw err;
     }
@@ -126,46 +113,24 @@ async function createLink(booking, country, price, instrument) {
       err.status = 502; throw err;
     }
 
-    const ref = referenceId(key);
-    const callback = 'https://ireadspace.com/booking-confirmed.html?kind=session' +
+    const callback = '/booking-confirmed.html?kind=session' +
       '&start=' + encodeURIComponent(full.slotStart) +
       '&tz=' + encodeURIComponent(full.timeZone || 'Asia/Kolkata');
-    const linkBody = {
-      amount: amountRupees * 100, currency: 'INR', accept_partial: false,
-      description: 'Clarity Session, I Read Space',
-      reference_id: ref,
-      customer: { name: full.name, email: full.email, ...(String(full.phone || '').replace(/\D/g, '').length >= 11 ? { contact: '+' + String(full.phone).replace(/\D/g, '') } : {}) },
-      notify: { sms: false, email: false },
-      reminder_enable: false,
-      expire_by: Math.floor(Date.now() / 1000) + 30 * 60,
-      callback_url: callback,
-      callback_method: 'get',
-      notes: { irs_order_id: order.id, kind: 'session', channel }
+    return {
+      checkout: {
+        key: razorpayKeyId(), orderId: order.id, amount: amountRupees * 100,
+        currency: 'INR', name: 'I Read Space',
+        description: 'Clarity Session, I Read Space',
+        prefill: { name: full.name, email: full.email, contact: full.phone || '' },
+        callback
+      },
+      orderId: order.id, amount: amountRupees, currency: 'INR'
     };
-    let link;
-    try {
-      link = await createRazorpayPaymentLink(linkBody);
-    } catch (e) {
-      // A cold instance may re-create for a token whose link already
-      // exists; Razorpay rejects the duplicate reference_id. Recover and
-      // reuse that link instead of stranding the client.
-      link = /reference/i.test(e.message) ? await recoverExistingLink(ref, amountRupees) : null;
-      if (!link) {
-        console.error('payment link creation failure, checkout fallback:', e.message);
-        return { checkoutFallback: { key: razorpayKeyId(), orderId: order.id, amount: amountRupees * 100, currency: 'INR', name: 'I Read Space', description: 'Clarity Session, I Read Space', prefill: { name: full.name, email: full.email, contact: full.phone || '' } }, orderId: order.id, amount: amountRupees, currency: 'INR' };
-      }
-      // The recovered link fulfils its original pending row; retire the
-      // duplicate row created above so it cannot hold the slot twice.
-      await appsScript({ action: 'markStatus', orderId: order.id, status: 'Duplicate payment link reused', onlyIfPending: true }).catch(() => null);
-      const recoveredOrderId = (link.notes && link.notes.irs_order_id) || order.id;
-      return { redirectUrl: link.short_url, paymentUrl: link.short_url, orderId: recoveredOrderId, amount: amountRupees, currency: 'INR', reused: true };
-    }
-    return { redirectUrl: link.short_url, paymentUrl: link.short_url, orderId: order.id, amount: amountRupees, currency: 'INR' };
   })();
 
   const expires = Math.min(booking.exp || (Date.now() + 25 * 60000), Date.now() + 25 * 60000);
-  linkCache.set(key, { promise, expires });
-  promise.catch(() => { if (linkCache.get(key) && linkCache.get(key).promise === promise) linkCache.delete(key); });
+  orderCache.set(key, { promise, expires });
+  promise.catch(() => { if (orderCache.get(key) && orderCache.get(key).promise === promise) orderCache.delete(key); });
   return promise;
 }
 
@@ -182,15 +147,14 @@ async function session(req, res) {
     });
   }
   if (country === 'IN') {
-    // India geo: create/reuse the Razorpay Payment Link right here so the
-    // page can redirect instantly, with no intermediate screen or button.
+    // India geo: create/reuse the Checkout order right here.
     try {
-      const link = await createLink(booking, country, price, 'inr');
+      const link = await createCheckout(booking, country, price, 'inr');
       return json(res, 200, {
         booking: publicBooking(booking),
         geo: { country: price.country, currency: price.currency, amount: price.amount },
         instruments: ['inr'],
-        redirectUrl: link.redirectUrl, paymentUrl: link.paymentUrl, checkoutFallback: link.checkoutFallback, orderId: link.orderId
+        checkout: link.checkout, orderId: link.orderId
       });
     } catch (e) {
       return json(res, e.status || 502, { error: e.message });
@@ -206,8 +170,8 @@ async function session(req, res) {
   });
 }
 
-// Non-India "Pay in INR": same geo price, INR-equivalent Payment Link,
-// returned for an immediate redirect. Instrument choice never sets price.
+// Non-India "Pay in INR": same geo price, INR-equivalent Checkout order.
+// Instrument choice never sets price.
 async function link(req, res) {
   const booking = parseBookingToken((req.body || {}).token);
   if (!booking) return json(res, 410, { error: 'This payment link has expired. Please message on WhatsApp to book again.' });
@@ -219,7 +183,7 @@ async function link(req, res) {
     return json(res, 200, { needsInstrument: true, geo: price, instruments: ['inr_equivalent', 'international_card'] });
   }
   try {
-    const out = await createLink(booking, country, price, instrument);
+    const out = await createCheckout(booking, country, price, instrument);
     return json(res, 200, { ...out, geo: { country: price.country, currency: price.currency, amount: price.amount } });
   } catch (e) {
     return json(res, e.status || 502, { error: e.message });
@@ -268,11 +232,6 @@ function html(res, status, body) {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   return res.status(status).send(body);
 }
-function redirect(res, url) {
-  res.setHeader('Cache-Control', 'private, no-store');
-  res.setHeader('Location', url);
-  return res.status(302).send('');
-}
 function esc(v) { return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function page(inner) {
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Complete Payment | I Read Space</title><meta name="robots" content="noindex,nofollow"><style>body{margin:0;min-height:100vh;display:flex;align-items:center;background:#f8f6f2;color:#431039;font-family:system-ui,sans-serif}.w{width:100%;max-width:560px;margin:auto;padding:20px;box-sizing:border-box}.c{background:#fff;border:1px solid #e5ddd2;border-radius:24px;padding:32px;text-align:center;line-height:1.6}.b{display:block;margin:14px 0;padding:16px;border-radius:999px;background:#40c0c5;color:#431039;font-weight:700;text-decoration:none}.b.s{background:#fff;border:1px solid #ba9751}small{font-weight:400}</style></head><body><main class="w"><section class="c">' + inner + '</section></main></body></html>';
@@ -280,11 +239,20 @@ function page(inner) {
 function expiredPage(res) {
   return html(res, 410, page('<p>This payment link has expired. Please message on WhatsApp to book again.</p><a class="b" href="https://wa.me/919217679635">Chat on WhatsApp</a>'));
 }
-function checkoutFallbackPage(res, c) {
-  // Only reached if Razorpay would not mint a valid Payment Link. Blank page
-  // that opens Razorpay Checkout directly; no loading copy.
-  const cfg = JSON.stringify(c).replace(/</g, '\\u003c');
-  return html(res, 200, '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Complete Payment | I Read Space</title><meta name="robots" content="noindex,nofollow"></head><body><script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>const c=' + cfg + ';new Razorpay({key:c.key,order_id:c.orderId,amount:c.amount,currency:c.currency,name:c.name,description:c.description,prefill:c.prefill,method:{upi:true,card:true,wallet:true,netbanking:false,emi:false,paylater:false},handler:function(){location.replace("/booking-confirmed.html?kind=session")}}).open();</script></body></html>');
+function checkoutPage(res, c) {
+  // Minimal blank brand-colour page: Checkout opens immediately, so there
+  // is no visible loading/intermediate screen. The fallback button stays
+  // hidden unless Checkout is dismissed, fails to load, or has not opened
+  // after a short delay.
+  const cfg = JSON.stringify(c).replace(/</g, '\u003c');
+  return html(res, 200, '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Complete Payment | I Read Space</title><meta name="robots" content="noindex,nofollow"><style>html,body{margin:0;min-height:100vh;background:#431039;font-family:system-ui,sans-serif}main{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}button{display:none;border:0;border-radius:999px;background:#40c0c5;color:#431039;font-size:17px;font-weight:700;padding:16px 32px;cursor:pointer}</style></head><body><main><button id="pay" type="button">Open Secure Payment</button></main>' +
+    '<script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>' +
+    'const c=' + cfg + ';const btn=document.getElementById("pay");let opened=false;' +
+    'function show(){btn.style.display="block"}' +
+    'function open(){if(!window.Razorpay){show();return}opened=true;const rzp=new Razorpay({key:c.key,order_id:c.orderId,amount:c.amount,currency:c.currency,name:c.name,description:c.description,prefill:c.prefill,theme:{color:"#431039"},config:{display:{sequence:["upi","card","wallet"],preferences:{show_default_blocks:false},hide:[{method:"netbanking"},{method:"emi"},{method:"cardless_emi"},{method:"paylater"}]}},modal:{ondismiss:show},handler:function(r){fetch("/api/razorpay/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId:r.razorpay_order_id,paymentId:r.razorpay_payment_id,signature:r.razorpay_signature})}).catch(function(){}).finally(function(){location.replace(c.callback)})}});rzp.on("payment.failed",function(){});rzp.open()}' +
+    'btn.addEventListener("click",function(){btn.style.display="none";open()});' +
+    'setTimeout(function(){if(!opened)show()},2500);open();' +
+    '</script></body></html>');
 }
 
 // GET entry point for the WhatsApp CTA and website start redirect.
@@ -298,16 +266,12 @@ async function go(req, res) {
   const price = sessionGeoPrice(country, booking.duration, booking.sessionType);
   try {
     if (country === 'IN' && price) {
-      const link = await createLink(booking, country, price, 'inr');
-      if (link.redirectUrl) return redirect(res, link.redirectUrl);
-      if (link.checkoutFallback) return checkoutFallbackPage(res, link.checkoutFallback);
-      throw new Error('Payment could not be started. Please try again or message on WhatsApp.');
+      const link = await createCheckout(booking, country, price, 'inr');
+      return checkoutPage(res, link.checkout);
     }
     if (price && q.instrument === 'inr_equivalent') {
-      const link = await createLink(booking, country, price, 'inr_equivalent');
-      if (link.redirectUrl) return redirect(res, link.redirectUrl);
-      if (link.checkoutFallback) return checkoutFallbackPage(res, link.checkoutFallback);
-      throw new Error('Payment could not be started. Please try again or message on WhatsApp.');
+      const link = await createCheckout(booking, country, price, 'inr_equivalent');
+      return checkoutPage(res, link.checkout);
     }
     if (q.instrument === 'international_card') {
       // Reuse manual flow, then a simple confirmation page.
