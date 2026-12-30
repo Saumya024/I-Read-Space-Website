@@ -19,8 +19,8 @@ export const MENTORSHIP_URL = 'https://ireadspace.com/mentorship.html';
 export const REGIONAL_LINE = 'Regional pricing applies. International bookings use global rates.';
 
 export const COPY = {
-  welcome: 'Hello! Welcome to I Read Space. How may we help you today?',
-  welcomeBack: 'Welcome back. Lovely to hear from you again. How may we help you today?',
+  welcome: 'Hello, and welcome to I Read Space. Saumyaa may be in a session right now, so a personal reply can take a little time. Meanwhile, you can book a session or view prices and services here.',
+  welcomeBack: 'Welcome back. Lovely to hear from you again. Saumyaa may be in a session right now, so a personal reply can take a little time. Meanwhile, you can book a session or view prices and services here.',
   charges: 'You can explore all our session formats, mentorship options and pricing right here. ' + LINKS_URL,
   bookChoice: 'Sure! How would you like to book?',
   bookWebsite: 'Here you go.',
