@@ -27,10 +27,10 @@ a.card{flex-wrap:wrap}.book{order:3;margin-left:auto}
 <style>*{box-sizing:border-box}body{margin:0}.wrap{width:100%;max-width:560px;margin:0 auto;padding:32px 20px 48px}</style>
 </head><body><!-- HEADER -->
  <main class="wrap">
-<img class="face" src="https://ireadspace.com/assets/images/saumya-about.png" alt="Saumyaa S Singh">
+<img class="face" src="assets/images/saumya-about-480.webp" width="480" height="480" fetchpriority="high" decoding="async" alt="Saumyaa S Singh">
 <h1>Saumyaa S Singh</h1><p class="founder-line">Founder, I Read Space</p><p class="background-line">Ex-product manager · LSR alumna</p>
 <p class="sub">Vedic Astrology, Tarot and Numerology.<br>Online sessions in English and Hindi, wherever you are.</p>
-<p class="proof-line">★★★★★ 5-star Google reviews &nbsp;·&nbsp; 11+ Countries</p><div class="toggle"><button id="in" class="on" onclick="setMode(true)">Audio</button><button id="out" onclick="setMode(false)">Video</button></div>
+<p class="proof-line">★★★★★ 5-star Google reviews &nbsp;·&nbsp; 11+ Countries</p><div class="toggle"><button id="in" class="on" aria-pressed="true" onclick="setMode(true)">Audio</button><button id="out" aria-pressed="false" onclick="setMode(false)">Video</button></div>
 <h2>CONSULTATIONS</h2>
 <a class="card" href="index.html#pricing" onclick="this.href='index.html?format='+(audio?'audio':'video')+'#pricing'"><div><b>90 Minutes, Holistic Guidance</b><span>Multiple life areas in one sitting, up to 3 charts.</span></div><div class="price" id="price-0" data-audio-in="₹3,600" data-audio-out="$81" data-video-in="₹4,500" data-video-out="$114">₹3,600</div><div class="book" onclick="event.preventDefault();location.href='schedule.html?duration=90&format='+(audio?'audio':'video')+(new URLSearchParams(location.search).get('returning')==='1'?'&returning=1':'')">Book →</div><div class="arrow">→</div></a>
 <a class="card popular" href="index.html#pricing" onclick="this.href='index.html?format='+(audio?'audio':'video')+'#pricing'"><div><b>60 Minutes, Deep Insight</b><span>Up to 3 related topics, up to 2 charts.</span></div><div class="price" id="price-1" data-audio-in="₹2,400" data-audio-out="$54" data-video-in="₹3,000" data-video-out="$73">₹2,400</div><div class="book" onclick="event.preventDefault();location.href='schedule.html?duration=60&format='+(audio?'audio':'video')+(new URLSearchParams(location.search).get('returning')==='1'?'&returning=1':'')">Book →</div><div class="arrow">→</div></a>
@@ -59,7 +59,6 @@ pl:{c:[['182 zł','256 zł'],['122 zł','164 zł'],['61 zł','74 zł']],m:'610 z
 };
 const COUNTRY={IN:'in',CA:'ca',AU:'au',AE:'ae',GB:'gb',SG:'sg',NZ:'nz',JP:'jp',KR:'kr',IL:'il',PL:'pl',AT:'eu',BE:'eu',CY:'eu',EE:'eu',FI:'eu',FR:'eu',DE:'eu',GR:'eu',IE:'eu',IT:'eu',LV:'eu',LT:'eu',LU:'eu',MT:'eu',NL:'eu',PT:'eu',SK:'eu',SI:'eu',ES:'eu',HR:'eu'};
 function render(){const p=PRICES[region]||PRICES.intl;p.c.forEach((pair,i)=>{document.getElementById('price-'+i).textContent=pair[audio?0:1]});document.getElementById('mentorship-price').textContent=p.m}
-function setMode(a){audio=a;document.getElementById('in').classList.toggle('on',a);document.getElementById('out').classList.toggle('on',!a);render()}
-const forced=new URLSearchParams(location.search).get('region');
-if(forced&&PRICES[forced]){region=forced;render()}else{(()=>{try{if(Intl.DateTimeFormat().resolvedOptions().timeZone==='Asia/Kolkata'){render();return;}}catch(e){}fetch('/api/geo').then(r=>r.json()).then(d=>{region=(d&&d.country&&COUNTRY[d.country])||'intl';render()}).catch(()=>render())})()}
+function setMode(a){audio=a;document.getElementById('in').classList.toggle('on',a);document.getElementById('out').classList.toggle('on',!a);document.getElementById('in').setAttribute('aria-pressed',a);document.getElementById('out').setAttribute('aria-pressed',!a);render()}
+fetch('/api/geo').then(r=>r.json()).then(d=>{region=(d&&d.country&&COUNTRY[d.country])||'in';render()}).catch(()=>render())
 </script></body></html>

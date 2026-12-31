@@ -19,7 +19,14 @@ export default async function handler(req, res) {
   } catch (e) {
     return json(res, 502, { error: 'Payment verification is delayed. If money left your account, message on WhatsApp and it will be sorted.' });
   }
-  if (payment.order_id !== orderId || !['captured', 'authorized'].includes(payment.status)) {
+  if (payment.order_id !== orderId) {
+    return json(res, 400, { error: 'Payment could not be verified.' });
+  }
+  if (payment.status === 'authorized') {
+    // Not captured yet: do not book. The captured webhook fulfils.
+    return json(res, 200, { success: true, fulfilmentPending: true });
+  }
+  if (payment.status !== 'captured' || payment.currency !== 'INR' || !(payment.amount > 0)) {
     return json(res, 400, { error: 'Payment is not complete yet.' });
   }
 

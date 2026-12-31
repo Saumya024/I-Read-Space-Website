@@ -21,7 +21,8 @@ export function geoCountry(req){return String((req&&req.headers&&req.headers['x-
 export function sessionGeoPrice(country,duration,format){
   if(!country)return null;
   const key=EUROZONE.includes(country)?'EU':(SESSION_GEO_PRICES[country]?country:'INTL');
-  const row=SESSION_GEO_PRICES[key]; const amount=row[duration]&&row[duration][format==='video'?'video':'audio'];
+  if(!['audio','video'].includes(format))return null;
+  const row=SESSION_GEO_PRICES[key]; const amount=row[duration]&&row[duration][format];
   return amount?{country,region:key,currency:row.currency,amount}:null;
 }
 // FX: Frankfurter (ECB reference rates), cached 6h in-function, stale cache
@@ -37,8 +38,9 @@ export async function inrEquivalent(price,fetchImpl=fetch,now=Date.now()){
   if(!rate){
     try{
       const res=await fetchImpl('https://api.frankfurter.dev/v1/latest?base='+price.currency+'&symbols=INR');
+      if(res.ok===false)throw new Error('FX provider '+res.status);
       const data=await res.json(); rate=Number(data&&data.rates&&data.rates.INR);
-      if(!rate)throw new Error('FX rate missing');
+      if(!Number.isFinite(rate)||rate<=0)throw new Error('FX rate missing');
       fxCache.set(price.currency,{rate,expires:now+6*3600000});
     }catch(e){ if(cached)rate=cached.rate; else throw e; }
   }

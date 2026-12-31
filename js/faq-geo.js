@@ -26,8 +26,5 @@
     var nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
     nodes.forEach(function(n){var t=n.nodeValue;Object.keys(map).forEach(function(k){t=t.split(k).join(map[k]);});n.nodeValue=t;});
   }
-  var forced=new URLSearchParams(location.search).get('country');
-  if(forced){apply(forced.toUpperCase());return;}
-  try{if(Intl.DateTimeFormat().resolvedOptions().timeZone==='Asia/Kolkata')return;}catch(e){}
   fetch('/api/geo').then(function(r){return r.json();}).then(function(d){apply(d&&d.country);}).catch(function(){});
 })();

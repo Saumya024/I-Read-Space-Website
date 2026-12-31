@@ -1,7 +1,10 @@
 import { json, appsScript, calSlotAvailable, razorpay, razorpayKeyId } from './_razorpay.js';
 import { makeBookingToken, parseBookingToken } from './_booking_token.js';
 import { geoCountry, sessionGeoPrice, inrEquivalent } from './_geo_pricing.js';
-import { lookupReturning, mergeReturning, bookingEmail } from './_returning.js';
+import { lookupReturning, mergeReturning, bookingEmail, validPhone } from './_returning.js';
+import crypto from 'crypto';
+function validBookingSlot(b){return [30,60,90].includes(Number(b&&b.duration))&&['audio','video'].includes(b&&b.sessionType)&&new Date(b&&b.slotStart).getTime()>Date.now()+60000;}
+function holdIdFor(b){return 'irs_hold_'+crypto.createHash('sha256').update([String(b.phone||'').replace(/\D/g,''),b.slotStart,b.duration,b.sessionType].join('|')).digest('hex').slice(0,20);}
 
 // Single serverless function for all geo-priced payment actions. Keeping
 // start/session/link/manual in one file avoids exceeding Vercel's function
@@ -20,12 +23,15 @@ async function start(req, res) {
   const body = { ...(req.body || {}) };
   delete body.action;
   if (body.website) return json(res, 200, { fallback: 'whatsapp' });
-  if (!body.slotStart || ![30, 60, 90].includes(Number(body.duration))) {
-    return json(res, 400, { error: 'Please choose a time slot.' });
+  if (!validBookingSlot(body) || !validPhone(body.phone) || (!body.returning && !String(body.name||'').trim())) {
+    return json(res, 400, { error: 'Please complete your details and choose a valid upcoming time slot.' });
   }
-  const available = await calSlotAvailable(Number(body.duration), body.slotStart);
-  if (available === false) return json(res, 409, { error: 'That time was just taken. Please choose another time.' });
-  const holdId = 'irs_hold_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const [available, hold] = await Promise.all([
+    calSlotAvailable(Number(body.duration), body.slotStart),
+    appsScript({ action: 'slotHold', slotStart: body.slotStart, duration: Number(body.duration), email: bookingEmail(body.email, body.phone) }).catch(() => null)
+  ]);
+  if (available === false || (hold && hold.held)) return json(res, 409, { error: 'That time was just taken. Please choose another time.' });
+  const holdId = holdIdFor(body);
   const booking = { ...body, duration: Number(body.duration), email: bookingEmail(body.email, body.phone), holdId, channel: 'website' };
   delete booking.country; delete booking.region; delete booking.investment; delete booking.price;
   const pending = await appsScript({ action: 'pendingBooking', orderId: holdId, amount: null, currency: null, data: booking }).catch(() => null);
@@ -47,6 +53,7 @@ function orderKey(booking, country, instrument) {
 }
 
 async function createCheckout(booking, country, price, instrument) {
+  if (!validBookingSlot(booking)) { const err = new Error('Please choose a valid upcoming time slot.'); err.status = 400; throw err; }
   const key = orderKey(booking, country, instrument);
   const cached = orderCache.get(key);
   if (cached && cached.expires > Date.now()) return cached.promise;
@@ -120,7 +127,7 @@ async function createCheckout(booking, country, price, instrument) {
         key: razorpayKeyId(), orderId: order.id, amount: amountRupees * 100,
         currency: 'INR', name: 'I Read Space',
         description: 'Clarity Session, I Read Space',
-        prefill: { name: full.name, email: full.email, contact: full.phone || '' },
+        prefill: full.returning ? { name: '', email: '', contact: full.phone || '' } : { name: full.name, email: /^booking\+/.test(full.email || '') ? '' : full.email, contact: full.phone || '' },
         callback
       },
       orderId: order.id, amount: amountRupees, currency: 'INR'
@@ -200,6 +207,14 @@ async function manual(req, res) {
     if (out.status === 'matched' && out.client) booking = mergeReturning(booking, out.client);
   }
   booking.email = bookingEmail(booking.email, booking.phone);
+  if (!validBookingSlot(booking)) return json(res, 400, { error: 'Please choose a valid upcoming time slot.' });
+  const [available, hold] = await Promise.all([
+    calSlotAvailable(booking.duration, booking.slotStart),
+    appsScript({ action: 'slotHold', slotStart: booking.slotStart, duration: booking.duration, email: booking.email }).catch(() => null)
+  ]);
+  if (available === false || (hold && hold.held)) {
+    return json(res, 409, { error: 'That time was just taken. Please choose another time, or message on WhatsApp.' });
+  }
   const manualId = 'irs_intl_' + String(booking.phone || '').replace(/\D/g, '') + '_' + new Date(booking.slotStart).getTime();
   const pending = await appsScript({
     action: 'pendingBooking', orderId: manualId,
@@ -217,7 +232,7 @@ async function manual(req, res) {
     'Geo price: ' + (price ? price.currency + ' ' + price.amount : 'unknown'),
     'Instrument: International card (manual)'
   ].join('\n');
-  await appsScript({
+  if (!pending.duplicate) await appsScript({
     action: 'waHandoff', waId: String(booking.phone || '').replace(/\D/g, ''),
     name: booking.name || '', reason: 'international_card',
     lastMessage: 'International card payment requested', details
@@ -256,7 +271,7 @@ function checkoutPage(res, token, instrument, booking, price) {
     '<script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>' +
     'const btn=document.getElementById("pay");let cfg=null;' +
     'function show(){btn.style.display="block"}' +
-    'function open(){if(!cfg||!window.Razorpay){show();return}const c=cfg;btn.style.display="none";const rzp=new Razorpay({key:c.key,order_id:c.orderId,amount:c.amount,currency:c.currency,name:c.name,description:c.description,prefill:c.prefill,theme:{color:"#431039"},config:{display:{sequence:["upi","card","wallet"],preferences:{show_default_blocks:false},hide:[{method:"netbanking"},{method:"emi"},{method:"cardless_emi"},{method:"paylater"}]}},modal:{ondismiss:show},handler:function(r){fetch("/api/razorpay/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId:r.razorpay_order_id,paymentId:r.razorpay_payment_id,signature:r.razorpay_signature})}).catch(function(){}).finally(function(){location.replace(c.callback)})}});rzp.on("payment.failed",function(){});rzp.open()}' +
+    'function open(){if(!cfg||!window.Razorpay){show();return}const c=cfg;btn.style.display="none";const rzp=new Razorpay({key:c.key,order_id:c.orderId,amount:c.amount,currency:c.currency,name:c.name,description:c.description,prefill:c.prefill,theme:{color:"#431039"},config:{display:{sequence:["upi","card","wallet"],preferences:{show_default_blocks:false},hide:[{method:"netbanking"},{method:"emi"},{method:"cardless_emi"},{method:"paylater"}]}},modal:{ondismiss:show},handler:function(r){fetch("/api/razorpay/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId:r.razorpay_order_id,paymentId:r.razorpay_payment_id,signature:r.razorpay_signature})}).then(function(x){return x.json()}).then(function(d){location.replace(d&&d.slotLost?\'/booking-confirmed.html?kind=slotlost\':(d&&d.success&&!d.fulfilmentPending?c.callback:\'/booking-confirmed.html?kind=pending\'))}).catch(function(){location.replace(\'/booking-confirmed.html?kind=pending\')})}});rzp.on("payment.failed",function(){});rzp.open()}' +
     'btn.addEventListener("click",open);' +
     'fetch("/api/payment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:' + (instrument === 'inr_equivalent' ? '"link",instrument:"inr_equivalent"' : '"session"') + ',token:' + t + '})})' +
     '.then(function(r){return r.json()}).then(function(d){cfg=d.checkout;if(cfg)open();else show()}).catch(show);' +

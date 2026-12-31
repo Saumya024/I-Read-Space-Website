@@ -7,6 +7,10 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>Apply for Mentorship | I Read Space</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Apply for the Four-Week Mentorship with I Read Space.">
+<link rel="icon" type="image/png" href="assets/images/Radicle (4).png">
+<link rel="apple-touch-icon" href="assets/images/Radicle (4).png">
 <link rel="stylesheet" href="styles.css?v=221223p">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -64,9 +68,9 @@ header.header{position:fixed!important;top:0!important;left:0!important;right:0!
 <div class="intake-details-grid">
 <div class="intake-section intake-section-personal">
 <h2 class="intake-block-title">Personal Details</h2>
-<div class="field"><label for="apply-name">What is your full name? *</label><input type="text" name="name" id="apply-name" required></div>
-<div class="field"><label for="apply-email">Your email *</label><input type="email" name="email" id="apply-email" placeholder="Your email address" required></div>
-<div class="field"><label for="apply-whatsapp">Please share your WhatsApp number *</label><input type="tel" name="whatsapp" id="apply-whatsapp" placeholder="+91..." required></div>
+<div class="field"><label for="apply-name">What is your full name? *</label><input type="text" name="name" id="apply-name" autocomplete="name" required></div>
+<div class="field"><label for="apply-email">Your email *</label><input type="email" name="email" id="apply-email" autocomplete="email" inputmode="email" placeholder="Your email address" required></div>
+<div class="field"><label for="apply-whatsapp">Please share your WhatsApp number *</label><input type="tel" name="whatsapp" id="apply-whatsapp" autocomplete="tel" inputmode="tel" placeholder="+91..." required></div>
 </div>
 <div class="intake-section intake-section-birth">
 <h2 class="intake-block-title">Birth Details</h2>
@@ -96,7 +100,9 @@ header.header{position:fixed!important;top:0!important;left:0!important;right:0!
 <div class="field"><label for="apply-story">Where do you keep getting stuck? What have you already tried, and what would change if this moved?</label><textarea name="story" id="apply-story" rows="4"></textarea></div>
 <div class="field"><label for="apply-questions">Anything you want to ask before we begin?</label><textarea name="questions" id="apply-questions" rows="3"></textarea></div>
 </div>
-<div class="intake-cta-wrapper"><button class="cta" type="submit">Submit and Pay →</button></div>
+<p class="apply-note" style="font-size:16px;">Four-Week Mentorship: <strong class="mentorship-price">₹12,000</strong> · four one-to-one sessions of 60 minutes · online.</p>
+<div class="intake-cta-wrapper"><button class="cta" type="submit">Submit Application →</button></div>
+<p class="apply-note">No payment is taken now. I review every application personally and reply within 48 hours. If we are a fit, I will send payment details and next steps. Sessions are non-refundable once booked. One reschedule is possible with at least 24 hours' notice. See the <a href="refund.html">Refund Policy</a> and <a href="reschedule.html">Rescheduling Policy</a>.</p>
 <p class="apply-note">I read every application myself and reply within 48 hours. If Mentorship is not the right fit, I will tell you plainly and point you to what is.</p>
 </form>
 </div>
@@ -159,22 +165,15 @@ const original=btn?btn.textContent:"";
 if(btn){btn.disabled=true;btn.textContent="Processing";}
 const application={name:d.get("name")||"",email:d.get("email")||"",whatsapp:d.get("whatsapp")||"",dob:d.get("dob")||"",knowsTob:d.get("knows_tob")||"",tob:d.get("tob")||"",pob:d.get("pob")||"",topic:topic,other:other,story:d.get("story")||"",questions:d.get("questions")||""};
 try{
-  // India-first automated checkout. The server returns fallback for
-  // non-India visitors until International Payments is approved.
-  const forced=new URLSearchParams(location.search).get("country");
-  const result=await window.IRSRazorpay.pay(
-    Object.assign({kind:"mentorship",country:forced?forced.toUpperCase():null},application),
-    {name:application.name,email:application.email,contact:application.whatsapp});
-  if(!result.fallback){window.location.replace(result.slotLost?"booking-confirmed.html?kind=slotlost":(result.fulfilmentPending?"booking-confirmed.html?kind=pending":"booking-confirmed.html?kind=mentorship&tz="+encodeURIComponent((Intl.DateTimeFormat().resolvedOptions().timeZone)||"Asia/Kolkata")));return;}
+  const response=await fetch("/api/razorpay/create-order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({kind:"mentorship_application"},application))});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||!result.applicationReceived)throw new Error(result.error||"Your application could not be saved. Please try again.");
+  this.innerHTML='<div class="intake-section" style="text-align:center"><h2 class="intake-block-title">Application received.</h2><p class="apply-note" style="font-size:17px">Thank you. Saumyaa will review your application personally and reply within 48 hours. If Mentorship is the right fit, she will send payment details and next steps. No payment has been taken.</p></div>';
+  window.scrollTo({top:0,behavior:"smooth"});
 }catch(err){
   if(btn){btn.disabled=false;btn.textContent=original;}
-  alert(err.message||"Payment was not completed. Please try again.");
-  return;
+  alert(err.message||"Your application could not be saved. Please try again.");
 }
-// Existing WhatsApp payment-link flow for non-India visitors.
-const lines=["Hello, I've applied for the Four-Week Mentorship with I Read Space. I'm "+application.name+". Please share payment details and next steps."];
-try{fetch("https://script.google.com/macros/s/AKfycbwL-3NpOQHeVfwFjEUBvsFwqi3NNKsU773OuOy3YNLSLhogTD9q1GCr4KRwZaoWU061/exec",{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify(Object.assign({action:"mentorship",amount:12000,currency:"INR"},application))});}catch(e){}
-window.location.href="https://wa.me/919217679635?text="+encodeURIComponent(lines.join("\n"));
 });
 </script>
 <script>
@@ -187,7 +186,7 @@ return '<div class="autocomplete-suggestion" data-place="'+place.display_name.re
 box.addEventListener('click',function(e){var s=e.target.closest('.autocomplete-suggestion');if(s){input.value=s.getAttribute('data-place');box.innerHTML='';}});
 document.addEventListener('click',function(e){if(!e.target.closest('.autocomplete-wrapper'))box.innerHTML='';});})();
 </script>
-<script src="js/razorpay-checkout.js?v=2"></script>
+<script src="js/mentorship-geo.js?v=1"></script>
 <script src="js/mobile-menu.js?v=39"></script>
 </body>
 </html>

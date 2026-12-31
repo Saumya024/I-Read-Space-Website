@@ -1,7 +1,7 @@
 // POST /api/razorpay/webhook
 // Safety net for paid-but-tab-closed. Raw-body HMAC with the webhook secret,
 // then the same idempotent fulfilment as verify.
-import { hmacHex, safeEqual, fulfil, appsScript, json } from '../_razorpay.js';
+import { hmacHex, safeEqual, fulfil, markPaymentFailed, json } from '../_razorpay.js';
 import { sendBookingConfirmation } from '../_whatsapp.js';
 
 export const config = { api: { bodyParser: false } };
@@ -39,14 +39,30 @@ export default async function handler(req, res) {
   try {
     if ((event.event === 'payment.captured' || event.event === 'order.paid' ||
          event.event === 'payment_link.paid') && orderId && paymentId) {
+      if (entity && (entity.status !== 'captured' || entity.currency !== 'INR' || !(entity.amount > 0))) {
+        return json(res, 200, { received: true, ignored: 'not captured INR payment' });
+      }
+      if (linkEntity && linkEntity.amount_paid != null && linkEntity.amount != null &&
+          linkEntity.amount_paid < linkEntity.amount) {
+        return json(res, 200, { received: true, ignored: 'partial payment link' });
+      }
       const result = await fulfil(orderId, paymentId);
+      if (result && result.alreadyRefunded) return json(res, 200, { received: true });
+      if (result && !result.success && !result.slotLost) {
+        // Booking failed or pending row not found yet: non-200 so Razorpay
+        // retries the idempotent fulfilment instead of dropping it.
+        return json(res, 500, { error: 'Fulfilment incomplete, retry' });
+      }
+      if (result && result.slotLost && !result.refunded) {
+        return json(res, 500, { error: 'Refund incomplete, retry' });
+      }
       if (fromWhatsApp && result && result.success && !result.alreadyPaid && result.phone) {
         // Best effort: confirmation inside the 24 hour window. Failure
         // here must not make Razorpay retry fulfilment.
         await sendBookingConfirmation(result.phone, result.slotStart).catch(() => null);
       }
     } else if (event.event === 'payment.failed' && orderId) {
-      await appsScript({ action: 'markStatus', orderId, paymentId: paymentId || '', status: 'Payment Failed', onlyIfPending: true });
+      await markPaymentFailed(orderId, paymentId || '');
     }
   } catch (e) {
     // Non-200 makes Razorpay retry, which is what we want for fulfilment.

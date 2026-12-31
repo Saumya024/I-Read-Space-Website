@@ -350,7 +350,11 @@
         B.fetchAvailableSlots(duration, selectedTimezone.id, B.toISODate(start), B.toISODate(end)),
         fetch('/api/razorpay/held-slots')
           .then(function (r) { return r.ok ? r.json() : { slots: [] }; })
-          .then(function (j) { return (j.slots || []).map(function (x) { return new Date(x).getTime(); }); })
+          .then(function (j) { return (j.slots || []).map(function (x) {
+            return typeof x === 'string'
+              ? { start: new Date(x).getTime(), duration: 60 }
+              : { start: new Date(x.start).getTime(), duration: Number(x.duration || 60) };
+          }); })
           .catch(function () { return []; })
       ]);
       slotsByDate = results[0];
@@ -358,7 +362,10 @@
       if (held.length) {
         Object.keys(slotsByDate).forEach(function (d) {
           slotsByDate[d] = slotsByDate[d].filter(function (slot) {
-            return held.indexOf(new Date(slot.start).getTime()) === -1;
+            var t = new Date(slot.start).getTime();
+            return !held.some(function (h) {
+              return t < h.start + h.duration * 60000 && h.start < t + duration * 60000;
+            });
           });
           if (!slotsByDate[d].length) delete slotsByDate[d];
         });

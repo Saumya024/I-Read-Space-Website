@@ -370,7 +370,9 @@
   }
 
   function getTypeFromURL() {
-    return new URLSearchParams(window.location.search).get('type');
+    // Session packages were discontinued; ignore legacy ?type=package links
+    // so old URLs book a single session at the standard price.
+    return null;
   }
 
   function getRegionFromURL() {
@@ -865,62 +867,17 @@
     return meta ? meta.name : '';
   }
 
-  // Timezone IDs that unambiguously belong to a single one of our supported
-  // regions, used as a secondary signal (after IP lookup) if the visitor's
-  // own browser timezone can't be resolved directly.
-  var TIMEZONE_TO_REGION = {
-    'Asia/Kolkata': 'in',
-    'Asia/Dubai': 'ae',
-    'Asia/Singapore': 'sg',
-    'Asia/Tokyo': 'jp',
-    'Asia/Seoul': 'kr',
-    'Asia/Jerusalem': 'il',
-    'Europe/Warsaw': 'pl',
-    'Europe/London': 'gb',
-    'Pacific/Auckland': 'nz',
-    'Europe/Berlin': 'eu', 'Europe/Paris': 'eu', 'Europe/Madrid': 'eu',
-    'Europe/Rome': 'eu', 'Europe/Amsterdam': 'eu', 'Europe/Brussels': 'eu',
-    'Europe/Vienna': 'eu', 'Europe/Lisbon': 'eu', 'Europe/Helsinki': 'eu',
-    'America/Toronto': 'ca', 'America/Vancouver': 'ca', 'America/Edmonton': 'ca',
-    'America/Winnipeg': 'ca', 'America/Halifax': 'ca',
-    'Australia/Sydney': 'au', 'Australia/Melbourne': 'au', 'Australia/Brisbane': 'au',
-    'Australia/Perth': 'au', 'Australia/Adelaide': 'au'
-  };
-
-  // Locale region suffixes as a last-resort signal, mirroring the existing
-  // en-IN/hi-IN check.
-  var LOCALE_SUFFIX_TO_REGION = {
-    'IN': 'in', 'CA': 'ca', 'AU': 'au', 'AE': 'ae', 'GB': 'gb', 'SG': 'sg',
-    'NZ': 'nz', 'JP': 'jp', 'KR': 'kr', 'IL': 'il', 'PL': 'pl',
-    'DE': 'eu', 'FR': 'eu', 'ES': 'eu', 'IT': 'eu', 'NL': 'eu', 'IE': 'eu'
-  };
-
-  async function detectRegion(regionOverride) {
-    if (VALID_REGION_CODES.indexOf(regionOverride) !== -1) return regionOverride;
-
-    // The visitor's own device timezone/locale are checked before any IP
-    // lookup: they reflect the device's actual settings, whereas IP-based
-    // geolocation is frequently wrong for mobile carriers, VPNs, and
-    // corporate networks (e.g. an Indian visitor's IP block sometimes
-    // resolves to a different country in third-party geo-IP databases).
-    var timezone = normalizeTimezoneId(Intl.DateTimeFormat().resolvedOptions().timeZone);
-    if (TIMEZONE_TO_REGION[timezone]) return TIMEZONE_TO_REGION[timezone];
-
-    var locale = navigator.language || navigator.userLanguage || '';
-    var localeSuffix = locale.split('-')[1];
-    if (localeSuffix && LOCALE_SUFFIX_TO_REGION[localeSuffix.toUpperCase()]) {
-      return LOCALE_SUFFIX_TO_REGION[localeSuffix.toUpperCase()];
-    }
-
+  async function detectRegion() {
+    // Pricing authority is the server IP-country header only (via /api/geo).
+    // URL parameters, device timezone, locale and phone never select a
+    // region or price; timezone is for displaying slot times only.
     try {
-      var response = await fetch('https://ipapi.co/json/');
+      var response = await fetch('/api/geo');
       var data = await response.json();
-      if (data.country_code) {
-        return COUNTRY_CODE_TO_REGION[data.country_code] || 'intl';
+      if (data && data.country) {
+        return COUNTRY_CODE_TO_REGION[String(data.country).toUpperCase()] || 'intl';
       }
     } catch (e) {}
-
-    // All detection methods failed: keep the site's original default.
     return 'in';
   }
 

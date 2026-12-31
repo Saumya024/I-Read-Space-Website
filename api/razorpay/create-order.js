@@ -11,7 +11,7 @@ export default async function handler(req, res) {
 
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
   let body = req.body || {};
-  const kind = body.kind === 'mentorship' ? 'mentorship' : 'session';
+  const kind = body.kind === 'mentorship_application' ? 'mentorship_application' : (body.kind === 'mentorship' ? 'mentorship' : 'session');
   if (body.website) return json(res, 200, { fallback: 'whatsapp' }); // honeypot
 
   // Geo pricing authority: IP country header only. Body country/region,
@@ -22,6 +22,14 @@ export default async function handler(req, res) {
     const tokenBooking = parseBookingToken(body.token);
     if (!tokenBooking) return json(res, 410, { error: 'This payment link has expired. Please message on WhatsApp to book again.' });
     body = { ...tokenBooking, instrument: body.instrument };
+  }
+
+  if (kind === 'mentorship_application') {
+    if (!body.name || !body.email || !body.whatsapp || !body.dob) return json(res, 400, { error: 'Please complete the required application details.' });
+    const geo = mentorshipGeo(country);
+    const saved = await appsScript({ action: 'mentorshipApplication', amount: geo ? geo.amount : null, currency: geo ? geo.currency : '', geoCountry: country || '', status: 'Application Received', data: body }).catch(() => null);
+    if (!saved || !saved.success) return json(res, 502, { error: 'Your application could not be saved. Please try again or message on WhatsApp.' });
+    return json(res, 200, { success: true, applicationReceived: true, reviewHours: 48 });
   }
   if (kind === 'mentorship') {
     if (country !== 'IN') return json(res, 200, { fallback: 'whatsapp' });
@@ -42,6 +50,10 @@ export default async function handler(req, res) {
       return json(res, 422, { status: lookup.status, error: 'We could not match those details. Please complete the form, or message on WhatsApp.' });
     }
     body = mergeReturning(body, lookup.client);
+  }
+  if (kind === 'session' && (!['audio','video'].includes(body.sessionType) ||
+      !(new Date(body.slotStart).getTime() > Date.now() + 60000))) {
+    return json(res, 400, { error: 'Please choose a valid upcoming time slot.' });
   }
   if (!body.name) return json(res, 400, { error: 'Name is required.' });
   if (kind === 'mentorship' && !body.email) return json(res, 400, { error: 'Email is required.' });
@@ -105,6 +117,10 @@ export default async function handler(req, res) {
     currency: order.currency,
     name: 'I Read Space',
     description: kind === 'mentorship' ? 'Four-Week Mentorship' : 'Clarity Session',
-    prefill: { name: body.name || '', email: body.email || '', contact: body.phone || body.whatsapp || '' }
+    // Returning profile name/email never return to the browser: phone-only
+    // lookup must not become a profile disclosure. Contact is user-supplied.
+    prefill: body.returning
+      ? { name: '', email: '', contact: body.phone || body.whatsapp || '' }
+      : { name: body.name || '', email: /^booking\+/.test(body.email || '') ? '' : (body.email || ''), contact: body.phone || body.whatsapp || '' }
   });
 }

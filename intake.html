@@ -9,7 +9,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Confirm Your Booking | I Read Space</title>
   <meta name="description" content="Book your Vedic astrology consultation with a trusted astrologer. Share your birth details, select your session type, and schedule a time that works for you." />
-  <link rel="canonical" href="https://ireadspace.com/intake.html" />
+  <meta name="robots" content="noindex, nofollow" />
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="assets/images/Radicle (4).png">
@@ -35,7 +35,7 @@
 
   <!-- Styles -->
   <link rel="stylesheet" href="styles.css?v=221223p" />
-  <script src="/js/site-consent.js?v=5"></script>
+  <script src="/js/site-consent.js?v=10"></script>
 <!-- seo-admin:schema -->
 <script type="application/ld+json">
 {
@@ -148,6 +148,7 @@
           <div class="intake-slot-label">Your session</div>
           <div class="intake-slot-value" id="intake-slot-value"></div>
         </div>
+        <a class="intake-slot-change" id="intake-slot-change" href="schedule.html">Change</a>
       </div>
       <form class="intake-form" id="intake-form">
         <div class="intake-honeypot-wrap" aria-hidden="true">
@@ -170,11 +171,11 @@
             <h2 class="intake-block-title" id="intake-personal-title">Personal details</h2>
             <div class="field" id="intake-name-field">
               <label for="intake-name">What is your full name? *</label>
-              <input type="text" name="name" id="intake-name" required />
+              <input type="text" name="name" id="intake-name" autocomplete="name" required />
             </div>
             <div class="field">
               <label for="intake-phone">Please share your WhatsApp number *</label>
-              <input type="tel" name="phone" id="intake-phone" required pattern="[\d\s\+\-\(\)]+" title="Please enter a valid phone number with country code (7-15 digits)" maxlength="20" />
+              <input type="tel" name="phone" id="intake-phone" autocomplete="tel" inputmode="tel" required pattern="[\d\s\+\-\(\)]+" title="Please enter a valid phone number with country code (7-15 digits)" maxlength="20" />
               <span class="field-error" id="phone-error"></span>
               <p class="intake-returning-status" id="intake-returning-status" role="status" aria-live="polite" hidden></p>
             </div>
@@ -270,6 +271,7 @@
             Confirm &amp; Pay
       </button>
         </div>
+        <p class="intake-policy-note" style="text-align:center;font-size:14px;line-height:1.6;margin:12px auto 0;max-width:560px;">Sessions are non-refundable. One reschedule is possible with at least 24 hours' notice. See the <a href="refund.html">Refund Policy</a> and <a href="reschedule.html">Rescheduling Policy</a>.</p>
       </form>
   
       <!-- Booking link will be replaced with Cal.com -->
@@ -284,7 +286,7 @@
   </div>
 
   <script src="/js/recaptcha.js?v=8"></script>
-  <script src="js/booking-shared.js?v=27"></script>
+  <script src="js/booking-shared.js?v=29"></script>
   <script src="js/razorpay-checkout.js?v=2"></script>
   <script>
     let hasAttemptedIntakeSubmit = false;
@@ -317,10 +319,6 @@
       const regionFromUrl = window.IRSBooking.getRegionFromURL();
       const formatFromUrl = window.IRSBooking.getFormatFromURL();
       if (bookingState) {
-        if (regionFromUrl) {
-          bookingState.region = regionFromUrl;
-          bookingState.isIndia = regionFromUrl === 'in';
-        }
         if (formatFromUrl) {
           bookingState.sessionType = formatFromUrl;
         }
@@ -1184,6 +1182,7 @@
       // India-first automated checkout: pay on site, then the Cal.com
       // booking is created server-side after verified payment. Non-India
       // visitors fall through to the existing WhatsApp payment flow below.
+      let forcePaymentStart = false;
       if (regionResolved === 'in' && !isPackage) {
         if (!window.IRSRazorpay) {
           bookingSubmitInFlight = false;
@@ -1214,7 +1213,14 @@
             chart3_name: formData.get('chart3_name') || '', chart3_dob: formData.get('chart3_dob') || '',
             chart3_tob: formData.get('chart3_tob') || '', chart3_pob: formData.get('chart3_pob') || ''
           }, { name: returningMode ? '' : name, email: returningMode ? '' : email, contact: phone });
-          if (!payResult.fallback) {
+          if (payResult.needsInstrument) {
+            // Client display region and server geo disagree: server geo
+            // wins. Route through the geo payment page for instrument
+            // choice instead of treating this as a completed booking.
+            forcePaymentStart = true;
+          } else if (payResult.fallback) {
+            throw new Error('Payment could not be started here. Please message on WhatsApp and Saumyaa will help you complete it.');
+          } else if (payResult.success || payResult.slotLost) {
             clearBookingIdempotencyKey();
             if (overlayTimer) clearTimeout(overlayTimer);
             const slotText = bookingState.slotLabel || window.IRSBooking.formatSlotLabel(bookingState.slotStart, bookingState.timeZone);
@@ -1226,6 +1232,8 @@
                   + '&tz=' + encodeURIComponent(bookingState.timeZone || 'Asia/Kolkata')
                   + '&start=' + encodeURIComponent(bookingState.slotStart || '')));
             return;
+          } else {
+            throw new Error('Payment was not completed. Please try again, or message on WhatsApp.');
           }
         } catch (payError) {
           if (payError.returningStatus === 'name_required' || payError.returningStatus === 'not_found') {
@@ -1255,7 +1263,7 @@
         }
       }
 
-      if (regionResolved !== 'in' && !isPackage) {
+      if ((regionResolved !== 'in' || forcePaymentStart) && !isPackage) {
         try {
           const startRes = await fetch('/api/payment', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
             action: 'start', returning: returningMode, returningName: returningMode ? name : '', name: returningMode ? '' : name,

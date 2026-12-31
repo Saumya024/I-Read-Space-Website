@@ -187,8 +187,8 @@ export const defaultDeps = {
     };
   })(),
   slotAvailable: (duration, slotStart) => calSlotAvailable(duration, slotStart),
-  slotHold: async (slotStart, email) => {
-    const out = await appsScript({ action: 'slotHold', slotStart, email }).catch(() => null);
+  slotHold: async (slotStart, email, duration) => {
+    const out = await appsScript({ action: 'slotHold', slotStart, email, duration }).catch(() => null);
     return !!(out && out.held);
   },
   createOrderAndLink: async (booking) => {
@@ -221,7 +221,7 @@ export const defaultDeps = {
     return { orderId: order.id, paymentUrl: link.short_url };
   },
   createPaymentLink: async (booking) => {
-    const holdId = 'irs_hold_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const holdId = 'irs_hold_' + crypto.createHash('sha256').update([String(booking.phone||'').replace(/\D/g,''),booking.slotStart,booking.duration,booking.sessionType].join('|')).digest('hex').slice(0,20);
     const pending = await appsScript({ action: 'pendingBooking', orderId: holdId, amount: null, currency: null,
       data: { ...booking, holdId, slotLabel: slotLabel(booking.slotStart) } });
     if (!pending || !pending.success) throw new Error('Pending hold failed');
@@ -620,6 +620,14 @@ async function handleBooking(deps, waId, state, actionId, rawText, profileName) 
 
 async function confirmBooking(deps, waId, state, profileName) {
   const b = bk(state);
+  if (![30,60,90].includes(Number(b.duration)) || !['audio','video'].includes(b.format) ||
+      !(new Date(b.slotStart).getTime() > Date.now() + 60000)) {
+    state.step = null; state.booking = {};
+    await Promise.all([save(deps, waId, state), deps.send(buttonsMsg(waId,
+      'That booking did not complete. Please start again, or book on the website.',
+      [['book:chat', 'Book Here in Chat'], ['book:website', 'Website (Fastest)']]))]);
+    return;
+  }
   let payload;
   const availablePromise = deps.slotAvailable(b.duration, b.slotStart).catch(() => null);
   if (b.mode === 'returning') {
@@ -656,7 +664,7 @@ async function confirmBooking(deps, waId, state, profileName) {
   // slot never reaches payment.
   const [available, held] = await Promise.all([
     availablePromise,
-    deps.slotHold(b.slotStart, payload.email).catch(() => false)
+    deps.slotHold(b.slotStart, payload.email, b.duration).catch(() => false)
   ]);
   if (available === false || held) {
     b.slotStart = '';
@@ -711,9 +719,8 @@ export async function handleMessage(msg, deps = defaultDeps) {
       state.existingClient = true;
       state.tags = Array.from(new Set([...(state.tags || []), 'existing_client']));
       state.name = client.name || state.name || state.profileName || '';
-      state.dob = client.dob || state.dob || '';
-      state.tob = client.tob || state.tob || '';
-      state.pob = client.pob || state.pob || '';
+      // Birth details stay in the bookings sheet, never in chat state.
+      delete state.dob; delete state.tob; delete state.pob;
     }
     return !!state.existingClient;
   }
@@ -852,8 +859,12 @@ async function openSlots(deps, state) {
     deps.fetchSlots(bk(state).duration).catch(() => []),
     deps.heldSlots().catch(() => [])
   ]);
-  const held = new Set((heldList || []).map((x) => new Date(x).getTime()));
-  return slots.filter((x) => !held.has(new Date(x).getTime()));
+  const durMs = Number(bk(state).duration || 60) * 60000;
+  const held = (heldList || []).map((x) => typeof x === 'string'
+    ? { start: new Date(x).getTime(), duration: 60 }
+    : { start: new Date(x.start).getTime(), duration: Number(x.duration || 60) });
+  return slots.filter((x) => { const t = new Date(x).getTime();
+    return !held.some((h) => t < h.start + h.duration * 60000 && h.start < t + durMs); });
 }
 function istDateKey(iso) {
   return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });

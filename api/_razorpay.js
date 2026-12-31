@@ -39,7 +39,7 @@ export function priceFor(kind, body) {
   if (kind === 'mentorship') return MENTORSHIP_PRICE_INR;
   const d = SESSION_PRICES_INR[body.duration];
   if (!d) return null;
-  return d[body.sessionType === 'video' ? 'video' : 'audio'] || null;
+  return ['audio','video'].includes(body.sessionType) ? (d[body.sessionType] || null) : null;
 }
 
 // India determination: Vercel country header wins. Without it (local or
@@ -126,16 +126,43 @@ export async function fulfil(orderId, paymentId) {
   if (result && result.slotLost) {
     // Paid but the slot was taken during checkout. Refund in full and mark
     // the row, per plan section 7.
+    const markBoth = async (status) => {
+      await appsScript({ action: 'markStatus', orderId, paymentId, status }).catch(() => {});
+      if (result.receipt && result.receipt !== orderId) {
+        await appsScript({ action: 'markStatus', orderId: result.receipt, paymentId, status }).catch(() => {});
+      }
+    };
     try {
       await razorpay('/payments/' + encodeURIComponent(paymentId) + '/refund', {
         method: 'POST', body: { speed: 'normal' }
       });
-      await appsScript({ action: 'markStatus', orderId, paymentId, status: 'Paid, slot lost, refunded' }).catch(()=>{}); if (result.receipt) await appsScript({ action: 'markStatus', orderId: result.receipt, paymentId, status: 'Paid, slot lost, refunded' }).catch(()=>{});
+      await markBoth('Paid, slot lost, refunded');
       return { success: false, slotLost: true, refunded: true };
     } catch (e) {
-      await appsScript({ action: 'markStatus', orderId, paymentId, status: 'Paid, slot lost, refund failed' }).catch(() => {});
-      return { success: false, slotLost: true, refunded: false, error: e.message };
+      // Duplicate verify/webhook: a second refund attempt fails because the
+      // payment is already refunded. That is success, not refund failure.
+      let alreadyRefunded = false;
+      try {
+        const refunds = await razorpay('/payments/' + encodeURIComponent(paymentId) + '/refunds');
+        alreadyRefunded = !!(refunds && Array.isArray(refunds.items) && refunds.items.length);
+      } catch (e2) {}
+      await markBoth(alreadyRefunded ? 'Paid, slot lost, refunded' : 'Paid, slot lost, refund failed');
+      return { success: false, slotLost: true, refunded: alreadyRefunded, error: alreadyRefunded ? undefined : e.message };
     }
+  }
+  return result;
+}
+
+export async function markPaymentFailed(orderId, paymentId) {
+  let result = await appsScript({ action: 'markStatus', orderId, paymentId: paymentId || '', status: 'Payment Failed', onlyIfPending: true });
+  if (result && !result.success && /not found/i.test(result.error || '')) {
+    try {
+      const order = await razorpay('/orders/' + encodeURIComponent(orderId));
+      const receipt = order && (order.receipt || (order.notes && order.notes.irs_receipt));
+      if (receipt && receipt !== orderId) {
+        result = await appsScript({ action: 'markStatus', orderId: receipt, paymentId: paymentId || '', status: 'Payment Failed', onlyIfPending: true });
+      }
+    } catch (e) {}
   }
   return result;
 }

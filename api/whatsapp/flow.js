@@ -24,7 +24,8 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).send('Method not allowed');
   const raw = await readRaw(req);
   const appSecret = (process.env.WHATSAPP_APP_SECRET || '').trim();
-  if (appSecret && !verifySignature(raw, req.headers['x-hub-signature-256'], appSecret)) {
+  if (!appSecret) return res.status(500).send('Flow endpoint not configured');
+  if (!verifySignature(raw, req.headers['x-hub-signature-256'], appSecret)) {
     return res.status(432).send('Invalid signature');
   }
   let body;

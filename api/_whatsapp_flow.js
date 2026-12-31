@@ -8,6 +8,7 @@ function tokenSecret() {
   return (process.env.WHATSAPP_FLOW_TOKEN_SECRET || process.env.WHATSAPP_APP_SECRET || '').trim();
 }
 export function makeFlowToken(waId, now = Date.now()) {
+  if (!tokenSecret()) throw new Error('WhatsApp Flow token secret not configured');
   const payload = Buffer.from(JSON.stringify({
     wa: String(waId).replace(/\D/g, ''), exp: now + 2 * 3600000,
     nonce: crypto.randomBytes(12).toString('base64url')
@@ -92,8 +93,8 @@ export const flowDeps = {
     return out && Array.isArray(out.slots) ? out.slots : [];
   },
   slotAvailable: null,
-  slotHold: async (slotStart, email) => {
-    const out = await appsScript({ action: 'slotHold', slotStart, email }).catch(() => null);
+  slotHold: async (slotStart, email, duration) => {
+    const out = await appsScript({ action: 'slotHold', slotStart, email, duration }).catch(() => null);
     return !!(out && out.held);
   },
   createPaymentLink: null,
@@ -146,7 +147,7 @@ export async function handleFlowPayload(payload, deps) {
       if (!['30','60','90'].includes(data.duration) || !['audio','video'].includes(data.format)) {
         return { screen: 'SESSION', data: { ...data, error_message: 'Please choose a session length and format.' } };
       }
-      const min = new Date(); const max = new Date(Date.now() + 30 * 86400000);
+      const min = new Date(); const max = new Date(Date.now() + 14 * 86400000);
       return { screen: 'DATE', data: { ...data,
         min_date: min.toISOString().slice(0, 10), max_date: max.toISOString().slice(0, 10) } };
     }
@@ -155,11 +156,16 @@ export async function handleFlowPayload(payload, deps) {
         deps.fetchSlots(Number(data.duration)).catch(() => []),
         deps.heldSlots().catch(() => [])
       ]);
-      const held = new Set((heldList || []).map((x) => new Date(x).getTime()));
-      const open = slots.filter((x) => istDateKey(x) === data.appointment_date && !held.has(new Date(x).getTime())).slice(0, 20);
+      const durMs = Number(data.duration || 60) * 60000;
+      const held = (heldList || []).map((x) => typeof x === 'string'
+        ? { start: new Date(x).getTime(), duration: 60 }
+        : { start: new Date(x.start).getTime(), duration: Number(x.duration || 60) });
+      const open = slots.filter((x) => { const t = new Date(x).getTime();
+        return istDateKey(x) === data.appointment_date &&
+          !held.some((h) => t < h.start + h.duration * 60000 && h.start < t + durMs); }).slice(0, 20);
       if (!open.length) return { screen: 'DATE', data: { ...data,
         min_date: new Date().toISOString().slice(0, 10),
-        max_date: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+        max_date: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
         error_message: 'No open times on that date. Please pick another date.' } };
       return { screen: 'SLOTS', data: { ...data,
         slots: open.map((iso) => ({ id: iso, title: istTimeLabel(iso) })) } };
@@ -213,14 +219,21 @@ export async function handleFlowPayload(payload, deps) {
       }
       booking = { ...booking, area: data.area, unclear: data.unclear,
         sessionType: data.format, duration: Number(data.duration), slotStart: data.slot_start };
+      if (![30,60,90].includes(booking.duration) || !['audio','video'].includes(booking.sessionType) ||
+          !(new Date(booking.slotStart).getTime() > Date.now() + 60000) || !data.area) {
+        return { screen: 'DATE', data: { ...data, slot_start: '',
+          min_date: new Date().toISOString().slice(0, 10),
+          max_date: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+          error_message: 'Please pick a valid upcoming time.' } };
+      }
       const [available, held] = await Promise.all([
         deps.slotAvailable(booking.duration, booking.slotStart).catch(() => null),
-        deps.slotHold(booking.slotStart, booking.email).catch(() => false)
+        deps.slotHold(booking.slotStart, booking.email, booking.duration).catch(() => false)
       ]);
       if (available === false || held) {
         return { screen: 'DATE', data: { ...data, slot_start: '',
           min_date: new Date().toISOString().slice(0, 10),
-          max_date: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+          max_date: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
           error_message: 'That time was just taken. Please pick another date.' } };
       }
       const result = await deps.createPaymentLink(booking);

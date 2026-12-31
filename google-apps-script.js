@@ -448,6 +448,10 @@ function createCalBooking_(data) {
 }
 
 function saveIntake_(data) {
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { return saveIntakeLocked_(data); } finally { lock.releaseLock(); }
+}
+function saveIntakeLocked_(data) {
   const spreadsheetId = '1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68';
   const spreadsheet = SpreadsheetApp.openById(spreadsheetId);
   const sheet = spreadsheet.getSheetByName(SHEET_NAME);
@@ -485,6 +489,12 @@ function saveIntake_(data) {
   };
 }
 
+function sheetSafe_(value) {
+  // Client-supplied text starting with = + - @ (or tab/CR then one) would
+  // otherwise be stored as a Sheets formula.
+  if (typeof value === 'string' && /^[\t\r ]*[=+\-@]/.test(value)) return "'" + value;
+  return value;
+}
 function buildRowData_(headers, data) {
   return headers.map(function(header) {
     const normalizedHeader = header.toString().toLowerCase().trim();
@@ -535,7 +545,7 @@ function buildRowData_(headers, data) {
     if (normalizedHeader.includes('razorpay payment')) return data.paymentId || '';
     if (normalizedHeader.includes('timestamp') || normalizedHeader.includes('time stamp') || normalizedHeader.includes('submitted')) return new Date();
     return '';
-  });
+  }).map(sheetSafe_);
 }
 
 function doPost(e) {
@@ -552,7 +562,8 @@ function doPost(e) {
       return jsonResponse_(createBookingWithIdempotency_(data));
     }
 
-    if (action === 'mentorship') {
+    if (action === 'mentorship' || action === 'mentorshipApplication') {
+      if (!isSharedSecretValid_(data)) return jsonResponse_({ success: false, error: 'Not authorised' });
       return jsonResponse_(saveMentorship_(data));
     }
 
@@ -577,7 +588,7 @@ function doPost(e) {
       if (action === 'heldSlots') return jsonResponse_({ success: true, slots: heldSlotStarts_() });
       if (action === 'cancelCalBooking') return jsonResponse_(cancelCalBooking_(data));
       if (action === 'slotHold') {
-        return jsonResponse_({ success: true, held: slotHeldFor_(data.slotStart, data.email) });
+        return jsonResponse_({ success: true, held: slotHeldFor_(data.slotStart, data.email, data.duration) });
       }
       return jsonResponse_(markStatus_(data));
     }
@@ -644,13 +655,20 @@ function testDoPost() {
 
 
 function saveMentorship_(data) {
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { return saveMentorshipLocked_(data); } finally { lock.releaseLock(); }
+}
+function saveMentorshipLocked_(data) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName('Mentorship Applications');
   if (!sheet) {
     sheet = ss.insertSheet('Mentorship Applications');
     sheet.appendRow(['Timestamp','Name','Email','WhatsApp','Date of Birth','Knows Birth Time','Time of Birth','Place of Birth','Topics','Other Topic','Where You Keep Getting Stuck','Questions Before We Begin','Amount','Currency']);
   }
-  sheet.appendRow([new Date(), data.name || '', data.email || '', data.whatsapp || '', data.dob || '', data.knowsTob || '', data.tob || '', data.pob || '', data.topic || '', data.other || '', data.story || '', data.questions || '', data.amount || 12000, data.currency || 'INR']);
+  var d = data.data || data;
+  var headers = ensureColumns_(sheet, ['Status', 'Geo Country']);
+  var values = { 'Timestamp': new Date(), 'Name': d.name || '', 'Email': d.email || '', 'WhatsApp': d.whatsapp || '', 'Date of Birth': d.dob || '', 'Knows Birth Time': d.knowsTob || '', 'Time of Birth': d.tob || '', 'Place of Birth': d.pob || '', 'Topics': d.topic || '', 'Other Topic': d.other || '', 'Where You Keep Getting Stuck': d.story || '', 'Questions Before We Begin': d.questions || '', 'Amount': data.amount == null ? '' : data.amount, 'Currency': data.currency || '', 'Status': data.status || 'Application Received', 'Geo Country': data.geoCountry || '' };
+  sheet.appendRow(headers.map(function(h) { return sheetSafe_(values[h] == null ? '' : values[h]); }));
   return { success: true, message: 'Mentorship application saved' };
 }
 
@@ -717,6 +735,10 @@ function writeRowAfterData_(sheet, rowData) {
 }
 
 function savePendingBooking_(data) {
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { return savePendingBookingLocked_(data); } finally { lock.releaseLock(); }
+}
+function savePendingBookingLocked_(data) {
   var d = data.data || {};
   var spreadsheet = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
   var sheet = spreadsheet.getSheetByName(SHEET_NAME);
@@ -739,6 +761,10 @@ function savePendingBooking_(data) {
 }
 
 function savePendingMentorship_(data) {
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { return savePendingMentorshipLocked_(data); } finally { lock.releaseLock(); }
+}
+function savePendingMentorshipLocked_(data) {
   var d = data.data || {};
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName('Mentorship Applications');
@@ -759,7 +785,7 @@ function savePendingMentorship_(data) {
     'Status': 'Pending Payment', 'Razorpay Order ID': data.orderId,
     'Razorpay Payment ID': ''
   };
-  sheet.appendRow(headers.map(function(h) { return values[h] != null ? values[h] : ''; }));
+  sheet.appendRow(headers.map(function(h) { return sheetSafe_(values[h] != null ? values[h] : ''); }));
   return { success: true };
 }
 
@@ -775,6 +801,9 @@ function fulfilPaid_(data) {
     var found = bookings ? findRowByOrderId_(bookings, data.orderId) : null;
     if (found) {
       var status = String(getCellByHeader_(bookings, found, 'Status') || '');
+      if (/refund|slot lost/i.test(status)) {
+        return { success: false, alreadyRefunded: true, kind: 'session' };
+      }
       var existingUid = getCellByHeader_(bookings, found, 'Booking UID');
       if (status === 'Paid' && existingUid) {
         return { success: true, kind: 'session', bookingUid: existingUid, alreadyPaid: true, phone: String(getCellByHeader_(bookings, found, 'Phone') || ''), slotStart: String(getCellByHeader_(bookings, found, 'Slot Start ISO') || '') };
@@ -809,6 +838,9 @@ function fulfilPaid_(data) {
     var mentorship = spreadsheet.getSheetByName('Mentorship Applications');
     var mFound = mentorship ? findRowByOrderId_(mentorship, data.orderId) : null;
     if (mFound) {
+      var mStatus = String(getCellByHeader_(mentorship, mFound, 'Status') || '');
+      if (/refund/i.test(mStatus)) return { success: false, alreadyRefunded: true, kind: 'mentorship' };
+      if (mStatus === 'Paid') return { success: true, kind: 'mentorship', alreadyPaid: true };
       setCellByHeader_(mentorship, mFound, 'Status', 'Paid');
       setCellByHeader_(mentorship, mFound, 'Razorpay Payment ID', data.paymentId || '');
       return { success: true, kind: 'mentorship' };
@@ -855,6 +887,10 @@ function cancelCalBooking_(data) {
 }
 
 function markStatus_(data) {
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { return markStatusLocked_(data); } finally { lock.releaseLock(); }
+}
+function markStatusLocked_(data) {
   var spreadsheet = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
   var sheets = [spreadsheet.getSheetByName(SHEET_NAME), spreadsheet.getSheetByName('Mentorship Applications')];
   for (var i = 0; i < sheets.length; i++) {
@@ -871,9 +907,28 @@ function markStatus_(data) {
 }
 
 
-// Slots a new checkout must not take: Paid rows, plus Pending Payment rows
-// from the last 30 minutes (a checkout in progress; older pendings are
-// abandoned and free the slot again).
+// Slots a new checkout must not take: Paid rows (including paid rows whose
+// Cal.com booking still needs manual confirmation), plus Pending Payment
+// rows from the last 30 minutes and Pending International Payment rows from
+// the last 24 hours. Entries carry duration so overlapping starts of a
+// different length are blocked too, not only identical starts.
+function timestampCol_(headers) {
+  var names = ['Time Stamp', 'Timestamp', 'Submitted', 'Submitted At'];
+  for (var i = 0; i < names.length; i++) {
+    var col = headers.indexOf(names[i]);
+    if (col !== -1) return col;
+  }
+  return -1;
+}
+function holdState_(status, ts, tsCol) {
+  if (status === 'Paid' || status === 'Paid, booking needs manual confirmation') return true;
+  if (status !== 'Pending Payment' && status !== 'Pending International Payment') return false;
+  if (tsCol === -1) return true; // cannot age pendings without a timestamp column
+  var tsMs = ts instanceof Date ? ts.getTime() : new Date(ts).getTime();
+  if (!tsMs || isNaN(tsMs)) return false; // blank timestamp: legacy row, do not hold forever
+  var windowMs = status === 'Pending International Payment' ? 24 * 60 * 60 * 1000 : 30 * 60 * 1000;
+  return tsMs >= Date.now() - windowMs;
+}
 function heldSlotStarts_() {
   var spreadsheet = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
   var sheet = spreadsheet.getSheetByName(SHEET_NAME);
@@ -881,34 +936,30 @@ function heldSlotStarts_() {
   var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   var statusCol = headers.indexOf('Status');
   var slotCol = headers.indexOf('Slot Start ISO');
-  var tsCol = headers.indexOf('Time Stamp');
+  var durationCol = headers.indexOf('Duration');
+  var tsCol = timestampCol_(headers);
   if (statusCol === -1 || slotCol === -1) return [];
   var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues();
-  var cutoff = Date.now() - 30 * 60 * 1000;
   var out = [];
   values.forEach(function (row) {
-    var status = String(row[statusCol] || '');
     var slot = row[slotCol];
     if (!slot) return;
     var iso = slot instanceof Date ? slot.toISOString() : String(slot);
-    if (isNaN(new Date(iso).getTime())) return;
-    if (status === 'Paid') { out.push(iso); return; }
-    if (status === 'Pending Payment' || status === 'Pending International Payment') {
-      var ts = tsCol === -1 ? null : row[tsCol];
-      var tsMs = ts instanceof Date ? ts.getTime() : new Date(ts).getTime();
-      var holdCutoff = status === 'Pending International Payment' ? Date.now() - 24 * 60 * 60 * 1000 : cutoff;
-      if (!tsMs || isNaN(tsMs) || tsMs >= holdCutoff) out.push(iso);
-    }
+    var startMs = new Date(iso).getTime();
+    if (isNaN(startMs) || startMs + 90 * 60000 < Date.now()) return;
+    if (!holdState_(String(row[statusCol] || ''), tsCol === -1 ? null : row[tsCol], tsCol)) return;
+    var duration = durationCol === -1 ? 60 : (parseInt(row[durationCol], 10) || 60);
+    out.push({ start: iso, duration: duration });
   });
   return out;
 }
 
-
-// Like heldSlotStarts_ for one slot, but a customer's own pending checkout
-// does not block their retry. A Paid row for the slot blocks everyone.
-function slotHeldFor_(slotStart, email) {
+// Like heldSlotStarts_ for one slot, with overlap by duration. A customer's
+// own pending checkout does not block their retry; a Paid row blocks all.
+function slotHeldFor_(slotStart, email, duration) {
   var target = new Date(slotStart).getTime();
   if (!target) return false;
+  var targetEnd = target + (parseInt(duration, 10) || 60) * 60000;
   var spreadsheet = SpreadsheetApp.openById('1JAJh_uGHo6VBHtWtiiOMzWc0zTnSNX7DPKvbl5e2r68');
   var sheet = spreadsheet.getSheetByName(SHEET_NAME);
   if (!sheet || sheet.getLastRow() < 2) return false;
@@ -916,24 +967,23 @@ function slotHeldFor_(slotStart, email) {
   var statusCol = headers.indexOf('Status');
   var slotCol = headers.indexOf('Slot Start ISO');
   var emailCol = headers.indexOf('Email');
-  var tsCol = headers.indexOf('Time Stamp');
+  var durationCol = headers.indexOf('Duration');
+  var tsCol = timestampCol_(headers);
   if (statusCol === -1 || slotCol === -1) return false;
   var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues();
-  var cutoff = Date.now() - 30 * 60 * 1000;
   var mine = String(email || '').trim().toLowerCase();
   for (var i = 0; i < values.length; i++) {
     var row = values[i];
     var slot = row[slotCol];
     if (!slot) continue;
     var iso = slot instanceof Date ? slot.toISOString() : String(slot);
-    if (new Date(iso).getTime() !== target) continue;
+    var rowStart = new Date(iso).getTime();
+    if (isNaN(rowStart)) continue;
+    var rowEnd = rowStart + (durationCol === -1 ? 60 : (parseInt(row[durationCol], 10) || 60)) * 60000;
+    if (!(target < rowEnd && rowStart < targetEnd)) continue;
     var status = String(row[statusCol] || '');
-    if (status === 'Paid') return true;
-    if (status !== 'Pending Payment' && status !== 'Pending International Payment') continue;
-    var ts = tsCol === -1 ? null : row[tsCol];
-    var tsMs = ts instanceof Date ? ts.getTime() : new Date(ts).getTime();
-    var holdCutoff = status === 'Pending International Payment' ? Date.now() - 24 * 60 * 60 * 1000 : cutoff;
-    if (tsMs && !isNaN(tsMs) && tsMs < holdCutoff) continue;
+    if (!holdState_(status, tsCol === -1 ? null : row[tsCol], tsCol)) continue;
+    if (status.indexOf('Paid') === 0) return true;
     var rowEmail = emailCol === -1 ? '' : String(row[emailCol] || '').trim().toLowerCase();
     if (mine && rowEmail === mine) continue;
     return true;
@@ -1103,7 +1153,7 @@ function returningClientLookup_(data) {
   if (suppliedName) {
     clients = clients.filter(function(client) {
       var key = returningNameKey_(client.name);
-      return key === suppliedName || key.indexOf(suppliedName) !== -1 || suppliedName.indexOf(key) !== -1;
+      return key === suppliedName;
     });
     if (!clients.length) return { success: true, status: 'not_found' };
   }
@@ -1159,7 +1209,7 @@ function waHandoff_(data) {
         'Reason: ' + (data.reason || '') + '\n' +
         'Last message: ' + (data.lastMessage || '') + '\n' +
         (data.details ? '\n' + data.details + '\n' : '') + '\n' +
-        'Automation is paused for this conversation for 24 hours.');
+        'Automation is paused for this conversation until 7 quiet days have passed.');
     }
   } catch (e) {
     console.error('waHandoff email failed: ' + e.message);

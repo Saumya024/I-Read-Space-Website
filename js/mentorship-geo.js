@@ -9,9 +9,5 @@
     var price=PRICES[country]||'$270';
     document.querySelectorAll('.mentorship-price').forEach(function(el){el.textContent=price;});
   }
-  var forced=new URLSearchParams(location.search).get('country');
-  if(forced){apply(forced.toUpperCase());return;}
-  // Device timezone guard: an India-timezone device never leaves rupees.
-  try{if(Intl.DateTimeFormat().resolvedOptions().timeZone==='Asia/Kolkata')return;}catch(e){}
   fetch('/api/geo').then(function(r){return r.json();}).then(function(d){apply(d&&d.country);}).catch(function(){});
 })();
