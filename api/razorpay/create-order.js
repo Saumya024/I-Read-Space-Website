@@ -27,7 +27,7 @@ export default async function handler(req, res) {
   if (kind === 'mentorship_application') {
     if (!body.name || !body.email || !body.whatsapp || !body.dob) return json(res, 400, { error: 'Please complete the required application details.' });
     const geo = mentorshipGeo(country);
-    const saved = await appsScript({ action: 'mentorshipApplication', amount: geo ? geo.amount : null, currency: geo ? geo.currency : '', geoCountry: country || '', status: 'Application Received', data: body }).catch(() => null);
+    const saved = await appsScript({ action: 'mentorship', ...body, amount: geo ? geo.amount : null, currency: geo ? geo.currency : '', geoCountry: country || '', status: 'Application Received', data: body }).catch(() => null);
     if (!saved || !saved.success) return json(res, 502, { error: 'Your application could not be saved. Please try again or message on WhatsApp.' });
     return json(res, 200, { success: true, applicationReceived: true, reviewHours: 48 });
   }
