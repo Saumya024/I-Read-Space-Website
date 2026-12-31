@@ -5,6 +5,7 @@
 // (x-hub-signature-256) over the raw body, then greeting/button/Flow routing in
 // api/_whatsapp.js. Status callbacks are acknowledged and ignored.
 import { verifySignature, handleMessage } from '../_whatsapp.js';
+import { extractDmMessages, handleDmMessage } from '../_meta_dm.js';
 import { json } from '../_razorpay.js';
 
 export const config = { api: { bodyParser: false } };
@@ -59,7 +60,7 @@ export default async function handler(req, res) {
   }
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
 
-  const appSecret = (process.env.WHATSAPP_APP_SECRET || '').trim();
+  const appSecret = (process.env.META_DM_APP_SECRET || process.env.WHATSAPP_APP_SECRET || '').trim();
   if (!appSecret) return json(res, 500, { error: 'Webhook not configured' });
   const raw = await readRaw(req);
   if (!verifySignature(raw, req.headers['x-hub-signature-256'], appSecret)) {
@@ -67,6 +68,20 @@ export default async function handler(req, res) {
   }
   let payload;
   try { payload = JSON.parse(raw); } catch (e) { return json(res, 400, { error: 'Invalid JSON' }); }
+
+  // Instagram/Facebook DMs share this function (no extra serverless slot).
+  if (payload.object === 'page' || payload.object === 'instagram') {
+    if (process.env.META_DM_AUTOMATION_ENABLED !== 'true') {
+      return json(res, 200, { received: true, automation: 'paused' });
+    }
+    try {
+      for (const msg of extractDmMessages(payload)) await handleDmMessage(msg);
+    } catch (e) {
+      console.error('Meta DM webhook handling failed:', e.message);
+      return json(res, 500, { error: 'Handling failed, retry' });
+    }
+    return json(res, 200, { received: true });
+  }
 
   if (process.env.WHATSAPP_AUTOMATION_ENABLED !== 'true') {
     return json(res, 200, { received: true, automation: 'paused' });
