@@ -15829,5 +15829,5 @@ section.hero.hero-overhaul .hero-photo{transform:translateY(44px)!important}
 .hero-eyebrow-line{font-size:14.9px!important}
 section.hero.hero-overhaul .hero-text h1{font-size:min(38px,9.25vw)!important}
 section.hero.hero-overhaul .hero-text h1 .hero-line{white-space:nowrap!important}
-section.hero.hero-overhaul .hero-photo>div:first-of-type{font-size:min(17px,3.3vw)!important;padding:14px 12px!important;white-space:nowrap!important;max-width:calc(100vw - 56px)!important;box-sizing:border-box!important}
+section.hero.hero-overhaul .hero-photo>div:first-of-type{font-size:min(17px,3.65vw)!important;padding:14px 12px!important;white-space:nowrap!important;width:calc(100vw - 56px)!important;max-width:calc(100vw - 56px)!important;box-sizing:border-box!important}
 }
