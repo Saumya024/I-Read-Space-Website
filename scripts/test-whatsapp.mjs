@@ -18,7 +18,7 @@ assert(!/india or outside/i.test(COPY.charges));
 assert.strictEqual(COPY.welcome, 'Hello, and welcome to I Read Space!');
 assert.strictEqual(COPY.welcomeBack, 'Welcome back. Lovely to hear from you again.');
 assert.strictEqual(COPY.welcomeSession, 'Saumyaa may be in a session at the moment, so a personal response might take a little time.');
-assert.strictEqual(COPY.welcomeStart, 'For a quicker and smoother experience, you can explore our offerings, check session prices and book your consultation directly through our website.');
+assert.strictEqual(COPY.welcomeStart, 'For a quicker and smoother experience, simply choose an option below to get started.');
 const chargesReply = replyForIntent('919876543210', 'charges');
 assert.strictEqual(chargesReply.interactive.type, 'cta_url');
 assert.strictEqual(chargesReply.interactive.body.text, COPY.charges);

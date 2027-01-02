@@ -23,7 +23,7 @@ export const COPY = {
   welcome: 'Hello, and welcome to I Read Space!',
   welcomeBack: 'Welcome back. Lovely to hear from you again.',
   welcomeSession: 'Saumyaa may be in a session at the moment, so a personal response might take a little time.',
-  welcomeStart: 'For a quicker and smoother experience, you can explore our offerings, check session prices and book your consultation directly through our website.',
+  welcomeStart: 'For a quicker and smoother experience, simply choose an option below to get started.',
   charges: 'Here you go:',
   bookChoice: 'Sure! How would you like to book?',
   bookWebsite: 'Here you go.',
