@@ -255,6 +255,26 @@ function sessionSummary(booking, price) {
 function page(inner) {
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Complete Payment | I Read Space</title><meta name="robots" content="noindex,nofollow"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><style>*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:flex;align-items:center;background:#431039;color:#431039;font-family:\'Instrument Sans\',system-ui,sans-serif}.w{width:100%;max-width:560px;margin:auto;padding:24px 20px}.c{background:#f8f6f2;border:1px solid #ba9751;border-radius:24px;padding:40px 32px;text-align:center;line-height:1.65;box-shadow:0 24px 60px rgba(0,0,0,.25)}h1{font-family:Fraunces,serif;font-size:34px;line-height:1.2;margin:0 0 14px;font-weight:600}p{font-size:17px;margin:0 auto 16px;max-width:440px}.summary{font-weight:600}.b{display:block;margin:14px auto 0;max-width:420px;padding:16px 24px;border-radius:999px;background:#40c0c5;color:#431039;font-size:17px;font-weight:700;text-decoration:none;line-height:1.3}.b.s{background:#fff;border:1px solid #ba9751}small{font-weight:500}@media(max-width:480px){.c{padding:32px 22px}h1{font-size:30px}}</style></head><body><main class="w"><section class="c">' + inner + '</section></main></body></html>';
 }
+function internationalPage(summary, message) {
+  // Same visual system as booking-confirmed.html: cream ground, plum site
+  // header, Fraunces headline with gold rule, summary pill and sand card.
+  // No tick here, because payment is not confirmed yet.
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Almost There | I Read Space</title><meta name="robots" content="noindex,nofollow"><link rel="icon" type="image/png" href="/assets/images/Radicle%20(4).png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/styles.css?v=221223p"><style>' +
+    'html{scrollbar-gutter:auto;width:auto;max-width:none}*{box-sizing:border-box}body{width:auto;max-width:none;margin:0 auto;background:#F8F6F2;min-height:100dvh;display:flex;flex-direction:column;font-family:\'Instrument Sans\',sans-serif;color:#431039}' +
+    '.intl-wrap{width:100%;max-width:760px;margin:0 auto;padding:112px 24px 40px;text-align:center;background:#F8F6F2;flex:1;display:flex;align-items:center;justify-content:center}.intl-wrap>div{width:100%;max-width:620px;margin:0 auto}' +
+    '.intl-wrap h1{font-family:Fraunces,serif;color:#431039;font-size:54px;font-weight:500;line-height:1.18;letter-spacing:-.01em;text-wrap:balance;margin:0 auto 22px;max-width:620px}.intl-wrap h1::after{content:"";display:block;width:56px;height:2px;background:#ba9751;border-radius:999px;margin:24px auto 0}' +
+    '.intl-summary{display:block;width:fit-content;max-width:100%;font-weight:600;font-size:23px;line-height:1.4;color:#431039;background:#fff;border:1px solid rgba(186,151,81,.55);border-radius:999px;padding:12px 26px;margin:0 auto;box-shadow:0 10px 28px rgba(67,16,57,.07)}' +
+    '.intl-card{width:100%;background:rgba(237,232,223,.62);border:1px solid rgba(186,151,81,.32);border-radius:20px;padding:28px 34px;margin:34px auto 0;max-width:560px;text-align:left}.intl-card h2{font-family:\'Instrument Sans\',sans-serif !important;color:rgba(67,16,57,.72) !important;font-size:15px !important;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin:0 auto 14px;text-align:center}.intl-card p{font-size:15.5px;line-height:1.65;color:rgba(67,16,57,.82);margin:0;text-wrap:pretty}' +
+    '.intl-cta{display:inline-block;margin:36px auto 0;padding:16px 40px;border-radius:999px;background:#40c0c5;color:#431039;font-family:\'Instrument Sans\',sans-serif;font-size:18px;font-weight:500;text-decoration:none;line-height:1.2}' +
+    '@media(max-width:768px){.intl-wrap{padding:96px 20px 32px}.intl-wrap h1{font-size:42px}.intl-summary{font-size:21px;padding:11px 20px}.intl-card{padding:30px 24px;border-radius:22px}.intl-card h2{font-size:14px !important}.intl-cta{display:block;width:min(100%,360px);margin-inline:auto}}' +
+    '@media(max-width:400px){.intl-wrap{padding-inline:18px}.intl-wrap h1{font-size:38px}.intl-summary{font-size:20px;padding-inline:16px}.intl-card{padding:28px 20px}}' +
+    '</style></head><body>' +
+    '<header class="header"><div class="logo"><a href="/index.html"><span class="logo-text"><span style="color:#F8F6F2">I</span> <span style="color:#40c0c5">Read</span> <span style="color:#F8F6F2">Space</span></span></a></div><div class="header-mobile-actions"><button class="hamburger" id="hamburger" aria-label="Toggle menu"><span></span><span></span><span></span></button></div><nav class="nav" id="nav"><a href="/index.html#pricing">Clarity Sessions</a> <a href="/mentorship.html">Mentorship</a> <a href="/about.html">About</a> <a href="/index.html#pricing" class="header-cta">Book a Session →</a></nav></header>' +
+    '<main class="intl-wrap"><div><h1>Almost There.</h1><p class="intl-summary">' + esc(summary) + '</p>' +
+    '<div class="intl-card"><h2>What Happens Next</h2><p>Complete payment via WhatsApp to confirm your session. Tap below to send Saumyaa a message with your session details, and she will reply with the payment details.</p></div>' +
+    '<a class="intl-cta" href="' + esc(waLink(message)) + '">Pay via WhatsApp</a></div></main>' +
+    '<script src="/js/mobile-menu.js?v=39"></script></body></html>';
+}
 function expiredPage(res) {
   return html(res, 410, page('<p>This payment link has expired. Please message on WhatsApp to book again.</p><a class="b" href="https://wa.me/919217679635">Chat on WhatsApp</a>'));
 }
@@ -306,7 +326,7 @@ async function go(req, res) {
       if (capture.statusCode >= 400) return html(res, capture.statusCode, page('<p>' + esc((capture.body && capture.body.error) || 'That did not go through. Please try again.') + '</p><a class="b" href="https://wa.me/919217679635">Chat on WhatsApp</a>'));
       const summary = sessionSummary(booking, price);
       const message = "Hello, I've reserved a session slot with I Read Space. Session details: " + summary + ". Please share payment details and next steps.";
-      return html(res, 200, page('<h1>Almost there!</h1><p>Complete payment via WhatsApp to confirm your session.</p><p class="summary">' + esc(summary) + '</p><a class="b" href="' + esc(waLink(message)) + '">Pay via WhatsApp</a>'));
+      return html(res, 200, internationalPage(summary, message));
     }
     // Non-India (or geo unknown): minimal instrument choice only.
     let inr = null;
