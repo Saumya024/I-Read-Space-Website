@@ -82,6 +82,9 @@
       email: ((prefill && prefill.email) || '').trim(),
       contact: normaliseContact(prefill && prefill.contact)
     };
+    // Load Checkout.js in parallel with order creation, not after it.
+    var checkoutReady = loadCheckout();
+    checkoutReady.catch(function () {}); // surfaced below if order succeeds
     return fetchJson('/api/razorpay/create-order', payload, 25000)
     .then(function (out) {
       if (out.d && out.d.fallback === 'whatsapp') return { fallback: true };
@@ -99,7 +102,7 @@
           contact: normaliseContact(order.prefill.contact || cleanPrefill.contact)
         };
       }
-      return loadCheckout().then(function () {
+      return checkoutReady.then(function () {
         return new Promise(function (resolve, reject) {
           var rzp = new global.Razorpay({
             key: order.keyId,
@@ -140,5 +143,5 @@
     });
   }
 
-  global.IRSRazorpay = { pay: pay, paymentMethodsConfig: PAYMENT_METHODS_CONFIG };
+  global.IRSRazorpay = { pay: pay, preload: loadCheckout, paymentMethodsConfig: PAYMENT_METHODS_CONFIG };
 })(window);

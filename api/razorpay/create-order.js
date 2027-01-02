@@ -44,68 +44,76 @@ export default async function handler(req, res) {
     } else return json(res, 200, { needsInstrument: true, geo: geoPrice, instruments: ['inr_equivalent', 'international_card'] });
   }
   if (!amountRupees) return json(res, 400, { error: 'Invalid session selection.' });
-  if (kind === 'session' && body.returning) {
-    const lookup = await lookupReturning(body);
-    if (lookup.status !== 'matched' || !lookup.client) {
-      return json(res, 422, { status: lookup.status, error: 'We could not match those details. Please complete the form, or message on WhatsApp.' });
-    }
-    body = mergeReturning(body, lookup.client);
-  }
+  // Start slow checks together: returning lookup (Apps Script), Cal
+  // availability and sheet hold (Apps Script) run in parallel below
+  // instead of stacking serially before Checkout can open.
+  const lookupPromise = (kind === 'session' && body.returning)
+    ? lookupReturning(body) : Promise.resolve(null);
   if (kind === 'session' && (!['audio','video'].includes(body.sessionType) ||
       !(new Date(body.slotStart).getTime() > Date.now() + 60000))) {
     return json(res, 400, { error: 'Please choose a valid upcoming time slot.' });
   }
-  if (!body.name) return json(res, 400, { error: 'Name is required.' });
+  if (!body.name && !body.returning) return json(res, 400, { error: 'Name is required.' });
   if (kind === 'mentorship' && !body.email) return json(res, 400, { error: 'Email is required.' });
   if (kind === 'session') body.email = bookingEmail(body.email, body.phone || body.whatsapp);
   if (kind === 'session' && !body.slotStart) return json(res, 400, { error: 'Please choose a time slot.' });
 
   if (kind === 'session') {
-    // Recheck before payment: Cal.com availability (paid bookings vanish
-    // from it) plus sheet holds (a checkout already in progress).
-    const available = await calSlotAvailable(body.duration, body.slotStart);
+    const [lookup, available, hold] = await Promise.all([
+      lookupPromise,
+      calSlotAvailable(body.duration, body.slotStart),
+      appsScript({ action: 'slotHold', slotStart: body.slotStart, duration: body.duration, email: body.email }).catch(() => null)
+    ]);
+    if (body.returning) {
+      if (!lookup || lookup.status !== 'matched' || !lookup.client) {
+        return json(res, 422, { status: lookup && lookup.status, error: 'We could not match those details. Please complete the form, or message on WhatsApp.' });
+      }
+      body = mergeReturning(body, lookup.client);
+    }
     if (available === false) {
       return json(res, 409, { error: 'That time was just taken. Please choose another time, or message on WhatsApp.' });
     }
-    const hold = await appsScript({ action: 'slotHold', slotStart: body.slotStart, duration: body.duration, email: body.email })
-      .catch(() => null);
     if (hold && hold.held) {
       return json(res, 409, { error: 'That time is being booked by someone else right now. Please choose another time, or try again in a few minutes.' });
     }
   }
 
   const receipt = 'irs_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  let order;
+  // Order creation and pending sheet row in parallel (same pattern as
+  // api/payment.js): pending row keyed by receipt, known before Razorpay
+  // responds; fulfil() reconciles order id -> receipt. Both are awaited
+  // before responding, so Checkout never opens without a saved row.
+  let order, pending;
   try {
-    order = await razorpay('/orders', {
-      method: 'POST',
-      body: {
-        amount: amountRupees * 100,
-        currency: 'INR',
-        receipt,
-        notes: {
-          kind,
-          duration: kind === 'session' ? String(body.duration) : '',
-          format: kind === 'session' ? (body.sessionType || 'audio') : '',
-          slot: kind === 'session' ? String(body.slotStart) : ''
+    [order, pending] = await Promise.all([
+      razorpay('/orders', {
+        method: 'POST',
+        body: {
+          amount: amountRupees * 100,
+          currency: 'INR',
+          receipt,
+          notes: {
+            kind,
+            duration: kind === 'session' ? String(body.duration) : '',
+            format: kind === 'session' ? (body.sessionType || 'audio') : '',
+            slot: kind === 'session' ? String(body.slotStart) : '',
+            irs_receipt: receipt
+          }
         }
-      }
-    });
+      }),
+      appsScript({
+        action: kind === 'mentorship' ? 'pendingMentorship' : 'pendingBooking',
+        orderId: receipt,
+        amount: amountRupees,
+        currency: 'INR',
+        geoAmount: kind === 'mentorship' ? (mentorshipGeo('IN') || {}).amount : (geoPrice ? geoPrice.amount : amountRupees), geoCurrency: geoPrice ? geoPrice.currency : 'INR', geoCountry: country,
+        data: body
+      }).catch(() => ({ success: false }))
+    ]);
   } catch (e) {
     console.error('create-order Razorpay failure:', e.message);
     return json(res, 502, { error: 'Payment could not be started. Please try again or message on WhatsApp.' });
   }
-
-  // Pending row first, so intake data survives a closed tab. If the sheet
-  // write fails, do not open checkout: the client retries cleanly.
-  const pending = await appsScript({
-    action: kind === 'mentorship' ? 'pendingMentorship' : 'pendingBooking',
-    orderId: order.id,
-    amount: amountRupees,
-    currency: 'INR',
-    geoAmount: kind === 'mentorship' ? (mentorshipGeo('IN') || {}).amount : (geoPrice ? geoPrice.amount : amountRupees), geoCurrency: geoPrice ? geoPrice.currency : 'INR', geoCountry: country,
-    data: body
-  }).catch(() => ({ success: false }));
   if (!pending || !pending.success) {
     return json(res, 502, { error: 'Your details could not be saved. Please try again or message on WhatsApp.' });
   }
