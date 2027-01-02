@@ -1234,6 +1234,8 @@
                 : 'booking-confirmed.html?kind=session&slot=' + encodeURIComponent(slotText)
                   + '&tz=' + encodeURIComponent(bookingState.timeZone || 'Asia/Kolkata')
                   + '&start=' + encodeURIComponent(bookingState.slotStart || '')
+                  + '&duration=' + encodeURIComponent(duration)
+                  + '&format=' + encodeURIComponent(sessionType)
 ));
             return;
           } else {

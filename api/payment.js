@@ -121,7 +121,9 @@ async function createCheckout(booking, country, price, instrument) {
 
     const callback = '/booking-confirmed.html?kind=session' +
       '&start=' + encodeURIComponent(full.slotStart) +
-      '&tz=' + encodeURIComponent(full.timeZone || 'Asia/Kolkata');
+      '&tz=' + encodeURIComponent(full.timeZone || 'Asia/Kolkata') +
+      '&duration=' + encodeURIComponent(full.duration) +
+      '&format=' + encodeURIComponent(full.sessionType || 'audio');
     return {
       checkout: {
         key: razorpayKeyId(), orderId: order.id, amount: amountRupees * 100,
