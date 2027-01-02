@@ -1230,7 +1230,10 @@
                 ? 'booking-confirmed.html?kind=pending'
                 : 'booking-confirmed.html?kind=session&slot=' + encodeURIComponent(slotText)
                   + '&tz=' + encodeURIComponent(bookingState.timeZone || 'Asia/Kolkata')
-                  + '&start=' + encodeURIComponent(bookingState.slotStart || '')));
+                  + '&start=' + encodeURIComponent(bookingState.slotStart || '')
+                  + '&name=' + encodeURIComponent(name || '')
+                  + '&duration=' + encodeURIComponent(duration || '')
+                  + '&format=' + encodeURIComponent(sessionType || 'audio')));
             return;
           } else {
             throw new Error('Payment was not completed. Please try again, or message on WhatsApp.');

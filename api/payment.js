@@ -121,7 +121,10 @@ async function createCheckout(booking, country, price, instrument) {
 
     const callback = '/booking-confirmed.html?kind=session' +
       '&start=' + encodeURIComponent(full.slotStart) +
-      '&tz=' + encodeURIComponent(full.timeZone || 'Asia/Kolkata');
+      '&tz=' + encodeURIComponent(full.timeZone || 'Asia/Kolkata') +
+      '&name=' + encodeURIComponent(full.name || '') +
+      '&duration=' + encodeURIComponent(full.duration || '') +
+      '&format=' + encodeURIComponent(full.sessionType || 'audio');
     return {
       checkout: {
         key: razorpayKeyId(), orderId: order.id, amount: amountRupees * 100,
@@ -247,8 +250,13 @@ function html(res, status, body) {
   return res.status(status).send(body);
 }
 function esc(v) { return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function waLink(message) { return 'https://wa.me/919217679635?text=' + encodeURIComponent(message); }
+function sessionSummary(booking, price) {
+  const when = new Date(booking.slotStart).toLocaleString('en-IN', { timeZone: booking.timeZone || 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+  return booking.duration + ' minutes, ' + (booking.sessionType === 'video' ? 'Video' : 'Audio') + ' · ' + when + (price ? ' · ' + price.currency + ' ' + price.amount : '');
+}
 function page(inner) {
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Complete Payment | I Read Space</title><meta name="robots" content="noindex,nofollow"><style>body{margin:0;min-height:100vh;display:flex;align-items:center;background:#f8f6f2;color:#431039;font-family:system-ui,sans-serif}.w{width:100%;max-width:560px;margin:auto;padding:20px;box-sizing:border-box}.c{background:#fff;border:1px solid #e5ddd2;border-radius:24px;padding:32px;text-align:center;line-height:1.6}.b{display:block;margin:14px 0;padding:16px;border-radius:999px;background:#40c0c5;color:#431039;font-weight:700;text-decoration:none}.b.s{background:#fff;border:1px solid #ba9751}small{font-weight:400}</style></head><body><main class="w"><section class="c">' + inner + '</section></main></body></html>';
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Complete Payment | I Read Space</title><meta name="robots" content="noindex,nofollow"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><style>*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:flex;align-items:center;background:#431039;color:#431039;font-family:\'Instrument Sans\',system-ui,sans-serif}.w{width:100%;max-width:560px;margin:auto;padding:24px 20px}.c{background:#f8f6f2;border:1px solid #ba9751;border-radius:24px;padding:40px 32px;text-align:center;line-height:1.65;box-shadow:0 24px 60px rgba(0,0,0,.25)}h1{font-family:Fraunces,serif;font-size:34px;line-height:1.2;margin:0 0 14px;font-weight:600}p{font-size:17px;margin:0 auto 16px;max-width:440px}.summary{font-weight:600}.b{display:block;margin:14px auto 0;max-width:420px;padding:16px 24px;border-radius:999px;background:#40c0c5;color:#431039;font-size:17px;font-weight:700;text-decoration:none;line-height:1.3}.b.s{background:#fff;border:1px solid #ba9751}small{font-weight:500}@media(max-width:480px){.c{padding:32px 22px}h1{font-size:30px}}</style></head><body><main class="w"><section class="c">' + inner + '</section></main></body></html>';
 }
 function expiredPage(res) {
   return html(res, 410, page('<p>This payment link has expired. Please message on WhatsApp to book again.</p><a class="b" href="https://wa.me/919217679635">Chat on WhatsApp</a>'));
@@ -299,7 +307,9 @@ async function go(req, res) {
       const capture = { statusCode: 200, body: null, setHeader() {}, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; } };
       await manual({ ...req, body: { token } }, capture);
       if (capture.statusCode >= 400) return html(res, capture.statusCode, page('<p>' + esc((capture.body && capture.body.error) || 'That did not go through. Please try again.') + '</p><a class="b" href="https://wa.me/919217679635">Chat on WhatsApp</a>'));
-      return html(res, 200, page('<p>Thank you. Saumyaa will send your payment details shortly. Your selected time is held while payment is completed.</p>'));
+      const summary = sessionSummary(booking, price);
+      const message = "Hello, I've reserved a session slot with I Read Space. Session details: " + summary + ". Please share payment details and next steps.";
+      return html(res, 200, page('<h1>Almost there!</h1><p>Complete payment via WhatsApp to confirm your session.</p><p class="summary">' + esc(summary) + '</p><a class="b" href="' + esc(waLink(message)) + '">Pay via WhatsApp</a>'));
     }
     // Non-India (or geo unknown): minimal instrument choice only.
     let inr = null;
@@ -307,7 +317,7 @@ async function go(req, res) {
     const when = new Date(booking.slotStart).toLocaleString('en-IN', { timeZone: booking.timeZone || 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
     const summary = booking.duration + ' minutes, ' + (booking.sessionType === 'video' ? 'Video' : 'Audio') + ' · ' + when + (price ? ' · ' + price.currency + ' ' + price.amount : '');
     const base = '/api/payment?t=' + encodeURIComponent(token);
-    return html(res, 200, page('<p>' + esc(summary) + '</p>' +
+    return html(res, 200, page('<h1>Complete Payment</h1><p class="summary">' + esc(summary) + '</p>' +
       (inr ? '<a class="b" href="' + base + '&instrument=inr_equivalent">Pay in INR · ₹' + inr.amountInr.toLocaleString('en-IN') + '<br><small>Indian card or UPI</small></a>' : '') +
       '<a class="b s" href="' + base + '&instrument=international_card">International Card<br><small>Saumyaa will send payment details</small></a>'));
   } catch (e) {
