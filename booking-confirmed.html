@@ -23,10 +23,15 @@ body{width:auto;max-width:none;margin:0 auto;background:#F8F6F2;min-height:100dv
 .confirmed-note{font-size:14px !important;margin-top:32px !important}
 .confirmed-note a{color:#ba9751}
 .confirmed-card{box-sizing:border-box;width:100%;background:rgba(237,232,223,.62);border:1px solid rgba(186,151,81,.32);border-radius:20px;padding:28px 34px;margin:34px auto 0;max-width:560px;text-align:center;box-shadow:none}
+.confirmed-session-card{text-align:left}
 .confirmed-card h2{font-family:'Instrument Sans',sans-serif !important;color:rgba(67,16,57,.72) !important;font-size:15px !important;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin:0 auto 14px;text-align:center}
-.confirmed-steps{margin:0 auto;padding:0;list-style-position:inside;text-align:center;font-family:'Instrument Sans',sans-serif;color:#431039;font-size:15.5px;line-height:1.65;max-width:480px;color:rgba(67,16,57,.82)}
+.confirmed-session-card h2{margin-inline:0;text-align:left}
+.confirmed-steps{margin:0 auto;padding:0;list-style-position:inside;text-align:center;font-family:'Instrument Sans',sans-serif;font-size:15.5px;line-height:1.65;max-width:480px;color:rgba(67,16,57,.82)}
 .confirmed-steps li{margin:0 auto 12px;text-wrap:pretty}
+.confirmed-session-card .confirmed-steps{margin:0;padding-left:20px;list-style-position:outside;text-align:left}
+.confirmed-session-card .confirmed-steps li{margin-inline:0;padding-left:4px}
 .confirmed-steps li:last-child{margin-bottom:0}
+.confirmed-closing{font-family:'Instrument Sans',sans-serif;color:rgba(67,16,57,.82);font-size:15.5px;line-height:1.65;margin:18px 0 0;text-align:left}
 .confirmed-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin:36px auto 0}
 .confirmed-actions .confirmed-cta{margin:0}
 .confirmed-secondary{display:inline-block;padding:15px 34px;border-radius:999px;border:1.5px solid rgba(67,16,57,.35);color:#431039;font-family:'Instrument Sans',sans-serif;font-size:17px;font-weight:600;text-decoration:none;line-height:1.2;background:transparent}
@@ -51,10 +56,11 @@ body{width:auto;max-width:none;margin:0 auto;background:#F8F6F2;min-height:100dv
 <div class="confirmed-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 <h1>Your Session Is Confirmed.</h1>
 <p class="confirmed-detail" id="confirmed-slot"></p>
-<div class="confirmed-card"><h2>What happens next</h2><ol class="confirmed-steps">
-<li>At your session time, Saumyaa will call you on WhatsApp for audio, or share the Google Meet link for video.</li>
-<li>Keep your questions ready. There is nothing else you need to prepare.</li>
-</ol></div>
+<div class="confirmed-card confirmed-session-card"><h2>A few things before your session:</h2><ol class="confirmed-steps">
+<li>For audio sessions: Saumyaa will call you on WhatsApp at your scheduled time.</li>
+<li>For video sessions: You’ll receive a Google Meet link from Saumyaa on WhatsApp before the session.</li>
+<li>Keep your questions ready. There’s nothing else you need to prepare.</li>
+</ol><p class="confirmed-closing">See you at the session!</p></div>
 <div class="confirmed-actions"><a class="confirmed-cta" href="index.html">Back to Home</a><a class="confirmed-secondary" href="mentorship.html">Explore Mentorship</a></div>
 </div>
 <div id="confirmed-mentorship" hidden>
