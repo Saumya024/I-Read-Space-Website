@@ -38,10 +38,9 @@
 <h1>Your session is confirmed.</h1>
 <p class="confirmed-detail" id="confirmed-slot"></p>
 <div class="confirmed-card"><h2>What happens next</h2><ol class="confirmed-steps">
-<li>Send the WhatsApp message below so Saumyaa has your number.</li>
 <li>At your session time, Saumyaa will call you on WhatsApp for audio, or share the Google Meet link for video.</li>
 <li>Keep your questions ready. There is nothing else you need to prepare.</li>
-</ol><a class="confirmed-cta" id="confirmed-whatsapp" href="https://wa.me/919217679635" target="_blank" rel="noopener noreferrer">Send WhatsApp Message</a></div>
+</ol></div>
 </div>
 <div id="confirmed-mentorship" hidden>
 <h1>You are in. Saumyaa will message you on WhatsApp to schedule your first session.</h1>
@@ -105,15 +104,6 @@
     }catch(e){ if(slot)slotEl.textContent=slot+' '+tzLabel(d); }
   } else if(slot){
     slotEl.textContent=slot+' '+tzLabel(new Date());
-  }
-  var wa=document.getElementById('confirmed-whatsapp');
-  if(wa){
-    var details=[];
-    if(q.get('duration'))details.push(q.get('duration')+' minutes');
-    if(q.get('format'))details.push(q.get('format')==='video'?'Video':'Audio');
-    if(slotEl.textContent)details.push(slotEl.textContent);
-    var msg="Hello, I've booked and paid for a session with I Read Space."+(details.length?' Session details: '+details.join(' · ')+'.':'')+' Please let me know the next steps.';
-    wa.href='https://wa.me/919217679635?text='+encodeURIComponent(msg);
   }
 })();
 </script>
